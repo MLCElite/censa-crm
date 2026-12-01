@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-F";
+const APP_VERSION="19.12-G";
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
 window.addEventListener('error',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
@@ -599,6 +599,7 @@ function lsSave(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){
 function save(){if(MODE!=='db')lsSave();}
 async function dbPersist(d){
   try{notesMischen(d);}catch(e){} // Notizen von anderen Geräten nie überschreiben
+  aclSetzen(d);
   if(MODE==='db'&&dealsCol){try{await dealsCol.doc(d.id).set(JSON.parse(JSON.stringify(d)));}catch(e){toast('Speichern fehlgeschlagen'+(e&&e.code?' ('+e.code+')':''));}}
   else lsSave();
 }
@@ -614,7 +615,7 @@ async function dbPersistMany(list){
     for(let i=0;i<list.length;i+=450){
       const chunk=list.slice(i,i+450);
       const batch=fdb.batch();
-      chunk.forEach(dd=>batch.set(dealsCol.doc(dd.id),JSON.parse(JSON.stringify(dd))));
+      chunk.forEach(dd=>{aclSetzen(dd);batch.set(dealsCol.doc(dd.id),JSON.parse(JSON.stringify(dd)));});
       await batch.commit();
     }
     return true;
@@ -636,6 +637,71 @@ async function ladeStart(col,n){
   return await col.limit(n).get();
 }
 
+/* ---------- v19.12-G (Melanies Auftrag 1.12., Datenschutz Stufe 1): Jeder Geschäftspartner lädt nur noch SEINE Kunden ----------
+   Bisher holte jedes angemeldete Gerät alle Kunden und blendete erst im Browser aus, was die Person nicht sehen soll.
+   Jetzt trägt jeder Kunde eine Zugriffsliste `acl` (E-Mails der Personen, die als Telefonist, Analyst, Berater oder
+   MGT-Begleitung eingetragen sind). Wer kein Admin ist, fragt die Datenbank nur nach Kunden mit der eigenen E-Mail.
+   Stufe 2 (Firestore-Regel, die genau das erzwingt) folgt – die Zugriffsliste ist die Voraussetzung dafür. */
+let ACL_STAND='',ACL_ANZ=0,__aclBusy=false,__aclHash='';
+function aclVon(d){
+  const out=new Set();
+  [d.telefonist,d.analyst,d.berater,d.mgtAG,d.mgtBG].forEach(n=>{n=(n||'').trim();if(!n)return;const m=teamByAnyName(n),e=m?(m.email||'').trim().toLowerCase():'';if(/\S@\S/.test(e))out.add(e);});
+  (Array.isArray(d.aclPlus)?d.aclPlus:[]).forEach(e=>{e=String(e||'').trim().toLowerCase();if(/\S@\S/.test(e))out.add(e);});
+  return [...out].sort();
+}
+function aclSetzen(d){ // vor jedem Speichern eines Kunden
+  try{
+    if(!d||typeof d!=='object')return;
+    const ich=((AUTH_USER&&AUTH_USER.email)||'').toLowerCase();
+    // legt jemand ohne Admin-Rolle einen Kunden an, ohne sich selbst einzutragen, behält er trotzdem Zugriff darauf
+    if(ich&&TEAM.length&&!hasRole(ME,'admin')&&!Array.isArray(d.acl)&&!aclVon(d).includes(ich))d.aclPlus=[...new Set([...(d.aclPlus||[]),ich])].slice(-5);
+    const a=aclVon(d);
+    if(a.length||Array.isArray(d.acl))d.acl=a;
+  }catch(e){}
+}
+function aclTeamHash(){return TEAM.map(m=>[m.name||'',m.alias||'',(m.email||'').toLowerCase()].join('|')).sort().join(';');}
+async function aclAbgleich(force){ // läuft am Admin-Gerät: Zugriffslisten aller Kunden nachziehen (nur wo sich etwas ändert)
+  if(__aclBusy||MODE!=='db'||!dealsCol||!hasRole(ME,'admin')||!window.__dealsInit)return null;
+  const h=aclTeamHash();if(!force&&h===__aclHash)return null;
+  __aclBusy=true;let n=0,fehler=0;
+  try{
+    const todo=[];
+    state.deals.forEach(d=>{const neu=aclVon(d),alt=Array.isArray(d.acl)?d.acl.slice().sort():null;
+      if(!neu.length&&!alt)return;if(alt&&alt.join(',')===neu.join(','))return;todo.push([d,neu]);});
+    const fdb=firebase.firestore();
+    for(let i=0;i<todo.length&&!fehler;i+=400){
+      const teil=todo.slice(i,i+400),b=fdb.batch();teil.forEach(x=>b.update(dealsCol.doc(x[0].id),{acl:x[1]}));
+      try{await b.commit();teil.forEach(x=>{x[0].acl=x[1];});n+=teil.length;}catch(e){fehler++;}
+    }
+    if(!fehler){
+      __aclHash=h;
+      const st={aclStand:ACL_STAND||new Date().toISOString(),aclAbgleich:new Date().toISOString(),aclAnz:state.deals.filter(d=>(d.acl||[]).length).length};
+      try{await fdb.collection('meta').doc('settings').set(st,{merge:true});ACL_STAND=st.aclStand;ACL_ANZ=st.aclAnz;}catch(e){fehler++;}
+    }
+  }catch(e){fehler++;}
+  __aclBusy=false;
+  try{if(n&&document.getElementById('aclPanel'))renderSteuerung();}catch(e){}
+  return {n,fehler};
+}
+function aclPanel(){ // CEO-Seite
+  const an=!!ACL_STAND,dt=x=>{const t=new Date(x);return isNaN(t)?'':calPad(t.getDate())+'.'+calPad(t.getMonth()+1)+'.'+t.getFullYear();};
+  const mit=state.deals.filter(d=>(d.acl||[]).length).length;
+  const ohneMail=TEAM.filter(m=>(m.name||'').trim()&&!/\S@\S/.test(m.email||'')).map(m=>m.name);
+  return `<div class="panel" id="aclPanel"><h3>🔒 Datenschutz <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— wer welche Kunden laden kann</span></h3>
+    <div style="font-size:13px;line-height:1.55">
+      <div><b style="color:${an?'var(--good)':'var(--warn)'}">${an?'✔ Stufe 1 ist aktiv seit '+esc(dt(ACL_STAND)):'… Stufe 1 wird eingerichtet'}</b> – Geschäftspartner laden nur noch Kunden, bei denen sie als Telefonist, Analyst, Berater oder MGT-Begleitung eingetragen sind. ${mit} von ${state.deals.length} Kunden sind jemandem zugeordnet. Bei allen anderen sieht nur die Führungskraft etwas.</div>
+      <div style="margin-top:6px"><b style="color:var(--warn)">○ Stufe 2 ist noch offen</b> – die Datenbank-Regel, die das auch technisch erzwingt. Bis dahin könnte jemand mit Fachwissen die Sperre umgehen. Dafür brauche ich einmal den Text deiner jetzigen Firestore-Regeln.</div>
+      ${ohneMail.length?`<div style="margin-top:6px;color:var(--bad)"><b>⚠ Ohne E-Mail im Team-Bereich:</b> ${esc(ohneMail.join(', '))}. Wer keine E-Mail hat, kann sich nicht anmelden und sieht deshalb auch keine Kunden.</div>`:''}
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="mini-btn" id="aclJetzt">↻ Zugriffslisten jetzt abgleichen</button><span style="font-size:11.5px;color:var(--ink-3)">Läuft sonst von selbst, sobald du das CRM offen hast. Geräte der Geschäftspartner übernehmen die Änderung beim nächsten Öffnen.</span></div>
+    </div></div>`;
+}
+document.addEventListener('click',async e=>{
+  const b=e.target&&e.target.closest?e.target.closest('#aclJetzt'):null;if(!b)return;
+  b.disabled=true;b.textContent='Gleiche ab …';
+  const r=await aclAbgleich(true);
+  toast(!r?'Nur als Führungskraft und online möglich':r.fehler?'Abgleich unvollständig – bitte später noch einmal':(r.n?r.n+' Zugriffslisten aktualisiert':'Alles aktuell ✓'));
+  try{renderSteuerung();}catch(err){}
+});
 /* ---------- Lead-Briefkasten (29.10.): Sammlung "leadInbox" in Firestore ----------
    Die Sonntags-Routinen (GmbH-Leads, Recruiting) und Claudes Zahlen-Läufe schreiben
    neue Leads / Finanzzahlen direkt hinein (Rules: create öffentlich, read/delete nur
@@ -847,6 +913,7 @@ function showLogin(){document.getElementById('loginOv').classList.add('show');}
 function hideLogin(){document.getElementById('loginOv').classList.remove('show');}
 function onTeamUpdate(){
   matchMe();
+  try{if(hasRole(ME,'admin')&&window.__dealsInit)setTimeout(()=>aclAbgleich(),4000);}catch(e){}
   if(AUTH_USER&&!ME&&TEAM.length&&!isAdmin()){toast('Deine E-Mail ist noch keinem Zugang zugeordnet – bitte beim Admin melden');}
   applyRoleUI();render();
 }
@@ -2600,6 +2667,7 @@ function renderSteuerung(){
     </div>
     ${tagesPanel()}
     ${isAdmin()?wgPanel():''}
+    ${(MODE==='db'&&hasRole(ME,'admin'))?aclPanel():''}
     ${buchPanel()}
     ${adrPanel()}
     <div class="panel" style="border-color:var(--brand)"><h3>📋 Tages-Dispo – Termine zuordnen <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— am Tagesende neue Termine dem passenden Mitarbeiter zuweisen; die Person sieht es sofort in ihrer Liste und im Chat</span></h3>
@@ -6710,7 +6778,7 @@ async function notePersist(d,n){ // → true = in der Datenbank · false = neuer
     const nn=JSON.parse(JSON.stringify(n));
     try{await dealsCol.doc(d.id).update({notes:firebase.firestore.FieldValue.arrayUnion(nn),upd:jetzt});}
     catch(e){
-      try{await dealsCol.doc(d.id).set(JSON.parse(JSON.stringify(live)));}
+      try{aclSetzen(live);await dealsCol.doc(d.id).set(JSON.parse(JSON.stringify(live)));}
       catch(e2){toast('⚠ Notiz konnte NICHT gespeichert werden'+(e2&&e2.code?' ('+e2.code+')':'')+' – bitte Internet prüfen und noch einmal „＋ Notiz" tippen');return null;}
     }
   }else lsSave();
@@ -6723,7 +6791,7 @@ async function noteLoeschen(d,id){
   if(live!==d)live.notes=(live.notes||[]).filter(n=>n.id!==id);
   if(MODE==='db'&&dealsCol){
     try{await dealsCol.doc(d.id).update({notes:JSON.parse(JSON.stringify(live.notes||[]))});}
-    catch(e){try{await dealsCol.doc(d.id).set(JSON.parse(JSON.stringify(live)));}catch(e2){toast('Löschen fehlgeschlagen');}}
+    catch(e){try{aclSetzen(live);await dealsCol.doc(d.id).set(JSON.parse(JSON.stringify(live)));}catch(e2){toast('Löschen fehlgeschlagen');}}
   }else lsSave();
 }
 function notesOffene(d,sichern){ // eingetippt, aber nicht auf „＋ Notiz" getippt → trotzdem als Notiz übernehmen
@@ -8223,7 +8291,7 @@ document.getElementById('fileIn').addEventListener('change',e=>{const f=e.target
             state.deals=arr;render();
             toast('Stelle '+arr.length+' Datensätze in der Datenbank wieder her…');
             for(const id of oldIds){if(!newIds.has(id)){try{await dealsCol.doc(id).delete();}catch(e){}}}
-            let ok=0;for(const dd of arr){try{await dealsCol.doc(dd.id).set(JSON.parse(JSON.stringify(dd)));ok++;}catch(e){}}
+            let ok=0;for(const dd of arr){try{aclSetzen(dd);await dealsCol.doc(dd.id).set(JSON.parse(JSON.stringify(dd)));ok++;}catch(e){}}
             toast('Backup wiederhergestellt: '+ok+'/'+arr.length+' Datensätze');
           }else{
             state.deals=arr;lsSave();render();toast('Backup wiederhergestellt: '+arr.length+' Datensätze');
@@ -8348,10 +8416,23 @@ lsLoad();render();
     hideLogin();
     setDbState('🔐 Lade Daten…','var(--warn)');
     try{
+      const meMail=(u.email||'').toLowerCase();
+      // Gerät eines Geschäftspartners: den alten Zwischenspeicher (noch mit ALLEN Kunden) einmalig leeren
+      try{if(localStorage.getItem('censa_rolle_hint')==='gp:'+meMail&&!localStorage.getItem('censa_cache_geleert')){await fs.clearPersistence();localStorage.setItem('censa_cache_geleert','1');}}catch(e){}
       try{await fs.enablePersistence({synchronizeTabs:true});}catch(e){}
       const t0=await ladeStart(teamCol,200);
       TEAM=t0.docs.map(s=>{const m=Object.assign({},s.data()||{});m.id=s.id;return m;});
-      const blitz=await blitzGet();
+      matchMe();
+      const istChef=TEAM.length===0||hasRole(ME,'admin');
+      let aclAn=false;
+      try{const st0=await fs.collection('meta').doc('settings').get();const sd=(st0.exists&&st0.data())||{};ACL_STAND=sd.aclStand||'';ACL_ANZ=sd.aclAnz||0;aclAn=!!ACL_STAND;}catch(e){}
+      const nurEigene=!istChef&&aclAn&&!!meMail; // v19.12-G: nur die eigenen Kunden aus der Datenbank holen
+      const dealsQ=()=>nurEigene?dealsCol.where('acl','array-contains',meMail):dealsCol;
+      window.__aclModus=nurEigene?meMail:'';
+      const modus=nurEigene?('gp:'+meMail):'alle';
+      let blitz=await blitzGet();
+      try{if(localStorage.getItem('censa_blitz_modus')!==modus){blitz=null;localStorage.setItem('censa_blitz_modus',modus);if(nurEigene){state.deals=[];blitzSave();}}
+        if(nurEigene)localStorage.setItem('censa_rolle_hint','gp:'+meMail);else if(istChef)localStorage.setItem('censa_rolle_hint','chef');}catch(e){}
       if(blitz&&blitz.length){ // Blitz-Start: letzten Stand SOFORT zeigen, Live-Daten kommen per onSnapshot nach
         MODE='db';
         state.deals=blitz.map(o=>Object.assign(blank(),o));
@@ -8359,7 +8440,7 @@ lsLoad();render();
         setDbState('🟡 Schnellstart · '+state.deals.length+' · Live-Abgleich läuft …','var(--warn)');
         applyRoleUI();render();
       }else{
-        const s0=await ladeStart(dealsCol,10000);
+        const s0=await ladeStart(dealsQ(),10000);
         MODE='db';
         state.deals=s0.docs.map(s=>{const b=Object.assign(blank(),s.data());b.id=s.id;return b;});
         matchMe();
@@ -8368,7 +8449,7 @@ lsLoad();render();
       }
       if(!ME&&TEAM.length&&!isAdmin())toast('Deine E-Mail ist keinem Zugang zugeordnet – bitte beim Admin melden');
       window.__dealsInit=false;
-      unsubDeals=dealsCol.limit(10000).onSnapshot(snap=>{
+      unsubDeals=dealsQ().limit(10000).onSnapshot(snap=>{
         MODE='db';
         if(!window.__dealsInit){ // erster Live-Schnappschuss: komplett übernehmen
           window.__dealsInit=true;
@@ -8384,9 +8465,10 @@ lsLoad();render();
           });
           if(removed)state.deals=state.deals.filter(d=>!d.__del);
         }
-        setDbState('🟢 CENSA-DB · '+state.deals.length,'var(--good)');
+        setDbState((nurEigene?'🟢 Meine Kunden · ':'🟢 CENSA-DB · ')+state.deals.length,'var(--good)');
         scheduleRender();
         blitzSave(); // Blitz-Cache fürs nächste Öffnen aktuell halten
+        if(!window.__aclStart&&hasRole(ME,'admin')){window.__aclStart=1;setTimeout(()=>aclAbgleich(),7000);}
       },err=>{setDbState('🟠 Live-Sync unterbrochen – neu laden hilft','var(--warn)');});
       unsubTeam=teamCol.limit(200).onSnapshot(snap=>{
         TEAM=snap.docs.map(s=>{const m=Object.assign({},s.data()||{});m.id=s.id;return m;});
@@ -8413,6 +8495,7 @@ lsLoad();render();
       if(window.__setUnsub){try{window.__setUnsub();}catch(e){}}
       window.__setUnsub=fs.collection('meta').doc('settings').onSnapshot(s=>{
         try{const wn=s.exists?(s.data()||{}).wgNamen:undefined;if(wn!==undefined){wgNamenSetzen(wn);try{localStorage.setItem('censa_wg_namen',wn||'');}catch(e){}}}catch(e){}
+        try{const sd2=(s.exists&&s.data())||{};if(sd2.aclStand){ACL_STAND=sd2.aclStand;ACL_ANZ=sd2.aclAnz||0;}}catch(e){}
         const v=(s.exists&&(s.data()||{}).vmMail)||'';
         if(v){VM_MAIL=v;try{localStorage.setItem('censa_vm_mail',v);}catch(e){}}
       },err=>{});
