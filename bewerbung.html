@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CENSA · Kurz-Check vor unserem Gespräch</title>
+<style>
+  :root{--ink:#1a2233;--ink2:#4a5468;--ink3:#858BA0;--brand:#0C806D;--brand2:#0F9A83;--brandbg:#eef6f4;--line:#c9d0dc;--bad:#C0392B}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:linear-gradient(170deg,#f4f7f6 0%,#e8f0ee 100%);color:var(--ink);min-height:100vh;font-size:16px;line-height:1.5}
+  .wrap{max-width:560px;margin:0 auto;padding:22px 16px 50px}
+  .logo{text-align:center;font-size:24px;font-weight:800;letter-spacing:5px;color:var(--brand)}
+  .claim{text-align:center;font-size:12.5px;color:var(--ink3);margin-bottom:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 18px;box-shadow:0 6px 24px rgba(20,40,60,.07)}
+  h1{font-size:22px;line-height:1.25;margin-bottom:8px}
+  h2{font-size:19px;line-height:1.3;margin-bottom:14px}
+  p{color:var(--ink2);margin-bottom:10px}
+  label{display:block;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--ink2);margin:12px 0 5px}
+  input[type=text],input[type=tel],input[type=email]{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:12px;font-size:16px;font-family:inherit;background:#fff;color:var(--ink)}
+  input:focus{outline:none;border-color:var(--brand)}
+  .opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px 15px;font-size:16px;font-weight:600;font-family:inherit;color:var(--ink);cursor:pointer;margin-bottom:9px;line-height:1.35}
+  .opt:active{transform:scale(.99)}
+  .opt.on{border-color:var(--brand);background:var(--brandbg);color:var(--brand)}
+  .btn{width:100%;background:linear-gradient(135deg,var(--brand2),var(--brand));color:#fff;border:none;border-radius:12px;padding:15px;font-size:16.5px;font-weight:800;cursor:pointer;margin-top:14px;font-family:inherit}
+  .btn:disabled{opacity:.45;cursor:default}
+  .zur{background:none;border:none;color:var(--ink3);font-size:14px;font-family:inherit;cursor:pointer;margin-top:12px;padding:6px}
+  .bar{height:6px;background:#dfe5e3;border-radius:6px;overflow:hidden;margin-bottom:6px}
+  .bar i{display:block;height:100%;background:var(--brand);border-radius:6px;transition:width .25s}
+  .schritt{font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--brand);margin-bottom:12px}
+  .err{background:#fdf0ee;border:1.5px solid var(--bad);color:var(--bad);border-radius:10px;padding:10px 13px;font-size:14px;margin-top:10px}
+  .klein{font-size:12.5px;color:var(--ink3);line-height:1.45;margin-top:12px}
+  .ja{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink2);margin-top:14px;cursor:pointer;line-height:1.4}
+  .ja input{width:22px;height:22px;flex:0 0 auto;margin-top:1px;accent-color:var(--brand)}
+  .typ{border-radius:14px;padding:16px;margin-bottom:10px;color:#fff}
+  .typ b{display:block;font-size:19px;margin-bottom:4px}
+  .balken{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-top:7px;color:var(--ink2)}
+  .balken span{flex:0 0 52px;font-weight:700}
+  .balken div{flex:1;height:10px;background:#e6ebe9;border-radius:6px;overflow:hidden}
+  .balken i{display:block;height:100%;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">CENSA</div>
+  <div class="claim">Kurz-Check vor unserem Gespräch</div>
+  <div class="card" id="karte"></div>
+  <div class="klein" style="text-align:center">Deine Angaben gehen nur an CENSA und werden für dieses Gespräch verwendet. Auf Wunsch löschen wir sie.</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const FIREBASE_CONFIG={apiKey:"AIzaSyBrj8TmlY0bXVsplnwUl1ZBK5OhWqsaQjs",authDomain:"censa-crm.firebaseapp.com",projectId:"censa-crm",storageBucket:"censa-crm.firebasestorage.app",messagingSenderId:"289633541904",appId:"1:289633541904:web:3fbcada3344a6b32c50f95"};
+let fs=null;try{firebase.initializeApp(FIREBASE_CONFIG);fs=firebase.firestore();}catch(e){}
+const P=new URLSearchParams(location.search);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* Die Reihenfolge dieser Listen darf sich nicht ändern – das CRM liest die Antworten über ihre Nummer. */
+const JOB=['Angestellt','Selbstständig','In Ausbildung','Auf Jobsuche','In Karenz','Etwas anderes'];
+const ZEIT=['Bis 5 Stunden','5 bis 10 Stunden','10 bis 20 Stunden','Vollzeit'];
+const REIZ=['Mehr Einkommen','Mein eigener Chef sein','Menschen helfen','Etwas Eigenes aufbauen','Freie Zeiteinteilung'];
+const ZIEL=['Ein Zusatzeinkommen','Mein Hauptberuf','Ein eigenes Team aufbauen','Weiß ich noch nicht'];
+/* Zehn Fragen, je vier Antworten: R = rot, Y = gelb, G = grün, B = blau */
+const FRAGEN=[
+ ['Ein neues Projekt startet. Was machst du zuerst?',{R:'Ich lege sofort los.',Y:'Ich begeistere andere dafür.',G:'Ich schaue, dass alle mitkommen.',B:'Ich mache zuerst einen Plan.'}],
+ ['Wie bist du im Gespräch?',{R:'Direkt und auf den Punkt.',Y:'Locker und unterhaltsam.',G:'Ruhig, ich höre gut zu.',B:'Sachlich und genau.'}],
+ ['Was treibt dich am meisten an?',{R:'Ziele erreichen und gewinnen.',Y:'Menschen und Abwechslung.',G:'Sicherheit und ein gutes Miteinander.',B:'Dinge richtig und gründlich machen.'}],
+ ['Es wird stressig. Wie reagierst du?',{R:'Ich werde ungeduldig und entscheide schnell.',Y:'Ich rede viel und suche Austausch.',G:'Ich bleibe ruhig und halte durch.',B:'Ich prüfe alles lieber doppelt.'}],
+ ['Was sagen Freunde über dich?',{R:'Zielstrebig.',Y:'Begeisternd.',G:'Verlässlich.',B:'Genau.'}],
+ ['Wie triffst du Entscheidungen?',{R:'Schnell, aus dem Bauch.',Y:'Ich bespreche sie mit anderen.',G:'In Ruhe, lieber ohne Risiko.',B:'Nach Zahlen und Fakten.'}],
+ ['Was stört dich am meisten?',{R:'Wenn nichts weitergeht.',Y:'Langeweile und starre Regeln.',G:'Streit und Hektik.',B:'Schlamperei und Fehler.'}],
+ ['Welche Rolle hast du in einer Gruppe?',{R:'Ich gehe voran.',Y:'Ich sorge für Stimmung und Ideen.',G:'Ich halte die Gruppe zusammen.',B:'Ich behalte die Details im Blick.'}],
+ ['Wie sieht dein Schreibtisch aus?',{R:'Nur das Nötigste.',Y:'Bunt und voll.',G:'Gemütlich, mit persönlichen Dingen.',B:'Aufgeräumt und sortiert.'}],
+ ['Was bedeutet Erfolg für dich?',{R:'Etwas Großes aufgebaut zu haben.',Y:'Anerkennung und Freiheit.',G:'Dass es meiner Familie gut geht.',B:'Qualität, auf die ich stolz bin.'}]
+];
+const TYP={
+ R:['Rot','#C0392B','Du gehst voran','Du entscheidest schnell, sagst klar, was du willst, und bleibst dran, bis das Ergebnis da ist.'],
+ Y:['Gelb','#D4950B','Du begeisterst','Du gehst leicht auf Menschen zu, bringst gute Stimmung mit und steckst andere mit deinen Ideen an.'],
+ G:['Grün','#2E8B57','Auf dich ist Verlass','Du hörst zu, bleibst ruhig und baust Vertrauen auf. Menschen fühlen sich bei dir gut aufgehoben.'],
+ B:['Blau','#2C6FB7','Du bist genau','Du willst die Dinge verstehen, arbeitest gründlich und magst Struktur und klare Fakten.']
+};
+const A={name:(P.get('n')||'').slice(0,79),tel:'',mail:'',job:-1,zeit:-1,reiz:[],ziel:-1,antw:[],ok:false};
+/* Antworten je Frage in fester, aber gemischter Reihenfolge (damit nicht immer dieselbe Farbe oben steht) */
+const MISCH=FRAGEN.map((f,i)=>{const k=['R','Y','G','B'];for(let n=0;n<=i;n++)k.push(k.shift());if(i%2)k.reverse();return k;});
+let S=0; // 0 Start · 1 Kontakt · 2–5 Bogen · 6–15 Fragen · 16 Abschluss · 17 Ergebnis
+const GES=16;
+const K=document.getElementById('karte');
+const kopf=t=>`<div class="bar"><i style="width:${Math.round(S/GES*100)}%"></i></div><div class="schritt">${t}</div>`;
+const zurueck=()=>S>0?`<button class="zur" data-z="1">‹ zurück</button>`:'';
+function wahl(titel,liste,gewaehlt,feld,mehr){
+  return `<h2>${titel}</h2>${mehr?'<p style="margin-top:-8px;font-size:14px">Du kannst bis zu zwei wählen.</p>':''}`+
+    liste.map((t,i)=>`<button class="opt${(mehr?gewaehlt.includes(i):gewaehlt===i)?' on':''}" data-w="${feld}|${i}">${esc(t)}</button>`).join('')+
+    (mehr?`<button class="btn" data-weiter="1"${gewaehlt.length?'':' disabled'}>Weiter</button>`:'');
+}
+function zeig(){
+  window.scrollTo(0,0);
+  if(S===0){K.innerHTML=`<h1>${A.name?'Hallo '+esc(A.name.split(' ')[0])+'!':'Schön, dass du da bist!'}</h1>
+    <p>Bevor wir reden, möchten wir dich kurz kennenlernen. Ein paar Fragen zum Antippen, dazu zehn kurze Fragen zu deiner Art. Das dauert etwa drei Minuten.</p>
+    <p>Es gibt keine richtigen oder falschen Antworten. Am Ende siehst du dein Ergebnis gleich selbst.</p>
+    <button class="btn" data-weiter="1">Los geht’s</button>`;return;}
+  if(S===1){K.innerHTML=kopf('Über dich')+`<h2>Wie erreichen wir dich?</h2>
+    <label>Vor- und Nachname *</label><input type="text" id="i-name" maxlength="79" autocomplete="name" value="${esc(A.name)}">
+    <label>Telefon *</label><input type="tel" id="i-tel" maxlength="29" autocomplete="tel" placeholder="+43 …" value="${esc(A.tel)}">
+    <label>E-Mail (wenn du magst)</label><input type="email" id="i-mail" maxlength="79" autocomplete="email" value="${esc(A.mail)}">
+    <div id="fehler"></div>
+    <button class="btn" data-kontakt="1">Weiter</button>${zurueck()}`;return;}
+  if(S===2){K.innerHTML=kopf('Über dich')+wahl('Was machst du derzeit?',JOB,A.job,'job')+zurueck();return;}
+  if(S===3){K.innerHTML=kopf('Über dich')+wahl('Wie viel Zeit hättest du pro Woche?',ZEIT,A.zeit,'zeit')+zurueck();return;}
+  if(S===4){K.innerHTML=kopf('Über dich')+wahl('Was reizt dich am meisten?',REIZ,A.reiz,'reiz',true)+zurueck();return;}
+  if(S===5){K.innerHTML=kopf('Über dich')+wahl('Was soll das in einem Jahr für dich sein?',ZIEL,A.ziel,'ziel')+zurueck();return;}
+  if(S>=6&&S<=15){const i=S-6,f=FRAGEN[i];
+    K.innerHTML=kopf('Frage '+(i+1)+' von 10')+`<h2>${esc(f[0])}</h2>`+MISCH[i].map(k=>`<button class="opt${A.antw[i]===k?' on':''}" data-a="${k}">${esc(f[1][k])}</button>`).join('')+zurueck();return;}
+  if(S===16){K.innerHTML=kopf('Fast fertig')+`<h2>Danke, das war’s schon.</h2>
+    <p>Mit einem Tipp schickst du deine Antworten an CENSA und siehst dein Ergebnis.</p>
+    <label class="ja"><input type="checkbox" id="i-ok"${A.ok?' checked':''}><span>Ich bin einverstanden, dass CENSA meine Angaben speichert, um unser Gespräch vorzubereiten. Das kann ich jederzeit widerrufen.</span></label>
+    <div id="fehler"></div>
+    <button class="btn" data-senden="1">Absenden und Ergebnis ansehen</button>${zurueck()}`;return;}
+  if(S===17){const p=punkte(),ord=['R','Y','G','B'].sort((a,b)=>p[b]-p[a]),top=ord[0],zw=(p[ord[1]]>=3&&p[top]-p[ord[1]]<=1)?ord[1]:null;
+    K.innerHTML=`<h1>Danke, ${esc((A.name||'').split(' ')[0])}!</h1><p>Deine Antworten sind angekommen. So hast du dich selbst beschrieben:</p>
+      ${[top,zw].filter(Boolean).map(k=>`<div class="typ" style="background:${TYP[k][1]}"><b>${TYP[k][0]} · ${TYP[k][2]}</b>${TYP[k][3]}</div>`).join('')}
+      ${['R','Y','G','B'].map(k=>`<div class="balken"><span>${TYP[k][0]}</span><div><i style="width:${p[k]*10}%;background:${TYP[k][1]}"></i></div><b>${p[k]}</b></div>`).join('')}
+      <p class="klein">Das ist eine Selbsteinschätzung und kein wissenschaftlicher Test. Jeder Mensch hat alle vier Farben in sich. Wir sprechen im Gespräch darüber.</p>`;return;}
+}
+function punkte(){const p={R:0,Y:0,G:0,B:0};A.antw.forEach(k=>{if(p[k]!=null)p[k]++;});return p;}
+async function senden(){
+  const btn=K.querySelector('[data-senden]'),fe=document.getElementById('fehler');
+  A.ok=document.getElementById('i-ok').checked;
+  if(!A.ok){fe.innerHTML='<div class="err">Bitte setz das Häkchen, damit wir deine Antworten speichern dürfen.</div>';return;}
+  btn.disabled=true;btn.textContent='Sende …';
+  // Format, das das CRM liest: #BOGEN1;k=Eintrag;a=Antworten;j=Beruf;h=Zeit;r=Reiz;z=Ziel
+  const msg='#BOGEN1;k='+(P.get('k')||'').replace(/[^0-9A-Za-z_-]/g,'').slice(0,40)+';a='+A.antw.join('')+';j='+A.job+';h='+A.zeit+';r='+A.reiz.join('')+';z='+A.ziel;
+  try{
+    if(!fs)throw new Error('keine Verbindung');
+    await fs.collection('buchungen').add({typ:'gruender',slot:'',name:A.name,firma:'',tel:A.tel,email:A.mail,msg,ts:new Date().toISOString()});
+    S=17;zeig();
+  }catch(e){btn.disabled=false;btn.textContent='Absenden und Ergebnis ansehen';fe.innerHTML='<div class="err">Das Senden hat nicht geklappt. Bitte prüf deine Internet-Verbindung und tipp noch einmal.</div>';}
+}
+K.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.z){S=Math.max(0,S-1);zeig();return;}
+  if(t.dataset.kontakt){
+    A.name=document.getElementById('i-name').value.trim();A.tel=document.getElementById('i-tel').value.trim();A.mail=document.getElementById('i-mail').value.trim();
+    if(A.name.length<3||A.tel.replace(/\D/g,'').length<6){document.getElementById('fehler').innerHTML='<div class="err">Bitte trag deinen Namen und deine Telefonnummer ein.</div>';return;}
+    S=2;zeig();return;}
+  if(t.dataset.weiter){S++;zeig();return;}
+  if(t.dataset.senden){senden();return;}
+  if(t.dataset.w){const [feld,i]=t.dataset.w.split('|'),n=+i;
+    if(feld==='reiz'){if(A.reiz.includes(n))A.reiz=A.reiz.filter(x=>x!==n);else{A.reiz.push(n);if(A.reiz.length>2)A.reiz.shift();}zeig();return;}
+    A[feld]=n;zeig();setTimeout(()=>{S++;zeig();},180);return;}
+  if(t.dataset.a){A.antw[S-6]=t.dataset.a;zeig();setTimeout(()=>{S++;zeig();},180);return;}
+});
+zeig();
+</script>
+</body>
+</html>
