@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-G";
+const APP_VERSION="19.12-H";
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
 window.addEventListener('error',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
@@ -4392,6 +4392,13 @@ function gcalArt(title){
   // v18.11-D (Melanies Ansage 18.11.): Kürzel darf auch HINTEN stehen – „Peschek BG", „Peschek – AG", „Peschek (BG)"
   const m2=t.match(/^(.*[^\s:\-–,(\/])[\s:\-–,(\/]+(AG|BG)\)?\s*$/i);
   if(m2&&m2[1].trim().length>=2)return {art:m2[2].toUpperCase(),rest:m2[1].trim(),suffix:true};
+  // v19.12-H (Melanies Ansage 1.12.): AG, BG oder EG darf IRGENDWO im Titel stehen – „Termin AG Müller", „Kaffee mit Max EG 15 Uhr"
+  const mi=/(^|[\s:\-–,(\/])(AG|BG|EG)(?=$|[\s:\-–,)\/.!?])/i.exec(t);
+  if(mi){
+    const rest=(t.slice(0,mi.index+mi[1].length)+' '+t.slice(mi.index+mi[0].length))
+      .replace(/\b\d{1,2}(?:[:.]\d{2})?\s*(?:uhr|h)\b/gi,' ').replace(/(^|\s)um(?=\s|$)/gi,' ').replace(/(^|[\s:\-–,])(kaffee|treffen|termin|meeting|zoom|online|teams|call|telefonat|erstkontakt|erstgespr(?:ä|ae)ch|lunch|mittagessen|fr(?:ü|ue)hst(?:ü|ue)ck|abendessen|besprechung|mit|bei)(?=$|[\s:\-–,])/gi,'$1 ').replace(/[()]/g,' ').replace(/\s{2,}/g,' ').replace(/^[\s:\-–,.\/]+|[\s:\-–,.\/]+$/g,'');
+    if(rest.length>=2)return {art:mi[2].toUpperCase(),rest,suffix:true};
+  }
   return {art:'PRIVAT',rest:t};
 }
 /* v18.11-D: Kalender-Termin mit AG/BG, dessen Kunde noch NICHT im CRM ist → im Wochenplan per Klick
@@ -4559,7 +4566,7 @@ async function gcalLeadImport(tok,person){
     if(await dbPersistMany(upd))verknuepft.forEach(v=>chatSys('📅 Termin aus dem Google-Kalender von '+person+' beim bestehenden Kunden eingetragen: '+(v.d.name||v.d.org||'—')+' – '+v.txt+' (kein neuer Lead angelegt)',v.d));
   }
   if(gpNeu.length){
-    if(await dbPersistMany(gpNeu))gpNeu.forEach(d=>{try{chatSys('👥 Neu in der GP-Liste: '+(d.name||'—')+' – '+(GP_ART[d.gpArt]||'')+' ('+person+')',null,'__admin__');}catch(e){}});
+    if(await dbPersistMany(gpNeu))gpNeu.forEach(d=>{try{chatSys('👥 Neu in der GP-Liste: '+(d.name||'—')+' – '+(GP_ART[d.gpArt]||'')+' ('+person+')'+(d.gpArt==='EG'?' · GP-Karte ausfüllen':''),d,'__admin__');}catch(e){}});
   }
   if(!neu.length)return 0;
   if(!(await dbPersistMany(neu)))return 0;
@@ -4569,7 +4576,7 @@ async function gcalLeadImport(tok,person){
 /* ---------- v19.11-Z4 (Melanies Ansage 28.11.): Kalender-Check – findet Fehler im Google-Kalender einer Person und erklärt, wie es im CRM richtig geht ---------- */
 const KAL_REGELN=[
   ['Kundentermine zuerst im CRM eintragen.','Kunde öffnen und den Termin dort eintragen. Das CRM schickt ihn als Einladung in deinen Google-Kalender und an den Kunden. Nicht zusätzlich von Hand in den Kalender schreiben, sonst steht er doppelt.'],
-  ['Direkt im Kalender? Dann mit Kürzel am Anfang.','„AG Vorname Nachname" für eine Analyse: Gibt es den Kunden noch nicht, wird ein Lead angelegt. „BG Vorname Nachname" für eine Beratung: Den Kunden muss es schon geben, also den Namen genau wie im CRM schreiben. Ohne Kürzel zählt der Eintrag nicht als Termin.'],
+  ['Direkt im Kalender? Dann mit Kürzel am Anfang.','„AG Vorname Nachname" für eine Analyse: Gibt es den Kunden noch nicht, wird ein Lead angelegt. „BG Vorname Nachname" für eine Beratung: Den Kunden muss es schon geben, also den Namen genau wie im CRM schreiben. Das Kürzel darf vorne, hinten oder mitten im Titel stehen. Ohne Kürzel zählt der Eintrag nicht als Termin.'],
   ['EG, KG, TG und SP sind keine Kunden.','EG = Einstellungsgespräch, KG = Kooperation, TG = Tippgeber, SP = Sponsoring. Diese Kontakte kommen in die GP-Liste der Führungskraft, nicht in die Kundenliste. Wird später ein AG daraus, wird derselbe Eintrag zum Kunden.'],
   ['Immer mit Uhrzeit, nie ganztägig – und mit Ort.','Ins Feld „Ort" kommt, wo der Termin stattfindet: die Adresse des Kunden, „Büro", „Online" oder zum Beispiel das Café. Das CRM übernimmt den Ort zum Termin; im Kunden tippst du ihn mit einem Tipp an (🏢 Firma, 🏠 Privat, 🏛 Büro, 💻 Online, ✎ anderer Ort). Telefonnummer oder E-Mail gehören in die Beschreibung, daran erkennt das CRM den Kunden sicher.'],
   ['Erinnerung statt Termin? „follow up" dazuschreiben.','Zum Beispiel „BG follow up Balint", „Info Huber" oder „Rückruf Maier". Das gilt als Notiz zum Kunden: kein neuer Lead, kein zweiter Termin.'],
@@ -4840,7 +4847,7 @@ function wEintragKnopf(e,start){ // was unter einem Wochenplan-Eintrag steht (Le
   if(e.art==='BG')return `<div style="font-size:11.5px;line-height:1.3;margin-top:5px;color:var(--warn);font-weight:700">⚠ Kein Kunde dazu gefunden. Zu einer Beratung muss es den Kunden schon geben – Namen wie im CRM schreiben.</div><button class="mini-btn" data-wlead="1" title="Nur wenn es den Kunden wirklich noch nicht gibt" style="${st};font-size:11px">Trotzdem als neuen Lead anlegen</button>`;
   if(GP_ART[e.art]){
     const d=gpEintrag(e,start);
-    if(d)return isAdmin()?`<button class="mini-btn" data-wopen="${esc(d.id)}" title="Steht in der GP-Liste – Klick öffnet den Eintrag" style="${st};text-align:left;white-space:normal;line-height:1.25">👥 ${esc(d.name||'—')} <span style="font-weight:600;color:var(--ink-3)">· in der GP-Liste</span></button>`:`<div style="font-size:11.5px;color:var(--ink-3);margin-top:4px">👥 in der GP-Liste vermerkt</div>`;
+    if(d)return isAdmin()?`<button class="mini-btn" data-gpkauf="${esc(d.id)}" title="Steht in der GP-Liste – Klick öffnet die GP-Karte" style="${st};text-align:left;white-space:normal;line-height:1.25">👥 ${esc(d.name||'—')} <span style="font-weight:600;color:var(--ink-3)">· in der GP-Liste</span></button>`:`<div style="font-size:11.5px;color:var(--ink-3);margin-top:4px">👥 in der GP-Liste vermerkt</div>`;
     return `<button class="mini-btn" data-wgp="1" title="${GP_ART[e.art]}: kein Kunden-Lead, sondern ein Eintrag in der GP-Liste" style="${st}">👥 In die GP-Liste</button>`;
   }
   return '';
@@ -4854,7 +4861,83 @@ async function wGpAusEintrag(ent,start){
     try{chatSys('👥 '+(r.neu?'Neu in der GP-Liste':'GP-Liste ergänzt')+': '+(r.d.name||'—')+' – '+GP_ART[ent.art]+' ('+ent.name+')',null,'__admin__');}catch(e){}}
   __gpEC.t=0;toast(r.neu?'👥 „'+r.d.name+'" steht jetzt in der GP-Liste':'👥 Bei „'+(r.d.name||'')+'" in der GP-Liste vermerkt');
   renderWoche();
+  if(isAdmin()&&ent.art==='EG')gpKarte(r.d.id);
 }
+/* ---------- v19.12-H (Melanies Ansage 1.12.): GP-Karte – ein Kandidat aus einem EG, alles nur zum Anklicken ---------- */
+const GPK={
+  farbe:{t:'Persönlichkeit',multi:true,o:[['rot','🔴 Rot'],['gelb','🟡 Gelb'],['gruen','🟢 Grün'],['blau','🔵 Blau']]},
+  ein:{t:'Meine Einschätzung',o:[['top','⭐ Top'],['gut','👍 Gut'],['unsicher','🤔 Unsicher'],['nein','👎 Passt nicht']]},
+  ziel:{t:'Sein Ziel',o:[['neben','Zusatzeinkommen'],['haupt','Hauptberuf'],['team','Team aufbauen'],['offen','Weiß er noch nicht']]},
+  basis:{t:'Basisseminar angesprochen',o:[['ja','✔ Ja'],['nein','✖ Nein']]},
+  bezahlt:{t:'Einbezahlt',o:[['ja','✔ Ja'],['nein','✖ Nein']]},
+  eigen:{t:'Eigenanalyse terminisiert',o:[['ja','✔ Ja'],['nein','✖ Nein']]}
+};
+const GPK_PUNKT={rot:'🔴',gelb:'🟡',gruen:'🟢',blau:'🔵'};
+function gpkKurz(d){ // eine Zeile für die GP-Liste
+  const k=d.gpk||{},t=[];
+  const f=(k.farbe||[]).map(x=>GPK_PUNKT[x]||'').join('');if(f)t.push(f);
+  const e=GPK.ein.o.find(o=>o[0]===k.ein);if(e)t.push(e[1]);
+  const z=GPK.ziel.o.find(o=>o[0]===k.ziel);if(z)t.push(z[1]);
+  const hak=(v,w)=>v==='ja'?w+' ✔':v==='nein'?w+' ✖':'';
+  [hak(k.basis,'Basisseminar'),hak(k.bezahlt,'einbezahlt'),hak(parseTermin(d.datumAG)?'ja':k.eigen,'Eigenanalyse')].filter(Boolean).forEach(x=>t.push(x));
+  return t.join(' · ');
+}
+let __gpkT=null;
+function gpKarte(id){
+  const d=state.deals.find(x=>x.id===id);if(!d){toast('Eintrag nicht gefunden');return;}
+  let w=document.getElementById('gpk');if(!w){w=document.createElement('div');w.id='gpk';document.body.appendChild(w);
+    w.addEventListener('click',e=>{if(e.target===w)w.remove();});}
+  w.dataset.id=id;
+  w.style.cssText='position:fixed;inset:0;z-index:9997;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:10px';
+  const k=d.gpk||{},eigenAuto=!!parseTermin(d.datumAG);
+  const chip=(feld,o,an)=>`<button type="button" data-gpk="${feld}|${o[0]}" style="padding:9px 14px;border-radius:999px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;border:2px solid ${an?'var(--brand)':'var(--ink-3)'};background:${an?'var(--brand)':'var(--surface)'};color:${an?'#fff':'var(--ink)'}">${o[1]}</button>`;
+  const gruppe=feld=>{const G=GPK[feld],v=k[feld];
+    const an=o=>G.multi?(v||[]).includes(o[0]):v===o[0];
+    if(feld==='eigen'&&eigenAuto)return `<div style="margin-bottom:12px"><div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin-bottom:5px">${G.t}</div><div style="font-size:14px;font-weight:700;color:var(--good)">✔ Ja – Analyse am ${esc(d.datumAG)}</div></div>`;
+    return `<div style="margin-bottom:12px"><div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin-bottom:5px">${G.t}${G.multi?' <span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink-3)">– auch zwei möglich</span>':''}</div><div style="display:flex;gap:7px;flex-wrap:wrap">${G.o.map(o=>chip(feld,o,an(o))).join('')}</div></div>`;};
+  const art=GP_ART[d.gpArt]||'GP-Kandidat',nurGP=!d.gpArt||d.gpArt==='EG';
+  const ST=[['open','Offen'],['won','✅ Ist GP geworden'],['lost','✖ Kein Interesse']];
+  const term=(d.gpTermine||[]).slice().reverse();
+  w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:560px;width:100%;max-height:94vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)">
+      <div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink)">👥 ${esc(art)}</div>
+      <div style="font-size:19px;font-weight:800;line-height:1.25">${esc(d.name||d.org||'—')}${d.org&&d.name&&d.org!==d.name?` <span style="font-size:14px;font-weight:600;color:var(--ink-2)">· ${esc(d.org)}</span>`:''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${d.telefon?`<a class="kchip" href="tel:${esc(String(d.telefon).replace(/[^+\d]/g,''))}">☎ ${esc(d.telefon)}</a>`:''}${d.email?`<a class="kchip" href="mailto:${esc(d.email)}">✉ ${esc(d.email)}</a>`:''}
+        ${term.slice(0,3).map(t=>`<span class="kchip" style="cursor:default">📅 ${esc(t.art)} ${esc(t.ts)}${t.ort?' · 📍 '+esc(t.ort):''}</span>`).join('')}</div></div>
+    <div style="padding:14px 18px 4px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch">
+      ${(nurGP?['farbe','ein','ziel','basis','bezahlt','eigen']:['ein']).map(gruppe).join('')}
+      <div style="margin-bottom:12px"><div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin-bottom:5px">Stand</div><div style="display:flex;gap:7px;flex-wrap:wrap">${ST.map(o=>chip('status',o,d.status===o[0])).join('')}</div></div>
+    </div>
+    <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button type="button" class="btn" data-gpkx="akte">📂 Ganze Akte (Telefon, Notizen)</button>
+      <span id="gpk-stat" style="font-size:12px;color:var(--ink-3)"></span>
+      <button type="button" class="btn pri" data-gpkx="zu" style="margin-left:auto">Fertig</button></div></div>`;
+}
+document.addEventListener('click',e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  const auf=t.closest('[data-gpkauf]');if(auf){e.preventDefault();gpKarte(auf.dataset.gpkauf);return;}
+  const w=document.getElementById('gpk');if(!w||!t.closest('#gpk'))return;
+  const d=state.deals.find(x=>x.id===w.dataset.id);
+  const x=t.closest('[data-gpkx]');
+  if(x){const id=w.dataset.id;w.remove();try{if(document.getElementById('view-gp')&&!document.getElementById('view-gp').classList.contains('hide'))renderGP();}catch(err){}
+    if(x.dataset.gpkx==='akte')openModal(id,true);return;}
+  const c=t.closest('[data-gpk]');if(!c||!d)return;
+  const [feld,wert]=c.dataset.gpk.split('|');
+  if(feld==='status'){
+    if(d.status===wert)return;
+    d.status=wert;if(wert==='lost'){if(!d.lostReason)d.lostReason='Kein Interesse (GP)';d.lostDate=todayStr();}else{d.lostReason='';}
+    histAdd(d,'👥 GP-Karte: '+(wert==='won'?'ist GP geworden':wert==='lost'?'kein Interesse':'wieder offen'));
+  }else{
+    d.gpk=Object.assign({},d.gpk||{});
+    if(GPK[feld].multi){let a=(d.gpk[feld]||[]).slice();if(a.includes(wert))a=a.filter(z=>z!==wert);else{a.push(wert);if(a.length>2)a=a.slice(-2);}d.gpk[feld]=a;}
+    else d.gpk[feld]=d.gpk[feld]===wert?'':wert;
+    d.gpk.von=chatName()||'';d.gpk.ts=new Date().toISOString();
+  }
+  d.upd=new Date().toISOString();
+  gpKarte(d.id);
+  const st=document.getElementById('gpk-stat');if(st)st.textContent='speichert …';
+  clearTimeout(__gpkT);__gpkT=setTimeout(async()=>{await dbPersist(d);const s2=document.getElementById('gpk-stat');if(s2)s2.textContent='gespeichert ✓';},350);
+});
 /* ========== v19.12-A (Melanies Ansage 28.11.): Wochengespräche – Gesprächsmappe je Geschäftspartner ==========
    A) Kalender: Wochen-/Monatsgespräche sind keine Kundentermine → Art „WG", nie ein Lead
    B) Speicher: eigene Sammlung „gespraeche" (nur Führungskraft). Solange die Firestore-Regel fehlt: sicher auf diesem Gerät (IndexedDB)
@@ -5822,7 +5905,7 @@ function renderGP(){
     <div class="tablewrap"><table><thead><tr><th>#</th><th>Name</th><th>Firma</th><th>Lage</th><th>Telefon</th><th>Bezirk</th><th>Phase</th><th>Anrufe</th><th>Ansprache-Tipp / Info</th></tr></thead><tbody>
       ${rows.map((d,i)=>{const L=LG[d.id],S=GP_STUFE[L.stufe];
         const gt=(d.gpTermine||[]).slice(-1)[0];
-        const lage=d.gpKal?`<span style="font-weight:700;color:var(--brand-ink);white-space:nowrap">👥 ${esc(GP_ART[d.gpArt]||'Termin')}</span>${gt?`<div style="font-size:11.5px;color:var(--ink-2)">${esc(gt.ts)}${gt.ort?' · 📍 '+esc(gt.ort):''} · ${esc(gt.von||'')}${(d.gpTermine||[]).length>1?' · '+d.gpTermine.length+' Termine':''}${d.gpKunde?' · ist auch Kunde':''}</div>`:''}`:L.koop?'<span style="color:var(--ink-3)">🤝 Kooperation</span>':`<span title="${esc(L.sig||'')}" style="font-weight:700;color:${S[2]};white-space:nowrap">${S[0]} ${S[1]}</span>${L.kurz?`<div style="font-size:11.5px;color:var(--ink-2);max-width:230px">${esc(L.kurz)}</div>`:''}`;
+        const lage=d.gpKal?`<span style="font-weight:700;color:var(--brand-ink);white-space:nowrap">👥 ${esc(GP_ART[d.gpArt]||'Termin')}</span>${gt?`<div style="font-size:11.5px;color:var(--ink-2)">${esc(gt.ts)}${gt.ort?' · 📍 '+esc(gt.ort):''} · ${esc(gt.von||'')}${(d.gpTermine||[]).length>1?' · '+d.gpTermine.length+' Termine':''}${d.gpKunde?' · ist auch Kunde':''}</div>`:''}${gpkKurz(d)?`<div style="font-size:11.5px;color:var(--ink);font-weight:600">${esc(gpkKurz(d))}</div>`:''}`:L.koop?'<span style="color:var(--ink-3)">🤝 Kooperation</span>':`<span title="${esc(L.sig||'')}" style="font-weight:700;color:${S[2]};white-space:nowrap">${S[0]} ${S[1]}</span>${L.kurz?`<div style="font-size:11.5px;color:var(--ink-2);max-width:230px">${esc(L.kurz)}</div>`:''}`;
         return `<tr data-id="${d.id}"><td class="tnum" style="color:var(--ink-3)">${sortBy==='lage'&&L.score>0?(i+1):''}</td><td><b>${esc(d.name||'—')}</b></td><td>${esc(d.org||'')}</td><td>${lage}</td><td class="tnum">${esc(d.telefon||'')}</td><td>${esc(d.bezirk||d.ort||'')}</td><td>${d.status==='won'?'<span style="color:var(--good);font-weight:700">Gewonnen</span>':d.status==='lost'?'<span style="color:var(--bad)">Verloren</span>':esc(d.stage)}</td><td class="tnum">${(d.calls||[]).length}</td><td style="max-width:340px;font-size:12px;color:var(--ink-2)" title="${esc((d.notizen||'').slice(0,600))}">${L.tipp?('💬 '+esc(L.tipp)):esc((d.notizen||'').slice(0,90))}</td></tr>`;}).join('')}
     </tbody></table></div>`;
   host.querySelector('#gSearch').addEventListener('input',e=>{host.__q=e.target.value;const pos=e.target.selectionStart;renderGP();const np=host.querySelector('#gSearch');np.focus();np.setSelectionRange(pos,pos);});
@@ -5831,7 +5914,7 @@ function renderGP(){
   host.querySelector('#gSort').addEventListener('change',e=>{host.__sort=e.target.value;renderGP();});
   host.querySelector('#gLage').addEventListener('change',e=>{host.__lage=e.target.value;renderGP();});
   const gkc=host.querySelector('#gKalCard');if(gkc)gkc.addEventListener('click',()=>{host.__lage=host.__lage==='termin'?'':'termin';renderGP();});
-  host.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',()=>openModal(tr.dataset.id)));
+  host.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',()=>{const g1=state.deals.find(x=>x.id===tr.dataset.id);if(g1&&(g1.gpKal||g1.gpk))gpKarte(g1.id);else openModal(tr.dataset.id);}));
   host.querySelectorAll('[data-udoc]').forEach(b=>b.addEventListener('click',()=>udoc(b.dataset.udoc)));
   const gd=host.querySelector('#gDelImp');
   if(gd)gd.addEventListener('click',async()=>{
@@ -7121,7 +7204,8 @@ function myLuecken(){ // für Aufgaben-Fenster + Kopf-Badge: Kunden mit Termin/A
   list.sort((a,b)=>((b.L.doc?1:0)-(a.L.doc?1:0))||(b.L.length-a.L.length));
   return {list:list,kalt:kalt};
 }
-function openModal(id){
+function openModal(id,ganz){
+  if(id&&!ganz){const g0=state.deals.find(x=>x.id===id);if(g0&&g0.gp&&g0.gpKal&&!g0.gpKunde&&isAdmin()){gpKarte(id);return;}} // v19.12-H: Kandidat aus einem EG → GP-Karte statt Kunden-Fenster
   const d=id?state.deals.find(x=>x.id===id):blank();
   if(id&&!d){toast('Lead nicht gefunden oder für dich nicht sichtbar');return;}
   editId=id;
