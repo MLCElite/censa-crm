@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-E";
+const APP_VERSION="19.12-F";
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
 window.addEventListener('error',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
@@ -5482,8 +5482,26 @@ table{border-collapse:collapse;width:100%}
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Wochenplan KW '+isoWeek(start)+'</title><style>'+css+'</style></head><body>'+pages+'<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>');
   w.document.close();
 }
+/* v19.12-F (Melanies Ansage 1.12.): Reihenfolge im Teamwochenplan – oben das eigene Team (ich, dann meine Geschäftspartner
+   nach dem Teambaum), darunter alle anderen, ganz unten die reinen Berater. */
+function teamReihenfolge(){
+  const ich=chatName(),cn=x=>canonName(x||'');
+  const alle=TEAM.filter(m=>(m.name||'').trim());
+  const nurBerater=m=>{const r=String(m.rolle||'').toLowerCase().split(/[,;\s]+/).filter(Boolean);return r.includes('berater')&&!r.some(x=>/admin|analyst|telefon|assist/.test(x));};
+  const out=[],drin=new Set();
+  const nimm=(m,gruppe,tiefe)=>{if(drin.has(m.name))return;drin.add(m.name);out.push({name:m.name,gruppe,tiefe});};
+  const kinder=n=>alle.filter(m=>cn(m.fk)&&cn(m.fk)===cn(n)&&!nurBerater(m)).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+  const ast=(m,tiefe)=>{nimm(m,'team',tiefe);kinder(m.name).forEach(k=>{if(!drin.has(k.name))ast(k,tiefe+1);});};
+  const mich=alle.find(m=>nameEq(m.name,ich));
+  if(mich)ast(mich,0);else kinder(ich).forEach(k=>ast(k,1));
+  const baumGepflegt=alle.some(m=>cn(m.fk)&&cn(m.fk)===cn(ich));
+  alle.filter(m=>!drin.has(m.name)&&!nurBerater(m)).sort((a,b)=>a.name.localeCompare(b.name,'de')).forEach(m=>nimm(m,baumGepflegt?'weitere':'team',1));
+  alle.filter(m=>!drin.has(m.name)).sort((a,b)=>a.name.localeCompare(b.name,'de')).forEach(m=>nimm(m,'berater',0));
+  return out;
+}
 function teamplanHtml(start,wk){
-  const names=TEAM.map(x=>x.name).filter(Boolean).sort();
+  const reihe=teamReihenfolge(),names=reihe.map(x=>x.name);
+  const GRP={team:'👥 Mein Team',weitere:'Weitere im Unternehmen',berater:'🤝 Berater'};
   if(!names.length)return '<div class="empty-col">Noch keine Team-Mitglieder unter CEO → Team &amp; Zugänge angelegt.</div>';
   const arts=['AG','BG','MGT','EG','KG','TG'];
   const per={};
@@ -5494,9 +5512,12 @@ function teamplanHtml(start,wk){
   let rows='';
   const ehZ=x=>x>0?fmtEH(x):'';
   const gesTage=[0,0,0,0,0,0,0];const gesIds=new Set();let gesOffen=0;
-  names.forEach(n=>{
+  let grpAlt='';
+  reihe.forEach(R=>{
+    const n=R.name;
+    if(R.gruppe!==grpAlt){grpAlt=R.gruppe;rows+=`<tr><td colspan="11" style="text-align:left;font-weight:800;font-size:12.5px;letter-spacing:.03em;padding:8px 10px;background:var(--surface-3);color:var(--ink)">${GRP[R.gruppe]}</td></tr>`;}
     arts.forEach((a,i)=>{
-      rows+='<tr>'+(i===0?`<td class="tpn" rowspan="${arts.length+1}">${esc(n)}</td>`:'')+`<td class="tpa">${a}</td>`+
+      rows+='<tr>'+(i===0?`<td class="tpn" rowspan="${arts.length+1}">${R.gruppe==='team'&&R.tiefe>1?'<span style="color:var(--ink-3)">'+'↳ '.repeat(R.tiefe-1)+'</span>':''}${esc(n)}</td>`:'')+`<td class="tpa">${a}</td>`+
         WDAYS.map((_,t)=>`<td>${tick(cnt(per[n],a,t))}</td>`).join('')+
         `<td class="tnum">${cnt(per[n],a)||''}</td><td class="tnum" style="color:var(--good);font-weight:700">${ist(per[n],a)||''}</td></tr>`;
     });
@@ -5567,7 +5588,7 @@ async function renderWoche(){
     </div>`}`;
   host.querySelector('#w-prev').addEventListener('click',()=>{__wOff--;renderWoche();});
   host.querySelector('#w-next').addEventListener('click',()=>{__wOff++;renderWoche();});
-  host.querySelector('#w-print').addEventListener('click',()=>{const names=(__wTeam&&admin)?TEAM.map(x=>x.name).filter(Boolean).sort():[me];wpPrintDoc(names,start,wk);});
+  host.querySelector('#w-print').addEventListener('click',()=>{const names=(__wTeam&&admin)?teamReihenfolge().map(x=>x.name):[me];wpPrintDoc(names,start,wk);});
   const wg=host.querySelector('#w-gcal');
   if(wg)wg.addEventListener('click',()=>gcalSync(start,wk,me));
   const wkc=host.querySelector('#w-kchk');
