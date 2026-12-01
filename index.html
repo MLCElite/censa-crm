@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-I";
+const APP_VERSION="19.12-J";
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
 window.addEventListener('error',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
@@ -2579,7 +2579,7 @@ function tagesPanel(){
   const zeile=o=>{
     const s3=ST[o.status||''];
     const kn=o.ent?['done','moved','cancelled'].map(k=>`<button type="button" class="mini-btn" data-tt="${o._i}|${k}" title="${ST[k][0].slice(2)}" style="padding:2px 8px${o.status===k?';background:'+ST[k][1]+';color:#fff;border-color:'+ST[k][1]:''}">${ST[k][0].slice(0,1)}</button>`).join(''):'';
-    return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:6px 10px"><b class="tnum" style="min-width:42px">${esc(o.zeit||'—')}</b><span style="background:${WARTC[o.art]||'var(--ink-3)'};color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;min-width:34px;text-align:center">${esc(o.art)}</span><span class="gn" style="flex:2;min-width:150px">${esc(o.kunde)}${o.mgt?` <span style="font-weight:500;color:var(--ink-3)">· 🤝 mit ${esc(o.mgt)}</span>`:''}</span><span class="ph" style="font-weight:700;color:${s3[1]};white-space:nowrap">${s3[0]}</span><span class="ph" style="flex:3;min-width:190px;white-space:normal;color:${FC[o.folge.lvl]};font-weight:${o.folge.lvl==='bad'?700:500}">${esc(o.folge.txt)}</span><span style="display:inline-flex;gap:4px;margin-left:auto">${kn}${o.d?`<button type="button" class="mini-btn" data-ttl="${esc(o.d.id)}" style="padding:2px 8px">Kunde</button>`:''}</span></div>`;
+    return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:6px 10px"><b class="tnum" style="min-width:42px">${esc(o.zeit||'—')}</b><span style="background:${WARTC[o.art]||'var(--ink-3)'};color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;min-width:34px;text-align:center">${esc(o.art)}</span><span class="gn" style="flex:2;min-width:150px">${esc(o.kunde)}${o.mgt?` <span style="font-weight:500;color:var(--ink-3)">· 🤝 mit ${esc(o.mgt)}</span>`:''}</span><span class="ph" style="font-weight:700;color:${s3[1]};white-space:nowrap">${s3[0]}</span><span class="ph" style="flex:3;min-width:190px;white-space:normal;color:${FC[o.folge.lvl]};font-weight:${o.folge.lvl==='bad'?700:500}">${esc(o.folge.txt)}</span><span style="display:inline-flex;gap:4px;margin-left:auto">${kn}${o.d?`<button type="button" class="mini-btn" data-ttl="${esc(o.d.id)}" style="padding:2px 8px">Kunde</button>`:((GP_ART[o.art]&&gpFuerName(o.kunde))?`<button type="button" class="mini-btn" data-gpkauf="${esc(gpFuerName(o.kunde).id)}" style="padding:2px 8px">👥 GP-Karte</button>`:'')}</span></div>`;
   };
   return `<div class="panel" style="border-color:var(--brand)" id="ttPanel"><h3>📆 Termine des Teams – ${titel}, ${WG_TAGE[T.ti]} ${fmtDM(T.tag)} <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— zum Durchgehen am Abend: Was hat stattgefunden, was wurde verschoben, was ist nachgetragen?</span></h3>
     <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 10px">
@@ -3285,7 +3285,7 @@ function openTodo(force){
       const canDec=(a.art==='beratung-zuord'||a.art==='analyse-zuord')&&personNames(me).includes((a.ackWer||'').trim().toLowerCase());
       return `<div class="ehrow" style="flex-wrap:wrap"><span class="nm" style="min-width:220px;white-space:normal">${zeit?zeit+' · ':''}${esc(a.text)}</span>${a.dealId?`<button class="mini-btn" data-tdl="${esc(a.dealId)}">Lead öffnen</button>`:''}<button class="mini-btn" style="border-color:var(--good);color:var(--good);font-weight:700" data-tda="${esc(a._id||'')}">✔ Annehmen</button>${canDec?`<button class="mini-btn" style="border-color:var(--bad);color:var(--bad)" data-tdd="${esc(a._id||'')}">✖ Ablehnen</button>`:''}</div>`;}).join('')}
     ${isAdmin()?wgTodoHtml():''}
-    ${(()=>{const zeile=e=>`<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm">${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${e.dealId?`<button class="mini-btn" data-tdl="${esc(e.dealId)}">Lead</button>`:''}</div>`;
+    ${(()=>{const zeile=e=>`<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm">${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${e.dealId?`<button class="mini-btn" data-tdl="${esc(e.dealId)}">Lead</button>`:((e.gpId&&isAdmin())?`<button class="mini-btn" data-gpkauf="${esc(e.gpId)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button>`:'')}</div>`;
       const morgen=termineAm(1);
       return (heute.length?`<div class="ehgt" style="margin-top:14px">📅 Deine Termine heute</div>${heute.map(zeile).join('')}`:'')
         +(morgen.length?`<div class="ehgt" style="margin-top:14px">📅 Morgen</div>${morgen.map(zeile).join('')}`:'');})()}
@@ -3415,6 +3415,7 @@ function wEntriesFor(person,start,wk,quelle){ // quelle: Wochenplan-Daten einer 
   const man=WQ.filter(e=>e.type!=='ov'&&nameEq(e.name,person)).map(e=>{
     const o={auto:false,gcal:!!e.gcal,_id:e._id,art:e.art||'EG',tag:+e.tag||0,zeit:e.zeit||'',kunde:e.kunde||'',ort:e.ort||'',status:e.status||'',name:person};
     if(e.dealRef){o.dealRef=e.dealRef;return o;} // alter Termin eines Kunden (verschoben/abgesagt) – bleibt, wie er ist
+    if(GP_ART[o.art]){const g=gpFuerName(o.kunde);if(g)o.gpId=g.id;}
     if(o.gcal&&o.art==='PRIVAT'){const pa=gcalArt(o.kunde);if(pa.art!=='PRIVAT'){o.art=pa.art;o.kunde=pa.rest;}} // früher gespeicherte Einträge („Peschek BG", „Sponsoring Huber") neu lesen
     if(o.gcal&&(o.art==='AG'||o.art==='BG'||o.art==='PRIVAT')&&kalGespraech(o.kunde,person)){o.art='WG';} // v19.12-A: Wochen-/Monatsgespräch ist kein Kundentermin
     else if(o.gcal||o.art==='AG'||o.art==='BG'){ // v19.11-Z3: gehört der Eintrag (Kalender oder von Hand) zu einem Kunden, den es schon gibt? Reine Notizen („BG follow up Balint") sind kein eigener Termin
@@ -4510,7 +4511,7 @@ async function gcalLeadImport(tok,person){
   const items=(await r.json()).items||[];
   const privat=/\b(privat|urlaub|frei|arzt|zahnarzt|friseur|geburtstag|feiertag|essen|mittag|training|schule|kinder|team|meeting|büro|buero|jour)\b/i;
   const norm=s=>(s||'').toLowerCase().replace(/gesmbh|gmbh|ges\.m\.b\.h\.?|& ?co ?kg|e\.u\./g,'').replace(/[^a-z0-9äöüß]/g,'').slice(0,30);
-  const neu=[],upd=[],verknuepft=[],gpNeu=[];
+  const neu=[],upd=[],verknuepft=[],gpNeu=[],gpLinks=[];
   items.forEach(ev=>{
     if(!ev||ev.status==='cancelled'||!(ev.start&&ev.start.dateTime))return;
     const t=(ev.summary||'').trim();
@@ -4522,6 +4523,7 @@ async function gcalLeadImport(tok,person){
     if(GP_ART[art]){ // v19.12-B: Einstellungsgespräch, Kooperation, Tippgeber, Sponsoring → GP-Liste statt Kunden-Lead
       const rg=gpAusTermin(person,art,kunde,new Date(ev.start.dateTime),ev.id,(ev.location||'').trim());
       if(rg&&!rg.gleich){if(rg.neu){state.deals.push(rg.d);gpNeu.push(rg.d);}else if(!upd.includes(rg.d)&&!gpNeu.includes(rg.d))upd.push(rg.d);}
+      if(rg&&rg.d&&art==='EG')gpLinks.push({ev,d:rg.d});
       return;
     }
     if(art!=='AG'&&art!=='BG')return;
@@ -4567,6 +4569,14 @@ async function gcalLeadImport(tok,person){
   }
   if(gpNeu.length){
     if(await dbPersistMany(gpNeu))gpNeu.forEach(d=>{try{chatSys('👥 Neu in der GP-Liste: '+(d.name||'—')+' – '+(GP_ART[d.gpArt]||'')+' ('+person+')'+(d.gpArt==='EG'?' · GP-Karte ausfüllen':''),d,'__admin__');}catch(e){}});
+  }
+  // v19.12-J: Link zur GP-Karte in den eigenen Kalender-Termin schreiben (nur Führungskraft, nur Termine ohne Gäste)
+  if(gpLinks.length&&hasRole(ME,'admin')&&nameEq(person,chatName())){
+    for(const x of gpLinks.slice(0,15)){
+      const ev=x.ev;if(/[?&]gp=/.test(ev.description||'')||(ev.attendees||[]).some(a=>!a.self))continue;
+      try{await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/'+encodeURIComponent(ev.id)+'?sendUpdates=none',{method:'PATCH',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},
+        body:JSON.stringify({description:((ev.description||'').trim()?ev.description.trim()+'\n\n':'')+'👥 GP-Karte im CENSA CRM: https://mlcelite.github.io/censa-crm/?gp='+x.d.id})});}catch(e){}
+    }
   }
   if(!neu.length)return 0;
   if(!(await dbPersistMany(neu)))return 0;
@@ -4828,6 +4838,23 @@ function gpZuKunde(d,art,ts,person){ // aus dem GP-Kontakt wird (auch) ein Kunde
   d.quelle=GP_ART[d.gpArt]||'GP-Liste';d.gpKunde=true;
   histAdd(d,'👥→📋 Aus dem '+(GP_ART[d.gpArt]||'GP-Kontakt')+' wurde ein Kundentermin: '+art+' '+ts+' ('+person+'). Bleibt zusätzlich in der GP-Liste.');
   __kbC.t=0;return true;
+}
+let __gpNC={t:0,n:-1,m:new Map()};
+function gpFuerName(name){ // v19.12-J: GP-Listen-Eintrag zu einem Namen (gemerkt, weil Wochenplan und Listen oft fragen)
+  const now=Date.now();if(now-__gpNC.t>4000||__gpNC.n!==state.deals.length)__gpNC={t:now,n:state.deals.length,m:new Map()};
+  const k=String(name||'').trim().toLowerCase();if(!k)return null;
+  if(__gpNC.m.has(k))return __gpNC.m.get(k);
+  let d=null;try{d=gpKandidatFinden(name);}catch(e){}
+  if(d&&!d.gp)d=null;
+  __gpNC.m.set(k,d);return d;
+}
+window.__gpLink=(()=>{try{return (new URLSearchParams(location.search).get('gp')||'').replace(/[^0-9A-Za-z_-]/g,'');}catch(e){return '';}})();
+function gpLinkOeffnen(){ // CRM wurde über den Link in einem Kalender-Termin geöffnet (…/?gp=Kennung) → GP-Karte direkt zeigen
+  const id=window.__gpLink;if(!id||!isAdmin())return;
+  if(!state.deals.some(x=>x.id===id))return;
+  window.__gpLink='';
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+  setTimeout(()=>{try{closeModal();}catch(e){}gpKarte(id);},300);
 }
 let __gpEC={t:0,n:-1,m:new Map()};
 function gpEintrag(e,start){ // Wochenplan-Eintrag EG/KG/TG/SP → der zugehörige GP-Listen-Eintrag, wenn dieser Termin dort schon steht
@@ -5871,7 +5898,7 @@ async function renderWoche(){
       if(!confirm(ent.gcal?'Aus dem Wochenplan entfernen? Der Termin bleibt in Google und kommt beim nächsten Sync wieder.':'Eintrag löschen?'))return;
       try{await wocheCol.doc(ent._id).delete();WOCHE=WOCHE.filter(x=>x._id!==ent._id);renderWoche();}catch(e){toast('Löschen fehlgeschlagen');}
     });
-    el.addEventListener('click',()=>{if(ent.auto)openModal(ent.dealId);});
+    el.addEventListener('click',()=>{if(ent.auto)openModal(ent.dealId);else if(ent.gpId&&isAdmin())gpKarte(ent.gpId);});
   });
 }
 
@@ -8635,6 +8662,7 @@ lsLoad();render();
         scheduleRender();
         blitzSave(); // Blitz-Cache fürs nächste Öffnen aktuell halten
         if(!window.__aclStart&&hasRole(ME,'admin')){window.__aclStart=1;setTimeout(()=>aclAbgleich(),7000);}
+        try{gpLinkOeffnen();}catch(e){}
       },err=>{setDbState('🟠 Live-Sync unterbrochen – neu laden hilft','var(--warn)');});
       unsubTeam=teamCol.limit(200).onSnapshot(snap=>{
         TEAM=snap.docs.map(s=>{const m=Object.assign({},s.data()||{});m.id=s.id;return m;});
