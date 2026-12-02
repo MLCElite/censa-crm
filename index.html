@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-J";
+const APP_VERSION="19.12-K";
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
 window.addEventListener('error',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
@@ -2135,7 +2135,10 @@ function kalDoppelLeads(){
     if(!m)return;
     if((m.quelle||'')==='Google Kalender'&&m.status==='open'){const mi=kalInfo(m.name);if(mi&&!info)return;if(mi===info&&String(m.id)>String(k.id))return;} // zwei Kalender-Leads: nur eine Richtung
     const bearbeitet=!!((k.calls||[]).length||(k.notes||[]).length||(k.telefon||'').trim()||(k.email||'').trim()||(k.analyse||[]).length);
-    out.push({k,m,info,bearbeitet});
+    // v19.12-K: derselbe Termin (gleiche Art, höchstens 60 Min auseinander) bei derselben oder noch keiner zugeteilten Person
+    const zeitGleich=m.status==='open'&&[['datumAG','analyst'],['datumBG','berater']].some(f=>{const a=parseTermin(k[f[0]]),b2=parseTermin(m[f[0]]);
+      return !!a&&!!b2&&Math.abs(a.getTime()-b2.getTime())<=3600000&&(!(m[f[1]]||'').trim()||!(k[f[1]]||'').trim()||canonName(m[f[1]])===canonName(k[f[1]]));});
+    out.push({k,m,info,bearbeitet,zeitGleich});
   });
   return out;
 }
@@ -2306,10 +2309,10 @@ async function doppelCheck(force){ // Automatik – läuft nur am Admin-Gerät (
       }
     }
     for(const c of kalDoppelLeads()){ // v19.11-Z6: Kalender-Notiz wurde zu einem eigenen Lead → zurück zum Kunden
-      if(!c.info||c.bearbeitet)continue;
+      if(c.wg||!(c.info||c.zeitGleich)||c.bearbeitet)continue;
       const kn=c.k.name||'',wer=(c.k.berater||c.k.analyst||'').trim();
       const b=await kalLeadZusammen(c);
-      if(b){geaendert=true;chatSys('🔗 Kalender-Notiz „'+kn+'"'+(wer?' von '+wer:'')+' war als eigener Lead angelegt – gehört zu '+(b.name||b.org||'—')+' und wurde dort zusammengeführt. Der Termin des Kunden bleibt unverändert. Rückgängig: Kunde öffnen → ↩.',b);}
+      if(b){geaendert=true;chatSys('🔗 '+(c.info?'Kalender-Notiz':'Kalender-Termin')+' „'+kn+'"'+(wer?' von '+wer:'')+' war als eigener Lead angelegt – gehört zu '+(b.name||b.org||'—')+(c.info?'':' (derselbe Termin)')+' und wurde dort zusammengeführt. Der Termin des Kunden bleibt unverändert. Rückgängig: Kunde öffnen → ↩.',b);}
     }
     if(geaendert){render();try{updateTodoBadge();}catch(e){}}
   }catch(e){}
@@ -3461,18 +3464,22 @@ function wDedupe(list){ // derselbe Termin aus Lead UND Google-Kalender (oder zw
   const namen=e=>{const d=dealOf(e);return d?[d.name,d.org].filter(x=>(x||'').trim()):[e.kunde];};
   const gid=d=>(d&&d.gcalId)?String(d.gcalId).replace(/[^0-9A-Za-z_-]/g,''):'';
   const autos=list.filter(e=>e.auto);
+  const min=z=>{const p=String(z||'').split(':').map(Number);return isNaN(p[0])?null:p[0]*60+(p[1]||0);};
+  const zeitNah=(a,b)=>{const x=min(a.zeit),y=min(b.zeit);return x!=null&&y!=null&&Math.abs(x-y)<=60;};
   const out=[];
   list.forEach(e=>{
     if(e.gcal||(!e.auto&&!e.dealRef&&(e.art==='AG'||e.art==='BG'))){
       // (1) Kalender-Eintrag (oder von Hand eingetragener AG/BG) gehört zu einem Lead, der am selben Tag schon im Plan steht
       const kn=kalName(e.kunde);
       if(autos.some(a=>{if(a.tag!==e.tag)return false;if(e.leadId&&a.dealId===e.leadId)return true;const d=dealOf(a),g=gid(d);
-        return (g&&(e._id||'').indexOf(g)>=0)||namen(a).some(n=>kundeGleich(n,e.kunde)||(kn&&kundeGleich(n,kn)));}))return;
+        return (g&&(e._id||'').indexOf(g)>=0)||namen(a).some(n=>kundeGleich(n,e.kunde)||(kn&&kundeGleich(n,kn)))
+          ||(zeitNah(a,e)&&namen(a).some(n=>kdGemeinsam(e.kunde,n)>0));}))return; // v19.12-K: gleiche Zeit + ein gemeinsames Namens-Wort
       // (2) derselbe Termin steht zweimal im Kalender (z. B. eigener Eintrag + Einladung)
       if(e.gcal&&out.some(o=>o.gcal&&o.tag===e.tag&&o.zeit===e.zeit&&kundeGleich(o.kunde,e.kunde)))return;
     }else if(e.auto&&!e.mgt&&!e.mitschau){
       // (3) zwei Leads für denselben Kunden (Doppel-Lead) mit identischem Termin
-      if(out.some(o=>o.auto&&!o.mgt&&!o.mitschau&&o.dealId!==e.dealId&&o.art===e.art&&o.tag===e.tag&&o.zeit===e.zeit&&namen(o).some(n=>namen(e).some(n2=>kundeGleich(n,n2)))))return;
+      const zw=out.find(o=>o.auto&&!o.mgt&&!o.mitschau&&o.dealId!==e.dealId&&o.art===e.art&&o.tag===e.tag&&o.zeit===e.zeit&&namen(o).some(n=>namen(e).some(n2=>kundeGleich(n,n2)||kdGemeinsam(n,n2)>0)));
+      if(zw){zw.doppelId=e.dealId;return;} // der zweite Lead wird nicht gezeigt; die Führungskraft bekommt beim ersten den Knopf „zusammenführen"
     }
     out.push(e);
   });
@@ -4329,6 +4336,11 @@ function kdSub(a,b){ // kleinere Wort-Menge steckt vollständig in der größere
   return k.every(t=>g.includes(t))?k.length:0;
 }
 function kundeGleich(x,y){return kdSub(kdTokens(x),kdTokens(y))>0;}
+function kdGemeinsam(x,y){ // v19.12-K: wie viele Namens-Wörter haben zwei Bezeichnungen gemeinsam? („Michael Favoriten" ↔ „Michael Huber" = 1)
+  const B=kdTokens(y);if(!B.length)return 0;
+  const A=[...new Set([...kdTokens(x),...kdTokens(String(x||'').replace(/\b\d{3,}\b/g,' '))])];
+  return A.filter(t=>B.includes(t)).length;
+}
 /* v19.11-Z3: Kalender-Einträge, die nur eine Notiz zum Kunden sind („BG follow up Balint", „Info Huber", „Rückruf Maier"):
    KAL_INFO erkennt sie, kalName() holt den reinen Kundennamen heraus („follow up Balint" → „Balint"). */
 const KAL_INFO_W="follow[\\s-]?ups?|f\\/u|fu|infos?|erinnerung|reminder|nachfassen|nachhaken|r(?:ü|ue)ckruf|wiedervorlage|wv|notiz|to[\\s-]?do|nur f(?:ü|ue)r mich";
@@ -4369,17 +4381,25 @@ function leadFuerKalender(ev,kunde,dt,deals,person){
   let hit=deals.find(d=>d.gcalId&&d.gcalId===ev.id);if(hit)return {d:hit,aehnlich:[]};
   if(mails.length){hit=deals.find(d=>(d.email||'').trim()&&mails.includes((d.email||'').trim().toLowerCase()));if(hit)return {d:hit,aehnlich:[]};}
   if(tel.length){hit=deals.find(d=>{const x=(d.telefon||'').replace(/\D/g,'');return x.length>=7&&tel.includes(x.slice(-7));});if(hit)return {d:hit,aehnlich:[]};}
-  const aehnlich=[],eig=[];let best=null,bestN=0;
+  const aehnlich=[],eig=[];let best=null,bestN=0,zeitBest=null,zeitN=0;
+  const nah=d=>[d.datumAG,d.datumBG].some(x=>{const p=parseTermin(x);return !!p&&Math.abs(p.getTime()-dt.getTime())<=3600000;});
   for(const d of deals){
     const K=kdTokD(d);let n=0,exakt=false;
     for(const T of Ts)for(const D of [K.tn,K.to]){const c=kdSub(T,D);if(c>n)n=c;if(c&&D.length===T.length&&c===T.length)exakt=true;}
-    if(!n)continue;
+    if(!n){ // v19.12-K: Titel hat ein Zusatzwort („AG Michael Favoriten") – derselbe Termin zur selben Zeit bei einem eigenen/noch freien Kunden ist trotzdem derselbe Kunde
+      if(d.status==='open'&&(eigen(d)||!(d.analyst||'').trim())&&nah(d)){
+        let gem=0;for(const T of Ts)for(const D of [K.tn,K.to]){const g=T.filter(t=>D.includes(t)).length;if(g>gem)gem=g;}
+        if(gem){const sc=gem*10+(eigen(d)?5:0);if(sc>zeitN){zeitBest=d;zeitN=sc;}}
+      }
+      continue;
+    }
     const beleg=tag(d.datumAG)===evTag||tag(d.datumBG)===evTag||(plz&&(d.plz||'').trim()===plz);
     if(exakt||n>=2||beleg){const sc=(exakt?100:0)+n*10+(beleg?5:0)+(d.status==='open'?1:0);if(sc>bestN){best=d;bestN=sc;}}
     else{aehnlich.push(d.name||d.org||'');if(eigen(d))eig.push(d);}
   }
   // v19.11-Z3: nur EIN Wort gleich („Balint" ↔ „Balint Peter"), aber der Kalender gehört jemandem, der genau EINEN
   // eigenen Kunden mit diesem Namen hat → das ist derselbe Kunde (kein zweiter Lead)
+  if(!best&&zeitBest)best=zeitBest;
   if(!best&&eig.length){const off=eig.filter(d=>d.status==='open'),L=off.length?off:eig;if(L.length===1)best=L[0];}
   return {d:best,aehnlich:best?[]:aehnlich.slice(0,3)};
 }
@@ -4798,11 +4818,9 @@ function kopfInfoHtml(o){ // Kunden-Karte: Telefon, Mail, Adressen – in JEDEM 
    EG (Einstellungsgespräch), KG (Kooperation), TG (Tippgeber), SP (Sponsoring) → kein Kunden-Lead, sondern ein Eintrag
         in der GP-Liste der Führungskraft. Kommt es später zu einem AG, wird derselbe Eintrag zum Kunden. */
 const GP_ART={EG:'Einstellungsgespräch',KG:'Kooperation',TG:'Tippgeber',SP:'Sponsoring'};
-let __kbC={t:0,n:-1,l:[]};
+let __kbC={t:0}; // (früher ein Zwischenspeicher – entfernt in v19.12-K, weil er kurz veraltete Kunden-Objekte liefern konnte)
 function kundenBasis(){ // alle Kunden + GP-Einträge aus Terminen; reine Recruiting-Importe zählen nicht als Kunde
-  const now=Date.now();
-  if(now-__kbC.t>4000||__kbC.n!==state.deals.length)__kbC={t:now,n:state.deals.length,l:state.deals.filter(d=>!((d.quelle||'')==='Recruiting'&&d.gp&&!d.gpKal))};
-  return __kbC.l;
+  return state.deals.filter(d=>!((d.quelle||'')==='Recruiting'&&d.gp&&!d.gpKal));
 }
 function gpKandidatFinden(name){ // bestehender Eintrag der GP-Liste (oder ein Kunde, der genau so heißt)
   const T=kdTokens(kalName(name)||name);if(!T.length)return null;
@@ -4867,6 +4885,8 @@ function gpEintrag(e,start){ // Wochenplan-Eintrag EG/KG/TG/SP → der zugehöri
   __gpEC.m.set(key,r);return r;
 }
 function wEintragKnopf(e,start){ // was unter einem Wochenplan-Eintrag steht (Lead anlegen / Kunde verknüpft / GP-Liste)
+  if(e.auto&&e.doppelId&&isAdmin()){const z=state.deals.find(x=>x.id===e.doppelId);
+    return z?`<button class="mini-btn" data-wmerge="${esc(e.dealId)}|${esc(e.doppelId)}" title="Derselbe Termin ist bei zwei Kunden eingetragen – vermutlich ein Doppel-Lead" style="display:block;width:100%;margin-top:5px;text-align:left;white-space:normal;line-height:1.25;border-color:var(--warn);color:var(--warn);font-weight:800">⚠ Doppelt angelegt: „${esc(z.name||z.org||'—')}" – zusammenführen</button>`:'';}
   if(e.auto||e.dealRef)return '';
   const st='display:block;width:100%;margin-top:5px';
   if(e.leadId&&(e.gcal||e.art==='AG'||e.art==='BG'||e.art==='INFO'))return wKalLeadLine(e);
@@ -5881,6 +5901,11 @@ async function renderWoche(){
       wSetStatus(ent,wk,ent.status===b.dataset.ws?'':b.dataset.ws);
     }));
     el.querySelectorAll('[data-wlead]').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();b.disabled=true;wLeadAusKalender(ent,start,wk);}));
+    el.querySelectorAll('[data-wmerge]').forEach(b=>b.addEventListener('click',async ev=>{ev.stopPropagation();
+      const ids=b.dataset.wmerge.split('|'),A=ids.map(i=>state.deals.find(x=>x.id===i)).filter(Boolean);if(A.length<2)return;
+      if(!confirm('Diese beiden zu EINEM Kunden zusammenführen?\n\n• '+A.map(x=>(x.name||x.org||'—')+(x.telefon?' ('+x.telefon+')':'')).join('\n• ')+'\n\nAlle Infos bleiben erhalten. Rückgängig: Kunde öffnen → ↩.'))return;
+      b.disabled=true;const base=await mergeDeals(ids,(A.find(x=>(x.quelle||'')!=='Google Kalender')||A[0]).id);
+      toast(base?'🔗 Zusammengeführt: '+(base.name||base.org||''):'Zusammenführen fehlgeschlagen');render();renderWoche();}));
     el.querySelectorAll('[data-wgp]').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();b.disabled=true;wGpAusEintrag(ent,start);}));
     el.querySelectorAll('[data-wopen]').forEach(b=>b.addEventListener('click',ev=>{ev.stopPropagation();openModal(b.dataset.wopen);}));
     el.querySelectorAll('[data-wbg]').forEach(b=>b.addEventListener('click',ev=>{ // 👀 BG-Mitschau: dabei / nicht dabei
