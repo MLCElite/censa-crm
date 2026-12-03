@@ -101,7 +101,7 @@ function zeig(){
   if(S===1){K.innerHTML=kopf('Über dich')+`<h2>Wie erreichen wir dich?</h2>
     <label>Vor- und Nachname *</label><input type="text" id="i-name" maxlength="79" autocomplete="name" value="${esc(A.name)}">
     <label>Telefon *</label><input type="tel" id="i-tel" maxlength="29" autocomplete="tel" placeholder="+43 …" value="${esc(A.tel)}">
-    <label>E-Mail (wenn du magst)</label><input type="email" id="i-mail" maxlength="79" autocomplete="email" value="${esc(A.mail)}">
+    <label>E-Mail *</label><input type="email" id="i-mail" maxlength="79" autocomplete="email" inputmode="email" placeholder="name@beispiel.at" value="${esc(A.mail)}">
     <div id="fehler"></div>
     <button class="btn" data-kontakt="1">Weiter</button>${zurueck()}`;return;}
   if(S===2){K.innerHTML=kopf('Über dich')+wahl('Was machst du derzeit?',JOB,A.job,'job')+zurueck();return;}
@@ -141,6 +141,7 @@ K.addEventListener('click',e=>{
   if(t.dataset.kontakt){
     A.name=document.getElementById('i-name').value.trim();A.tel=document.getElementById('i-tel').value.trim();A.mail=document.getElementById('i-mail').value.trim();
     if(A.name.length<3||A.tel.replace(/\D/g,'').length<6){document.getElementById('fehler').innerHTML='<div class="err">Bitte trag deinen Namen und deine Telefonnummer ein.</div>';return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(A.mail)){document.getElementById('fehler').innerHTML='<div class="err">Bitte trag deine E-Mail-Adresse ein, zum Beispiel name@beispiel.at.</div>';return;}
     S=2;zeig();return;}
   if(t.dataset.weiter){S++;zeig();return;}
   if(t.dataset.senden||t.dataset.nochmal){senden();return;}
