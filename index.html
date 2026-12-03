@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-M";
+const APP_VERSION="19.12-N";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -2688,6 +2688,7 @@ function renderSteuerung(){
     ${tagesPanel()}
     ${isAdmin()?wgPanel():''}
     ${(MODE==='db'&&hasRole(ME,'admin'))?aclPanel():''}
+    ${isAdmin()?liPanel():''}
     ${buchPanel()}
     ${adrPanel()}
     <div class="panel" style="border-color:var(--brand)"><h3>📋 Tages-Dispo – Termine zuordnen <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— am Tagesende neue Termine dem passenden Mitarbeiter zuweisen; die Person sieht es sofort in ihrer Liste und im Chat</span></h3>
@@ -4931,6 +4932,102 @@ async function wGpAusEintrag(ent,start){
   renderWoche();
   if(isAdmin()&&ent.art==='EG')gpKarte(r.d.id);
 }
+/* ---------- v19.12-N (Melanies Ansage 3.12.): LinkedIn als Lead-Quelle – halbautomatisch ----------
+   Das CRM schlägt täglich Unternehmer aus dem Bestand vor, öffnet die LinkedIn-Suche und legt den passenden Text in die
+   Zwischenablage. GESENDET wird von Hand in LinkedIn (automatisches Versenden verstößt gegen die LinkedIn-Regeln und
+   Werbe-Nachrichten ohne Einwilligung sind in Österreich nicht erlaubt – deshalb fragt die erste Nachricht nur um Erlaubnis). */
+const LI_TEXT={
+  note:['Vernetzungs-Notiz (freiwillig, höchstens 200 Zeichen)','Hallo {vor}, ich bin auch als Unternehmerin in Wien unterwegs und vernetze mich gern mit Geschäftsführern aus der Region. Freu mich auf den Austausch! Melanie'],
+  m1:['Nachricht 1 – nach dem Vernetzen','Hallo {vor}, danke fürs Vernetzen! 😊\n\nIch begleite GmbH-Geschäftsführer bei einem Thema, das im Alltag gern liegen bleibt: der eigenen Vorsorge über die Firma.\n\nDarf ich dir dazu eine kurze Frage stellen? Wenn nicht, ist das auch völlig okay.\n\nLiebe Grüße\nMelanie'],
+  m2:['Nachricht 2 – wenn er Ja sagt','Danke dir, {vor}!\n\nMeine Frage: Weißt du, wie viel von 100 € Gewinn deiner GmbH bei dir privat ankommt, wenn du ausschüttest? Bei den meisten sind es rund 56 €.\n\nÜber die betriebliche Vorsorge gibt es Wege, bei denen mehr für dich und dein Team übrig bleibt. Wenn du magst, zeig ich dir das an deinen Zahlen: 45 Minuten, kostenlos, bei einem Kaffee.\n\nPasst dir nächste Woche eher Dienstag oder Donnerstag?'],
+  nach:['Nachfassen – einmal, nach 5 Tagen ohne Antwort','Hallo {vor}, ich wollte nur kurz nachhaken, falls meine Nachricht untergegangen ist.\n\nKein Stress: Wenn das Thema gerade nicht passt, sag einfach Bescheid, dann lass ich dich in Ruhe. 😊\n\nLiebe Grüße\nMelanie']
+};
+const LI_ST={angefragt:'Anfrage gesendet',vernetzt:'Vernetzt',geschrieben:'Nachricht 1 gesendet',interesse:'Interesse – Nachricht 2 gesendet',termin:'Termin vereinbart',kein:'Kein Interesse'};
+function liPerson(d){ // Ansprechperson eines Kunden (Name, nicht die Firma)
+  const firma=/gmbh|gesmbh|\bkg\b|\bog\b|e\.u\.|holding|\bag\b/i;
+  let n=(d.name||'').trim();
+  if(!n||n===(d.org||'').trim()||firma.test(n)){const m=/GF:\s*([^|\n,;]+)/i.exec(d.notizen||'');n=m?m[1].trim():'';}
+  if(!n||firma.test(n)||n.length<4)return '';
+  return n.replace(/\s+/g,' ');
+}
+function liVorname(n){const T=String(n||'').split(/\s+/).filter(w=>!/^(herr|frau|mag\.?|dr\.?|ing\.?|di|dipl\.?-?ing\.?|dkfm\.?|kr|prof\.?|bsc|msc|mba|ba|ma)$/i.test(w.replace(/[(),]/g,'')));return (T[0]||'').replace(/[,]/g,'');}
+function liTextFuer(d,welcher){return LI_TEXT[welcher][1].replace(/\{vor\}/g,liVorname(liPerson(d))||'…');}
+function liVorschlaege(){ // bis zu 10 unberührte Firmenkunden mit Ansprechperson – jeden Tag andere
+  const tag=todayStr();const h=x=>{let v=0;const t=x+tag;for(let i=0;i<t.length;i++)v=(v*31+t.charCodeAt(i))>>>0;return v;};
+  return state.deals.filter(d=>d.status==='open'&&!d.li&&!d.gp&&(d.quelle||'')!=='Recruiting'&&d.geprueft!==false&&d.stage==='Neuer Lead'&&!(d.calls||[]).length&&!(d.datumAG||'').trim()&&(d.org||'').trim()&&liPerson(d))
+    .sort((a,b)=>h(a.id)-h(b.id)).slice(0,10);
+}
+function liLaufend(){return state.deals.filter(d=>d.li&&d.li.st&&d.status==='open'&&d.li.st!=='kein'&&d.li.st!=='termin');}
+function liSetzen(d,st){
+  d.li=Object.assign({},d.li||{});d.li.st=st;d.li.ts=Object.assign({},d.li.ts||{});d.li.ts[st]=new Date().toISOString();
+  histAdd(d,'💼 LinkedIn: '+LI_ST[st]);d.upd=new Date().toISOString();
+  return dbPersist(d);
+}
+function liPanel(){ // CEO-Seite
+  const V=liVorschlaege(),L=liLaufend(),tage=x=>x?Math.floor((Date.now()-new Date(x).getTime())/86400000):0;
+  const woche=Date.now()-7*86400000,alle=state.deals.filter(d=>d.li&&d.li.ts);
+  const zahl=st=>alle.filter(d=>d.li.ts[st]&&new Date(d.li.ts[st]).getTime()>=woche).length;
+  const heute=alle.filter(d=>(d.li.ts.angefragt||'').slice(0,10)===todayStr()).length;
+  const such=d=>'https://www.linkedin.com/search/results/people/?keywords='+encodeURIComponent(liPerson(d).split(/\s+/).filter(w=>!/^(herr|frau|mag\.?|dr\.?|ing\.?|di|dipl\.?-?ing\.?|dkfm\.?|kr|prof\.?|bsc|msc|mba|ba|ma)$/i.test(w.replace(/[(),]/g,''))).join(' ')+' '+(d.org||'').replace(/gesmbh|gmbh|ges\.m\.b\.h\.?|& ?co\.? ?kg|e\.u\./gi,'').trim());
+  const kn=(d,txt,akt,stil)=>`<button type="button" class="mini-btn" data-li="${akt}|${esc(d.id)}" style="padding:4px 10px${stil?';'+stil:''}">${txt}</button>`;
+  const wer=d=>`<span class="gn" style="flex:1 1 200px;min-width:0"><b>${esc(liPerson(d)||d.name||'—')}</b> <span style="font-weight:500;color:var(--ink-2)">· ${esc(d.org||'')}</span></span>`;
+  const z1=d=>`<div class="gl" style="cursor:default;flex-wrap:wrap;gap:5px 8px">${wer(d)}<a class="mini-btn" href="${esc((d.li&&d.li.url)||such(d))}" target="_blank" rel="noopener" style="padding:4px 10px;text-decoration:none">🔎 Auf LinkedIn suchen</a>${kn(d,'📋 Notiz','t:note')}${kn(d,'✔ Anfrage gesendet','s:angefragt','border-color:var(--brand);color:var(--brand-ink);font-weight:800')}${kn(d,'überspringen','s:kein')}</div>`;
+  const z2=d=>{const st=d.li.st,seit=tage(d.li.ts[st]);let akt='';
+    if(st==='angefragt')akt=kn(d,'✔ Hat angenommen','s:vernetzt','border-color:var(--brand);color:var(--brand-ink);font-weight:800');
+    else if(st==='vernetzt')akt=kn(d,'📋 Nachricht 1','t:m1')+kn(d,'✔ Gesendet','s:geschrieben','border-color:var(--brand);color:var(--brand-ink);font-weight:800');
+    else if(st==='geschrieben')akt=kn(d,'📋 Nachricht 2 (er sagt Ja)','t:m2')+kn(d,'✔ Interesse','s:interesse','border-color:var(--good);color:var(--good);font-weight:800')+(seit>=5&&!d.li.nach?kn(d,'📋 Nachfassen','t:nach','border-color:var(--warn);color:var(--warn)'):'')+kn(d,'Kein Interesse','s:kein');
+    else if(st==='interesse')akt=kn(d,'📅 Termin eintragen','termin','border-color:var(--good);color:var(--good);font-weight:800')+kn(d,'Kein Interesse','s:kein');
+    return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:5px 8px">${wer(d)}<span style="font-size:12px;color:${(st==='geschrieben'&&seit>=5)?'var(--warn)':'var(--ink-3)'};white-space:nowrap">${esc(LI_ST[st])} · ${seit===0?'heute':'vor '+seit+(seit===1?' Tag':' Tagen')}</span><a class="mini-btn" href="${esc((d.li&&d.li.url)||such(d))}" target="_blank" rel="noopener" style="padding:4px 10px;text-decoration:none">🔎</a>${akt}</div>`;};
+  const ORD=['interesse','vernetzt','geschrieben','angefragt'];
+  return `<div class="panel" id="liPanel"><h3>💼 LinkedIn <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— zusätzliche Lead-Quelle: das CRM bereitet vor, du schickst ab</span></h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><span class="kpi">Heute angefragt: <b>${heute}</b> von 10</span><span class="kpi">7 Tage: ${zahl('angefragt')} angefragt · ${zahl('vernetzt')} vernetzt · ${zahl('interesse')} Interesse · <b>${zahl('termin')} Termine</b></span></div>
+    <div class="ehgt" style="margin:4px 0 6px">Heute anschreiben (${V.length})</div>
+    ${V.length?`<div class="st-list">${V.map(z1).join('')}</div>`:'<div style="font-size:12.5px;color:var(--ink-3)">Heute keine Vorschläge: Es gibt keine unberührten Firmenkunden mit Ansprechperson. Du kannst unten jeden Kontakt von Hand eintragen.</div>'}
+    <div class="ehgt" style="margin:14px 0 6px">Läuft (${L.length})</div>
+    ${L.length?`<div class="st-list">${L.slice().sort((a,b)=>ORD.indexOf(a.li.st)-ORD.indexOf(b.li.st)).map(z2).join('')}</div>`:'<div style="font-size:12.5px;color:var(--ink-3)">Noch niemand angefragt.</div>'}
+    <div class="ehgt" style="margin:14px 0 6px">＋ Kontakt von LinkedIn eintragen</div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap"><input id="li-name" placeholder="Vor- und Nachname" style="flex:1 1 160px"><input id="li-firma" placeholder="Firma" style="flex:1 1 160px"><input id="li-url" placeholder="Link zum Profil (freiwillig)" style="flex:1 1 200px"><button class="btn pri" id="li-neu">Eintragen</button></div>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-top:10px;line-height:1.5">So geht es: „🔎" öffnet die Person auf LinkedIn. Dort tippst du auf „Vernetzen" und danach hier auf „✔ Anfrage gesendet". Jeder Text landet mit „📋" in der Zwischenablage, du kannst ihn vor dem Kopieren anpassen. Nachricht 1 fragt nur um Erlaubnis, das Angebot kommt erst, wenn er Ja sagt. Nicht mehr als 10 bis 15 Anfragen am Tag, sonst bremst LinkedIn dein Konto.</div>
+  </div>`;
+}
+function liTextDialog(d,welcher){ // Text ansehen, anpassen, kopieren
+  const alt=document.getElementById('litx');if(alt)alt.remove();
+  const w=document.createElement('div');w.id='litx';
+  w.style.cssText='position:fixed;inset:0;z-index:9996;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+  w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:520px;width:100%;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="font-size:16px;font-weight:800;margin-bottom:2px">${esc(LI_TEXT[welcher][0])}</div>
+    <div style="font-size:12.5px;color:var(--ink-3);margin-bottom:8px">für ${esc(liPerson(d)||d.name||'')} · bitte den Vornamen prüfen</div>
+    <textarea id="litx-t" rows="${welcher==='note'?4:10}" style="width:100%;font-size:14.5px;line-height:1.45">${esc(liTextFuer(d,welcher))}</textarea>
+    <div id="litx-z" style="font-size:11.5px;color:var(--ink-3);margin-top:3px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn pri" id="litx-k">📋 Kopieren</button><button type="button" class="btn" id="litx-x">Schließen</button></div></div>`;
+  document.body.appendChild(w);
+  const ta=w.querySelector('#litx-t'),zz=w.querySelector('#litx-z');
+  const zaehl=()=>{zz.textContent=ta.value.length+' Zeichen'+(welcher==='note'&&ta.value.length>200?' – zu lang für die Notiz (höchstens 200)':'');zz.style.color=(welcher==='note'&&ta.value.length>200)?'var(--bad)':'var(--ink-3)';};
+  ta.addEventListener('input',zaehl);zaehl();
+  w.addEventListener('click',e=>{if(e.target===w)w.remove();});
+  w.querySelector('#litx-x').addEventListener('click',()=>w.remove());
+  w.querySelector('#litx-k').addEventListener('click',e=>{copyText(ta.value,e.currentTarget,'📋 Kopiert – jetzt in LinkedIn einfügen');
+    if(welcher==='nach'){d.li=Object.assign({},d.li||{},{nach:new Date().toISOString()});histAdd(d,'💼 LinkedIn: nachgefasst');dbPersist(d);}
+    setTimeout(()=>{w.remove();try{if(document.getElementById('liPanel'))renderSteuerung();}catch(err){}},600);});
+}
+document.addEventListener('click',async e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  if(t.id==='li-neu'){
+    const g=i=>((document.getElementById(i)||{}).value||'').trim(),name=g('li-name'),firma=g('li-firma'),url=g('li-url');
+    if(name.length<3){toast('Bitte den Namen eintragen');return;}
+    const d=blank();d.name=name;d.org=firma;d.kundentyp=firma?'GmbH':'Privat';d.quelle='LinkedIn';
+    d.notizen=todayStr().split('-').reverse().join('.')+' Kontakt über LinkedIn'+(url?' · '+url:'');
+    d.li={st:'angefragt',url:/^https?:\/\//i.test(url)?url:'',ts:{angefragt:new Date().toISOString()}};
+    histAdd(d,'💼 Über LinkedIn eingetragen');state.deals.unshift(d);await dbPersist(d);
+    toast('💼 „'+name+'" ist als Lead angelegt (Quelle LinkedIn)');renderSteuerung();return;}
+  const b=t.closest('[data-li]');if(!b)return;
+  const p=b.dataset.li.split('|'),d=state.deals.find(x=>x.id===p[1]);if(!d)return;
+  if(p[0].startsWith('t:')){liTextDialog(d,p[0].slice(2));return;}
+  if(p[0]==='termin'){await liSetzen(d,'termin');openModal(d.id);toast('Bitte den Analysetermin eintragen');return;}
+  if(p[0].startsWith('s:')){const st=p[0].slice(2);
+    if(st==='kein'&&d.li&&d.li.st&&!confirm('„'+(liPerson(d)||d.name||'')+'" als „kein Interesse" ablegen?'))return;
+    b.disabled=true;await liSetzen(d,st);renderSteuerung();}
+});
 /* ---------- v19.12-I (Melanies Ansage 1.12.): Bewerbungsbogen mit kleinem Persönlichkeits-Check (bewerbung.html) ----------
    Der Kandidat tippt den Bogen am Handy durch. Die Seite schickt die Antworten in die Sammlung „buchungen" (dieselbe Form wie
    eine Gründer-Anfrage, die Antworten stehen als Kurz-Code in msg). Das Admin-Gerät hängt sie an die GP-Karte. */
