@@ -580,10 +580,27 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-L";
+const APP_VERSION="19.12-M";
+/* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
+   („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
+   Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
+function speicherWeg(msg){
+  if(!/indexed ?database|indexeddb|idbdatabase|database connection is closing|backing store/i.test(String(msg||'')))return false;
+  try{
+    if(window.__speicherWeg)return true;window.__speicherWeg=1;
+    let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';document.body.appendChild(b);}
+    b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#14213d;color:#fff;font:13.5px/1.5 Segoe UI,Arial;padding:10px 14px;z-index:10000;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    b.innerHTML='<span style="flex:1 1 260px">🔄 Das Gerät hat nach der Pause die Verbindung zum Speicher getrennt. Bitte die Seite neu laden – erst dann kommen neue Daten an und alles wird sicher gespeichert.</span><button type="button" style="font:inherit;font-weight:800;padding:8px 16px;border-radius:10px;border:0;background:#fff;color:#14213d;cursor:pointer">Jetzt neu laden</button>';
+    b.querySelector('button').onclick=()=>location.reload();
+    const frei=()=>!document.querySelector('.ov.show')&&!['gsm','blatt','gpk','kchk','tdlg'].some(i=>document.getElementById(i))&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+    let zuletzt=0;try{zuletzt=+sessionStorage.getItem('censa_auto_neu')||0;}catch(_){}
+    if(frei()&&Date.now()-zuletzt>120000)setTimeout(()=>{if(frei()){try{sessionStorage.setItem('censa_auto_neu',String(Date.now()));}catch(_){}location.reload();}},2500);
+  }catch(_){}
+  return true;
+}
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
-window.addEventListener('error',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
-window.addEventListener('unhandledrejection',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
+window.addEventListener('error',e=>{try{if(speicherWeg(e&&e.message))return;let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
+window.addEventListener('unhandledrejection',e=>{try{if(speicherWeg((e.reason&&e.reason.message)||e.reason))return;let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
 try{document.getElementById('verBadge').textContent='v'+APP_VERSION;}catch(_){}
 const OFFICE_MAIL="";
 const GCAL_CLIENT_ID="289633541904-kdul89o1q4boov89jpm97o5mqkuk2vug.apps.googleusercontent.com"; // Google-Kalender: Sync + automatisches Eintragen bei Termin-Bestätigung
