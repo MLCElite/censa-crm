@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-K";
+const APP_VERSION="19.12-L";
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
 window.addEventListener('error',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
@@ -3257,8 +3257,10 @@ function updateTodoBadge(){
   if(ta)parts.splice(n?1:0,0,'📅 Termin fehlt <b>'+ta+'</b>');
   let dp=0;try{dp=doppelAufgaben().length;}catch(e){}
   if(dp)parts.splice(n?1:0,0,'👥 Doppelter Termin <b>'+dp+'</b>');
+  let bo=0;try{if(hasRole(ME,'admin'))bo=bogenOffen().length+bogenWartend().length;}catch(e){}
+  if(bo)parts.push('📝 Bögen <b>'+bo+'</b>');
   try{doppelCheck();}catch(e){}
-  el.classList.toggle('hide',!n&&!h&&!lg&&!ta&&!dp);
+  el.classList.toggle('hide',!n&&!h&&!lg&&!ta&&!dp&&!bo);
   el.innerHTML=parts.join(' · ');
 }
 async function gcalConnectHere(){
@@ -3288,6 +3290,8 @@ function openTodo(force){
       const canDec=(a.art==='beratung-zuord'||a.art==='analyse-zuord')&&personNames(me).includes((a.ackWer||'').trim().toLowerCase());
       return `<div class="ehrow" style="flex-wrap:wrap"><span class="nm" style="min-width:220px;white-space:normal">${zeit?zeit+' · ':''}${esc(a.text)}</span>${a.dealId?`<button class="mini-btn" data-tdl="${esc(a.dealId)}">Lead öffnen</button>`:''}<button class="mini-btn" style="border-color:var(--good);color:var(--good);font-weight:700" data-tda="${esc(a._id||'')}">✔ Annehmen</button>${canDec?`<button class="mini-btn" style="border-color:var(--bad);color:var(--bad)" data-tdd="${esc(a._id||'')}">✖ Ablehnen</button>`:''}</div>`;}).join('')}
     ${isAdmin()?wgTodoHtml():''}
+    ${(()=>{if(!hasRole(ME,'admin'))return '';const L=bogenOffen(),w=bogenWartend().length;if(!L.length&&!w)return '';
+      return `<div class="ehgt" style="margin-top:14px">📝 Neue Bewerbungsbögen: <span style="color:var(--brand-ink)">${L.length+w}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— noch nicht von dir bearbeitet</span></div>${L.slice(0,12).map(d=>`<div class="ehrow"><b>${esc(fmtDM(new Date(d.bogen.ts)))}</b><span class="nm">${esc(d.name||'—')} ${bogenFarben(d.bogen.p||{}).map(x=>GPK_PUNKT[x]).join('')}</span><button class="mini-btn" data-gpkauf="${esc(d.id)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button></div>`).join('')}${w?`<div class="ehrow"><span class="nm">${w} ${w===1?'Bogen wartet':'Bögen warten'} noch auf das Einsortieren</span><button class="mini-btn" id="bogenJetzt">↻ Jetzt einsortieren</button></div>`:''}`;})()}
     ${(()=>{const zeile=e=>`<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm">${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${e.dealId?`<button class="mini-btn" data-tdl="${esc(e.dealId)}">Lead</button>`:((e.gpId&&isAdmin())?`<button class="mini-btn" data-gpkauf="${esc(e.gpId)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button>`:'')}</div>`;
       const morgen=termineAm(1);
       return (heute.length?`<div class="ehgt" style="margin-top:14px">📅 Deine Termine heute</div>${heute.map(zeile).join('')}`:'')
@@ -4942,30 +4946,32 @@ function bogenHtml(d){ // Abschnitt in der GP-Karte
   return `<div style="margin-bottom:12px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px">${kopf.replace('margin-bottom:5px','margin-bottom:6px')}
     <div style="font-size:12px;color:var(--ink-3);margin:-3px 0 6px">ausgefüllt am ${esc(fmtDM(new Date(B.ts)))}${new Date(B.ts).getFullYear()} · seine eigene Einschätzung</div>
     ${F.map(f=>`<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:4px"><span style="flex:0 0 42px;font-weight:700">${f[1]}</span><div style="flex:1;height:9px;background:var(--surface-3);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:${(p[f[0]]||0)*10}%;background:${f[2]};border-radius:6px"></i></div><b style="flex:0 0 14px;text-align:right">${p[f[0]]||0}</b></div>`).join('')}
-    <div style="margin-top:8px">${zeile('Derzeit',BG_JOB[B.job])}${zeile('Zeit pro Woche',BG_ZEIT[B.zeit])}${zeile('Das reizt ihn',(B.reiz||[]).map(i=>BG_REIZ[i]).filter(Boolean).join(', '))}${zeile('In einem Jahr',BG_ZIEL[B.ziel])}</div></div>`;
+    <div style="margin-top:8px">${zeile('Derzeit',BG_JOB[B.job])}${zeile('Zeit pro Woche',BG_ZEIT[B.zeit])}${zeile('Das reizt ihn',(B.reiz||[]).map(i=>BG_REIZ[i]).filter(Boolean).join(', '))}${zeile('In einem Jahr',BG_ZIEL[B.ziel])}</div>
+    <div style="margin-top:8px"><button type="button" data-gpkb="1" style="padding:7px 13px;border-radius:999px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;border:2px solid ${B.erledigt?'var(--good)':'var(--ink-3)'};background:${B.erledigt?'var(--good)':'var(--surface)'};color:${B.erledigt?'#fff':'var(--ink)'}">${B.erledigt?'✔ Bogen bearbeitet':'Bogen als bearbeitet markieren'}</button></div></div>`;
 }
-let __bogenBusy=false;const __bogenDa=new Set();
-async function bogenEingang(){ // läuft am Admin-Gerät, sobald ein Bogen eintrifft
-  if(__bogenBusy||MODE!=='db'||!hasRole(ME,'admin')||!buchCol||!window.__dealsInit)return;
-  __bogenBusy=true;
-  try{
-    for(const b of BUCH.filter(x=>!x.done&&bogenIst(x)&&!__bogenDa.has(x._id))){
-      __bogenDa.add(b._id);
+let __bogenBusy=false,__bogenFehler='';const __bogenDa=new Set();
+function bogenWartend(){return BUCH.filter(x=>!x.done&&bogenIst(x));} // angekommen, aber noch nicht an eine GP-Karte gehängt
+async function bogenEingang(){ // läuft am Admin-Gerät: jeden eingegangenen Bogen an die passende GP-Karte hängen
+  if(__bogenBusy||MODE!=='db'||!hasRole(ME,'admin')||!buchCol||!window.__dealsInit)return 0;
+  __bogenBusy=true;let n=0;
+  for(const b of bogenWartend().filter(x=>!__bogenDa.has(x._id))){
+    __bogenDa.add(b._id);
+    try{
       const B=bogenLesen(b),name=String(b.name||'').trim();
-      if(name.length<2||B.antw.length<5){try{await buchCol.doc(b._id).update({done:true});}catch(e){}continue;}
+      if(name.length<2||B.antw.length<5){try{await buchCol.doc(b._id).update({done:true});b.done=true;}catch(e){}continue;}
       const t7=x=>{const z=String(x||'').replace(/\D/g,'');return z.length>=7?z.slice(-7):'';};
       let d=B.k?state.deals.find(x=>x.id===B.k):null;
       if(!d&&t7(b.tel))d=state.deals.find(x=>x.gp&&t7(x.telefon)===t7(b.tel))||null;
       if(!d){const g=gpKandidatFinden(name);if(g&&g.gp)d=g;}
       let neu=false;
-      if(d&&d.bogen&&d.bogen.ts===(b.ts||'')){try{await buchCol.doc(b._id).update({done:true});}catch(e){}continue;} // schon übernommen
+      if(d&&d.bogen&&d.bogen.ts===(b.ts||'')){try{await buchCol.doc(b._id).update({done:true});b.done=true;}catch(e){}continue;} // schon übernommen
       if(!d){d=blank();d.name=name;d.gp=true;d.quelle='Recruiting';d.kundentyp='Privat';d.branche=GP_ART.EG;d.gpKal=true;d.gpArt='EG';d.gpVon=chatName()||'';
         d.notizen=todayStr().split('-').reverse().join('.')+' Bewerbungsbogen online ausgefüllt';neu=true;}
       if(!d.gp)d.gp=true;
       if(!d.gpKal){d.gpKal=true;if(!d.gpArt)d.gpArt='EG';}
       if(!(d.telefon||'').trim()&&b.tel)d.telefon=normTel(String(b.tel));
       if(!(d.email||'').trim()&&b.email)d.email=String(b.email).trim();
-      d.bogen={ts:b.ts||new Date().toISOString(),antw:B.antw,p:B.p,job:B.job,zeit:B.zeit,reiz:B.reiz,ziel:B.ziel};
+      d.bogen={ts:b.ts||new Date().toISOString(),da:new Date().toISOString(),antw:B.antw,p:B.p,job:B.job,zeit:B.zeit,reiz:B.reiz,ziel:B.ziel};
       d.gpk=Object.assign({},d.gpk||{});
       const fb=bogenFarben(B.p);
       if(fb.length&&!(d.gpk.farbe||[]).length){d.gpk.farbe=fb;d.gpk.farbeAus='bogen';}
@@ -4974,12 +4980,44 @@ async function bogenEingang(){ // läuft am Admin-Gerät, sobald ein Bogen eintr
       if(neu)state.deals.push(d);
       await dbPersist(d);
       try{await buchCol.doc(b._id).update({done:true});b.done=true;}catch(e){}
+      n++;
       try{chatSys('📝 Bewerbungsbogen von '+name+' ist da: '+fb.map(x=>GPK_PUNKT[x]).join('')+' '+fb.map(x=>({rot:'Rot',gelb:'Gelb',gruen:'Grün',blau:'Blau'})[x]).join(' + ')+(BG_JOB[B.job]?' · '+BG_JOB[B.job]:'')+(BG_ZEIT[B.zeit]?' · '+BG_ZEIT[B.zeit]+(B.zeit<3?' pro Woche':''):''),d,'__admin__');}catch(e){}
       const offen=document.getElementById('gpk');if(offen&&offen.dataset.id===d.id)gpKarte(d.id);
-    }
-  }catch(e){}
+    }catch(err){__bogenDa.delete(b._id);__bogenFehler=String((err&&err.message)||err).slice(0,160);} // beim nächsten Durchlauf noch einmal versuchen
+  }
   __bogenBusy=false;
+  if(n){__bogenFehler='';try{updateTodoBadge();if(document.getElementById('bogenPanel'))renderGP();}catch(e){}}
+  return n;
 }
+/* v19.12-L (Melanies Ansage 3.12.): Eingang – welche Bögen sind neu, welche habe ich noch nicht bearbeitet? */
+function bogenListe(){ // alle Kandidaten mit Bogen, neueste zuerst
+  return state.deals.filter(d=>d.gp&&d.bogen).sort((a,b)=>String(b.bogen.ts||'').localeCompare(String(a.bogen.ts||'')));
+}
+function bogenOffen(){return bogenListe().filter(d=>!d.bogen.erledigt);}
+function bogenZeile(d,offen){
+  const B=d.bogen,t=new Date(B.ts),wann=isNaN(t)?'':fmtDM(t)+' '+calPad(t.getHours())+':'+calPad(t.getMinutes());
+  const fb=bogenFarben(B.p||{}).map(x=>GPK_PUNKT[x]).join('');
+  return `<div class="gl" data-gpkauf="${esc(d.id)}" style="flex-wrap:wrap;gap:5px 10px${offen?';border-color:var(--brand)':''}"><b class="tnum" style="min-width:86px;font-size:12.5px">${esc(wann)}</b><span class="gn" style="flex:1 1 150px">${esc(d.name||'—')} ${fb}</span>
+    <span style="font-size:12.5px;color:var(--ink-2);flex:2 1 220px">${esc([BG_JOB[B.job],BG_ZEIT[B.zeit]?BG_ZEIT[B.zeit]+(B.zeit<3?' pro Woche':''):'',BG_ZIEL[B.ziel]].filter(Boolean).join(' · '))}</span>
+    ${d.telefon?`<span class="tnum" style="font-size:12.5px">${esc(d.telefon)}</span>`:''}
+    <span style="margin-left:auto;font-size:11.5px;font-weight:800;color:${offen?'var(--brand-ink)':'var(--good)'}">${offen?'NEU – öffnen ›':'✔ bearbeitet '+esc(fmtDM(new Date(B.erledigt)))}</span></div>`;
+}
+function bogenPanel(){ // oben im Reiter „GP"
+  const offen=bogenOffen(),fertig=bogenListe().filter(d=>d.bogen.erledigt),wartet=bogenWartend();
+  return `<div class="panel" id="bogenPanel" style="border-color:var(--brand);margin-bottom:12px"><h3>📝 Bewerbungsbögen <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— ${offen.length} neu · ${fertig.length} bearbeitet</span></h3>
+    ${wartet.length?`<div style="background:var(--warn-bg);border:1.5px solid var(--warn);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${wartet.length} ${wartet.length===1?'Bogen ist':'Bögen sind'} angekommen und noch nicht einsortiert:</b> ${esc(wartet.slice(0,6).map(b=>b.name||'—').join(', '))}<button class="mini-btn" id="bogenJetzt">↻ Jetzt einsortieren</button>${__bogenFehler?`<span style="color:var(--bad)">Fehler: ${esc(__bogenFehler)}</span>`:''}</div>`:''}
+    ${offen.length?`<div class="st-list">${offen.map(d=>bogenZeile(d,true)).join('')}</div>`:'<div style="font-size:12.5px;color:var(--ink-3)">Kein neuer Bogen. Sobald jemand den Bewerbungsbogen ausfüllt, steht er hier.</div>'}
+    ${fertig.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink-2)">Bearbeitete anzeigen (${fertig.length})</summary><div class="st-list" style="margin-top:6px">${fertig.slice(0,40).map(d=>bogenZeile(d,false)).join('')}</div></details>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="mini-btn" data-bogen="kopie">🔗 Link zum Bogen kopieren</button><button class="mini-btn" data-bogen="hier">📱 Bogen hier ausfüllen lassen</button><span style="font-size:11.5px;color:var(--ink-3)">Ein Bogen gilt als bearbeitet, sobald du auf der GP-Karte deine Einschätzung anklickst oder „✔ bearbeitet" tippst.</span></div>
+  </div>`;
+}
+document.addEventListener('click',async e=>{
+  const t=e.target&&e.target.closest?e.target.closest('#bogenJetzt'):null;if(!t)return;
+  t.disabled=true;t.textContent='Sortiere ein …';__bogenDa.clear();
+  const n=await bogenEingang();
+  toast(n?n+(n===1?' Bogen einsortiert':' Bögen einsortiert'):(__bogenFehler?'Hat nicht geklappt: '+__bogenFehler:'Nichts einzusortieren'));
+  try{renderGP();}catch(err){}
+});
 document.addEventListener('click',e=>{
   const b=e.target&&e.target.closest?e.target.closest('[data-bogen]'):null;if(!b)return;
   const w=document.getElementById('gpk'),d=(w&&b.closest('#gpk'))?state.deals.find(x=>x.id===w.dataset.id):null;
@@ -5048,6 +5086,9 @@ document.addEventListener('click',e=>{
   const x=t.closest('[data-gpkx]');
   if(x){const id=w.dataset.id;w.remove();try{if(document.getElementById('view-gp')&&!document.getElementById('view-gp').classList.contains('hide'))renderGP();}catch(err){}
     if(x.dataset.gpkx==='akte')openModal(id,true);return;}
+  const bb=t.closest('[data-gpkb]');
+  if(bb&&d&&d.bogen){d.bogen=Object.assign({},d.bogen);d.bogen.erledigt=d.bogen.erledigt?'':new Date().toISOString();gpKarte(d.id);
+    clearTimeout(__gpkT);__gpkT=setTimeout(async()=>{await dbPersist(d);try{updateTodoBadge();}catch(err){}const s3=document.getElementById('gpk-stat');if(s3)s3.textContent='gespeichert ✓';},350);return;}
   const c=t.closest('[data-gpk]');if(!c||!d)return;
   const [feld,wert]=c.dataset.gpk.split('|');
   if(feld==='status'){
@@ -5060,6 +5101,7 @@ document.addEventListener('click',e=>{
     if(GPK[feld].multi){let a=(d.gpk[feld]||[]).slice();if(a.includes(wert))a=a.filter(z=>z!==wert);else{a.push(wert);if(a.length>2)a=a.slice(-2);}d.gpk[feld]=a;}
     else d.gpk[feld]=d.gpk[feld]===wert?'':wert;
     d.gpk.von=chatName()||'';d.gpk.ts=new Date().toISOString();
+    if(feld==='ein'&&d.gpk.ein&&d.bogen&&!d.bogen.erledigt){d.bogen=Object.assign({},d.bogen,{erledigt:new Date().toISOString()});} // Einschätzung abgegeben = Bogen bearbeitet
   }
   d.upd=new Date().toISOString();
   gpKarte(d.id);
@@ -5993,7 +6035,7 @@ function renderGP(){
   if(!isAdmin()){host.innerHTML='';return;}
   const gps=state.deals.filter(d=>d.gp);
   if(!gps.length){
-    host.innerHTML='<div class="filters"><button class="btn" data-udoc="recruiting">📖 Recruiting-Leitfaden (7 Zielgruppen)</button></div><div class="emptybig"><div class="big">Keine potenziellen Geschäftspartner</div>Markiere einen Lead im Formular als „Potenzieller Geschäftspartner" oder importiere eine Recruiting-Liste – hier erscheinen alle Kandidaten.</div>';
+    host.innerHTML=bogenPanel()+'<div class="filters"><button class="btn" data-udoc="recruiting">📖 Recruiting-Leitfaden (7 Zielgruppen)</button></div><div class="emptybig"><div class="big">Keine potenziellen Geschäftspartner</div>Markiere einen Lead im Formular als „Potenzieller Geschäftspartner" oder importiere eine Recruiting-Liste – hier erscheinen alle Kandidaten.</div>';
     host.querySelectorAll('[data-udoc]').forEach(b=>b.addEventListener('click',()=>udoc(b.dataset.udoc)));
     return;
   }
@@ -6004,6 +6046,7 @@ function renderGP(){
   const bez=[...new Set(gps.map(d=>d.bezirk).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const rows=gps.filter(d=>{
     if(fl==='termin'&&!d.gpKal)return false;
+    if(fl==='bogen'&&!d.bogen)return false;
     if(fl==='sig'&&!(LG[d.id].score>0))return false;
     if(fl==='hart'&&LG[d.id].stufe<2)return false;
     if(fb&&(d.bezirk||'')!==fb)return false;
@@ -6015,7 +6058,7 @@ function renderGP(){
   else rows.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const open=gps.filter(d=>d.status==='open').length,won=gps.filter(d=>d.status==='won').length;
   const kontakt=gps.filter(d=>(d.calls||[]).length).length;
-  host.innerHTML=`
+  host.innerHTML=bogenPanel()+`
     <div class="cards">
       <div class="mc"><div class="l">GP-Kandidaten</div><div class="v tnum">${gps.length}</div></div>
       <div class="mc"><div class="l">Offen</div><div class="v tnum">${open}</div></div>
@@ -6029,7 +6072,7 @@ function renderGP(){
       <select id="gBez"><option value="">Alle Bezirke</option>${bez.map(x=>`<option${fb===x?' selected':''}>${esc(x)}</option>`).join('')}</select>
       <select id="gSt"><option value="">Alle Status</option><option value="open"${fs==='open'?' selected':''}>Offen</option><option value="won"${fs==='won'?' selected':''}>Gewonnen</option><option value="lost"${fs==='lost'?' selected':''}>Verloren</option></select>
       <select id="gSort" title="Reihenfolge der Liste"><option value="lage"${sortBy==='lage'?' selected':''}>↓ Schlechteste Lage zuerst</option><option value="name"${sortBy==='name'?' selected':''}>Name A–Z</option></select>
-      <select id="gLage"><option value="">Alle Lagen</option><option value="sig"${fl==='sig'?' selected':''}>Nur mit Signal</option><option value="hart"${fl==='hart'?' selected':''}>Nur 🔴 und 🟠</option><option value="termin"${fl==='termin'?' selected':''}>Nur aus Terminen (EG, Kooperation, Tippgeber, Sponsoring)</option></select>
+      <select id="gLage"><option value="">Alle Lagen</option><option value="sig"${fl==='sig'?' selected':''}>Nur mit Signal</option><option value="hart"${fl==='hart'?' selected':''}>Nur 🔴 und 🟠</option><option value="termin"${fl==='termin'?' selected':''}>Nur aus Terminen (EG, Kooperation, Tippgeber, Sponsoring)</option><option value="bogen"${fl==='bogen'?' selected':''}>Nur mit Bewerbungsbogen</option></select>
       <span class="kpi" style="margin-left:auto">${rows.length} Kandidaten</span>
       <button class="btn" data-udoc="recruiting" title="Wie du jede der 7 Zielgruppen ansprichst – mit fertigen Telefon-Openern und Einwand-Antworten">📖 Recruiting-Leitfaden</button>
       <button class="btn" data-bogen="kopie" title="Link zum Bewerbungsbogen mit Persönlichkeits-Check – für alle, die noch nicht in der Liste stehen">📝 Bewerbungsbogen-Link</button>
@@ -8577,7 +8620,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
 }));
 document.getElementById('todoBadge').addEventListener('click',()=>openTodo(true));
 document.getElementById('gcalBadge').addEventListener('click',()=>{const b=document.getElementById('gcalBadge');b.textContent='📅 Verbinde …';gcalConnectHere().then(()=>{b.innerHTML='📅 Google<span class="lg">&nbsp;auf diesem Gerät</span>&nbsp;verbinden';});});
-setInterval(()=>{try{updateTodoBadge();}catch(e){}},60000); // Google-Verbindung läuft nach ~1 Std ab → Hinweis wieder zeigen
+setInterval(()=>{try{updateTodoBadge();}catch(e){}try{bogenEingang();}catch(e){}},60000); // Google-Verbindung läuft nach ~1 Std ab → Hinweis wieder zeigen
 
 /* ---------- init: Firebase Anmeldung + Datenbank ---------- */
 lsLoad();render();
@@ -8688,6 +8731,7 @@ lsLoad();render();
         blitzSave(); // Blitz-Cache fürs nächste Öffnen aktuell halten
         if(!window.__aclStart&&hasRole(ME,'admin')){window.__aclStart=1;setTimeout(()=>aclAbgleich(),7000);}
         try{gpLinkOeffnen();}catch(e){}
+        try{bogenEingang();}catch(e){}
       },err=>{setDbState('🟠 Live-Sync unterbrochen – neu laden hilft','var(--warn)');});
       unsubTeam=teamCol.limit(200).onSnapshot(snap=>{
         TEAM=snap.docs.map(s=>{const m=Object.assign({},s.data()||{});m.id=s.id;return m;});

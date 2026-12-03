@@ -116,24 +116,24 @@ function zeig(){
     <div id="fehler"></div>
     <button class="btn" data-senden="1">Absenden und Ergebnis ansehen</button>${zurueck()}`;return;}
   if(S===17){const p=punkte(),ord=['R','Y','G','B'].sort((a,b)=>p[b]-p[a]),top=ord[0],zw=(p[ord[1]]>=3&&p[top]-p[ord[1]]<=1)?ord[1]:null;
-    K.innerHTML=`<h1>Danke, ${esc((A.name||'').split(' ')[0])}!</h1><p>Deine Antworten sind angekommen. So hast du dich selbst beschrieben:</p>
+    K.innerHTML=`<h1>Danke, ${esc((A.name||'').split(' ')[0])}!</h1>${A.offen?`<div class="err" style="margin:0 0 12px">Deine Antworten konnten gerade nicht gesendet werden. Bitte zeig dieses Ergebnis im Gespräch oder mach einen Screenshot.<button class="btn" data-nochmal="1" style="margin-top:10px">Noch einmal senden</button></div><p>So hast du dich selbst beschrieben:</p>`:'<p>Deine Antworten sind angekommen. So hast du dich selbst beschrieben:</p>'}
       ${[top,zw].filter(Boolean).map(k=>`<div class="typ" style="background:${TYP[k][1]}"><b>${TYP[k][0]} · ${TYP[k][2]}</b>${TYP[k][3]}</div>`).join('')}
       ${['R','Y','G','B'].map(k=>`<div class="balken"><span>${TYP[k][0]}</span><div><i style="width:${p[k]*10}%;background:${TYP[k][1]}"></i></div><b>${p[k]}</b></div>`).join('')}
       <p class="klein">Das ist eine Selbsteinschätzung und kein wissenschaftlicher Test. Jeder Mensch hat alle vier Farben in sich. Wir sprechen im Gespräch darüber.</p>`;return;}
 }
 function punkte(){const p={R:0,Y:0,G:0,B:0};A.antw.forEach(k=>{if(p[k]!=null)p[k]++;});return p;}
 async function senden(){
-  const btn=K.querySelector('[data-senden]'),fe=document.getElementById('fehler');
-  A.ok=document.getElementById('i-ok').checked;
+  const btn=K.querySelector('[data-senden]')||K.querySelector('[data-nochmal]'),fe=document.getElementById('fehler');
+  const hak=document.getElementById('i-ok');if(hak)A.ok=hak.checked;
   if(!A.ok){fe.innerHTML='<div class="err">Bitte setz das Häkchen, damit wir deine Antworten speichern dürfen.</div>';return;}
   btn.disabled=true;btn.textContent='Sende …';
   // Format, das das CRM liest: #BOGEN1;k=Eintrag;a=Antworten;j=Beruf;h=Zeit;r=Reiz;z=Ziel
   const msg='#BOGEN1;k='+(P.get('k')||'').replace(/[^0-9A-Za-z_-]/g,'').slice(0,40)+';a='+A.antw.join('')+';j='+A.job+';h='+A.zeit+';r='+A.reiz.join('')+';z='+A.ziel;
   try{
     if(!fs)throw new Error('keine Verbindung');
-    await fs.collection('buchungen').add({typ:'gruender',slot:'',name:A.name,firma:'',tel:A.tel,email:A.mail,msg,ts:new Date().toISOString()});
-    S=17;zeig();
-  }catch(e){btn.disabled=false;btn.textContent='Absenden und Ergebnis ansehen';fe.innerHTML='<div class="err">Das Senden hat nicht geklappt. Bitte prüf deine Internet-Verbindung und tipp noch einmal.</div>';}
+    await Promise.race([fs.collection('buchungen').add({typ:'gruender',slot:'',name:A.name,firma:'',tel:A.tel,email:A.mail,msg,ts:new Date().toISOString()}),new Promise((_,nein)=>setTimeout(()=>nein(new Error('Zeit abgelaufen')),12000))]);
+    A.offen=false;S=17;zeig();
+  }catch(e){A.offen=true;S=17;zeig();} // Ergebnis trotzdem zeigen – niemand soll nach drei Minuten mit leeren Händen dastehen
 }
 K.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
@@ -143,7 +143,7 @@ K.addEventListener('click',e=>{
     if(A.name.length<3||A.tel.replace(/\D/g,'').length<6){document.getElementById('fehler').innerHTML='<div class="err">Bitte trag deinen Namen und deine Telefonnummer ein.</div>';return;}
     S=2;zeig();return;}
   if(t.dataset.weiter){S++;zeig();return;}
-  if(t.dataset.senden){senden();return;}
+  if(t.dataset.senden||t.dataset.nochmal){senden();return;}
   if(t.dataset.w){const [feld,i]=t.dataset.w.split('|'),n=+i;
     if(feld==='reiz'){if(A.reiz.includes(n))A.reiz=A.reiz.filter(x=>x!==n);else{A.reiz.push(n);if(A.reiz.length>2)A.reiz.shift();}zeig();return;}
     A[feld]=n;zeig();setTimeout(()=>{S++;zeig();},180);return;}
