@@ -580,7 +580,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-N";
+const APP_VERSION="19.12-O";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -2518,7 +2518,12 @@ function tagesTermine(off){
         ent:{auto:true,dealId:d.id,art:x[0],tag:T.ti,zeit:hm(dt),kunde,ort:terminOrt(d,x[0]).kurz,status:st,name:wer,_ovId:ovId}});
     });
   });
+  const verm={};WQ.forEach(e=>{if(e.type==='ov'||!e.dealRef||(+e.tag||0)!==T.ti)return;const k=e.dealRef+'|'+(e.art||'');if(!verm[k]||String(e.ts||'')>String(verm[k].ts||''))verm[k]=e;});
   WQ.filter(e=>e.type!=='ov'&&(+e.tag||0)===T.ti).forEach(e=>{
+    if(e.dealRef){ // v19.12-O: je Kunde und Art nur der neueste Vermerk; findet der Termin am selben Tag statt, zählt nur dieser
+      if(verm[e.dealRef+'|'+(e.art||'')]!==e)return;
+      if(out.some(o=>o.q==='deal'&&o.d&&o.d.id===e.dealRef&&o.art===(e.art||'')))return;
+    }
     let art=e.art||'EG',kunde=e.kunde||'';
     if(e.gcal&&art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.suffix){art=pa.art;kunde=pa.rest;}}
     if(art==='PRIVAT')return;
@@ -3439,7 +3444,7 @@ function wEntriesFor(person,start,wk,quelle){ // quelle: Wochenplan-Daten einer 
   });
   const man=WQ.filter(e=>e.type!=='ov'&&nameEq(e.name,person)).map(e=>{
     const o={auto:false,gcal:!!e.gcal,_id:e._id,art:e.art||'EG',tag:+e.tag||0,zeit:e.zeit||'',kunde:e.kunde||'',ort:e.ort||'',status:e.status||'',name:person};
-    if(e.dealRef){o.dealRef=e.dealRef;return o;} // alter Termin eines Kunden (verschoben/abgesagt) – bleibt, wie er ist
+    if(e.dealRef){o.dealRef=e.dealRef;o.ts=e.ts||'';return o;} // alter Termin eines Kunden (verschoben/abgesagt) – bleibt, wie er ist
     if(GP_ART[o.art]){const g=gpFuerName(o.kunde);if(g)o.gpId=g.id;}
     if(o.gcal&&o.art==='PRIVAT'){const pa=gcalArt(o.kunde);if(pa.art!=='PRIVAT'){o.art=pa.art;o.kunde=pa.rest;}} // früher gespeicherte Einträge („Peschek BG", „Sponsoring Huber") neu lesen
     if(o.gcal&&(o.art==='AG'||o.art==='BG'||o.art==='PRIVAT')&&kalGespraech(o.kunde,person)){o.art='WG';} // v19.12-A: Wochen-/Monatsgespräch ist kein Kundentermin
@@ -3488,8 +3493,16 @@ function wDedupe(list){ // derselbe Termin aus Lead UND Google-Kalender (oder zw
   const autos=list.filter(e=>e.auto);
   const min=z=>{const p=String(z||'').split(':').map(Number);return isNaN(p[0])?null:p[0]*60+(p[1]||0);};
   const zeitNah=(a,b)=>{const x=min(a.zeit),y=min(b.zeit);return x!=null&&y!=null&&Math.abs(x-y)<=60;};
+  // v19.12-O (Melanies Meldung 4.12.: derselbe Kunde stand 3× am selben Tag): Vermerke über verschobene/abgesagte Termine
+  // stapelten sich, wenn am selben Tag mehrmals ↗ oder ✖ getippt wurde. Jetzt zählt je Kunde, Art und Tag nur der neueste.
+  const vermerk={};list.forEach(e=>{if(!e.dealRef)return;const k=e.dealRef+'|'+e.art+'|'+e.tag;if(!vermerk[k]||String(e.ts||'')>String(vermerk[k].ts||''))vermerk[k]=e;});
   const out=[];
   list.forEach(e=>{
+    if(e.dealRef){
+      if(vermerk[e.dealRef+'|'+e.art+'|'+e.tag]!==e)return;
+      const a=autos.find(x=>x.dealId===e.dealRef&&x.art===e.art&&x.tag===e.tag&&!x.mgt&&!x.mitschau);
+      if(a){if(e.zeit&&e.zeit!==a.zeit)a.verschobenVon=e.zeit;return;} // Termin findet (zu anderer Uhrzeit) am selben Tag statt → nur der aktuelle Eintrag
+    }
     if(e.gcal||(!e.auto&&!e.dealRef&&(e.art==='AG'||e.art==='BG'))){
       // (1) Kalender-Eintrag (oder von Hand eingetragener AG/BG) gehört zu einem Lead, der am selben Tag schon im Plan steht
       const kn=kalName(e.kunde);
@@ -4907,6 +4920,7 @@ function gpEintrag(e,start){ // Wochenplan-Eintrag EG/KG/TG/SP → der zugehöri
   __gpEC.m.set(key,r);return r;
 }
 function wEintragKnopf(e,start){ // was unter einem Wochenplan-Eintrag steht (Lead anlegen / Kunde verknüpft / GP-Liste)
+  if(e.auto&&e.verschobenVon&&!e.doppelId)return `<div style="font-size:11.5px;color:#B7791F;font-weight:700;margin-top:3px">↗ von ${esc(e.verschobenVon)} Uhr verschoben</div>`;
   if(e.auto&&e.doppelId&&isAdmin()){const z=state.deals.find(x=>x.id===e.doppelId);
     return z?`<button class="mini-btn" data-wmerge="${esc(e.dealId)}|${esc(e.doppelId)}" title="Derselbe Termin ist bei zwei Kunden eingetragen – vermutlich ein Doppel-Lead" style="display:block;width:100%;margin-top:5px;text-align:left;white-space:normal;line-height:1.25;border-color:var(--warn);color:var(--warn);font-weight:800">⚠ Doppelt angelegt: „${esc(z.name||z.org||'—')}" – zusammenführen</button>`:'';}
   if(e.auto||e.dealRef)return '';
@@ -7430,9 +7444,11 @@ async function wTerminNachfrage(ent,wk,next){ // direkt nach dem Klick im Wochen
     const neu=antw?antw.txt:null;
     // alter Termin bleibt als Eintrag mit Status im Wochenplan stehen (für das Wochengespräch), der Kunde bekommt den neuen
     try{
-      const rid='w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      const rec={wk:wk,name:ent.name,tag:ent.tag,zeit:ent.zeit||'',art:ent.art,kunde:nm+(neu?' → neu: '+neu:' → neuer Termin offen'),ort:ent.ort||'',status:next,ts:new Date().toISOString(),dealRef:d.id};
-      await wocheCol.doc(rid).set(rec);WOCHE.push(Object.assign({_id:rid},rec));
+      const vorh=wocheDaten(wk).find(x=>x.type!=='ov'&&x.dealRef===d.id&&x.art===ent.art&&(+x.tag||0)===(+ent.tag||0));
+      const rid=vorh?vorh._id:('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+      const rec={wk:wk,name:ent.name,tag:ent.tag,zeit:vorh?(vorh.zeit||ent.zeit||''):(ent.zeit||''),art:ent.art,kunde:nm+(neu?' → neu: '+neu:' → neuer Termin offen'),ort:ent.ort||'',status:next,ts:new Date().toISOString(),dealRef:d.id};
+      await wocheCol.doc(rid).set(rec);
+      if(vorh)Object.assign(vorh,rec);else WOCHE.push(Object.assign({_id:rid},rec));
       await wocheCol.doc(ent._ovId).set({type:'ov',wk:wk,dealId:ent.dealId,art:ent.art,name:ent.name,status:''});
       const i=WOCHE.findIndex(x=>x._id===ent._ovId);if(i>=0)WOCHE[i].status='';
     }catch(e){}
