@@ -126,7 +126,35 @@
   .kstat b{color:var(--ink)!important}
   .kstat{box-sizing:border-box;min-width:0;max-width:100%;white-space:normal}.kstat b{white-space:normal}
   .kstatm{display:none}
-  @media (max-width:760px){.modal h2 .kstat,.modal h2 #m-h2org{display:none}.kstatm{display:block;font-size:12.5px;line-height:1.45;color:var(--ink-2);margin:0 0 8px}.kstatm b{color:var(--ink)!important}}
+  .nfkarte{background:var(--surface);color:var(--ink);border-radius:18px;max-width:520px;width:100%;max-height:94vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  .nfwahl{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+  .nfb{display:block;width:100%;text-align:left;padding:15px 16px;border-radius:13px;border:2px solid var(--ink-3);background:var(--surface);color:var(--ink);font:inherit;font-size:17px;font-weight:800;cursor:pointer;line-height:1.3}
+  .nfb.gut{border-color:var(--good)}.nfb.klein{padding:11px 14px;font-size:15.5px}
+  .nfb small{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-top:2px}
+  .nfb.an{background:var(--brand);border-color:var(--brand);color:#fff}.nfb.an small{color:#fff}
+  .nfchip{border:2px solid var(--brand);background:var(--brand);color:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;line-height:1.4;white-space:nowrap}
+  .kstatm .nfchip{margin-top:6px;display:inline-block}
+  .nfchip .nfk{display:none}
+  .nfgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .nfchk{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+  .nfchk button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;line-height:1.35}
+  .nfchk button:last-child{border-bottom:0}
+  .nfchk span{flex:0 0 42%;color:var(--ink-2);font-weight:600;font-size:12.5px}.nfchk b{flex:1;min-width:0;font-weight:800;overflow-wrap:anywhere}.nfchk i{font-style:normal;color:var(--ink-3)}
+  .btipp{color:var(--brand-ink);text-transform:none;letter-spacing:0;font-weight:800;cursor:pointer;text-decoration:underline dotted}
+  .nvor{display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin:0 0 5px}.nvor .nneu{margin:0;flex:1;min-width:0}
+  .nlz{padding:10px 0;border-bottom:1px solid var(--line)}.nlz:last-of-type{border-bottom:0}
+  .nlk{font-size:11.5px;font-weight:800;color:var(--ink-2);display:flex;gap:6px;align-items:center}.nlk .nx{margin-left:auto;border:0;background:none;color:var(--ink-3);cursor:pointer;font-size:14px;padding:2px 6px}
+  .nlt{font-size:15px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px}
+  @media (min-width:761px){ /* v19.12-P: Kopfzeile im Kunden-Fenster bleibt IMMER einzeilig – zu Langes wird gekürzt statt umgebrochen */
+    #modal:has(#m-ltabs) h2{flex-wrap:nowrap!important}
+    #modal:has(#m-ltabs) h2 #m-h2name{flex:0 1 auto;min-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #modal:has(#m-ltabs) h2 #m-h2org{flex:0 30 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #modal:has(#m-ltabs) h2 .kstat{flex:0 10 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #modal:has(#m-ltabs) h2 .kstat b{white-space:nowrap}
+    #modal:has(#m-ltabs) h2 .nfchip,#modal:has(#m-ltabs) h2 #m-save-top{flex:0 0 auto}
+  }
+  @media (min-width:761px) and (max-width:1000px){.modal h2 .nfchip .nfl{display:none}.modal h2 .nfchip .nfk{display:inline}}
+  @media (max-width:760px){.modal h2 .kstat,.modal h2 #m-h2org,.modal h2 .nfchip{display:none}.kstatm{display:block;font-size:12.5px;line-height:1.45;color:var(--ink-2);margin:0 0 8px}.kstatm b{color:var(--ink)!important}}
   .ortseg{display:flex;gap:4px;min-width:0}.ortseg button{flex:1 1 0;min-width:0;padding:6px 0;font-size:15px;line-height:1.2;border:1.5px solid var(--ink-3);border-radius:9px;background:var(--surface);cursor:pointer}.ortseg button.on{border-color:var(--brand);background:var(--brand);box-shadow:0 1px 4px rgba(0,0,0,.15)}
   .kchip{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:9px;background:var(--surface);border:1.5px solid var(--ink-3);font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);text-decoration:none;cursor:pointer;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
   .kchip i{font-style:normal;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);margin-right:2px}
@@ -580,7 +608,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-O";
+const APP_VERSION="19.12-P";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -3280,10 +3308,14 @@ function updateTodoBadge(){
   if(ta)parts.splice(n?1:0,0,'📅 Termin fehlt <b>'+ta+'</b>');
   let dp=0;try{dp=doppelAufgaben().length;}catch(e){}
   if(dp)parts.splice(n?1:0,0,'👥 Doppelter Termin <b>'+dp+'</b>');
+  let nf=0;try{nf=nfListe().length;}catch(e){}
+  if(nf)parts.splice(n?1:0,0,'📝 Nach Analyse <b>'+nf+'</b>');
+  let bt=0;try{bt=nfTippListe().length;}catch(e){}
+  if(bt)parts.push('💡 Berater-Tipp <b>'+bt+'</b>');
   let bo=0;try{if(hasRole(ME,'admin'))bo=bogenOffen().length+bogenWartend().length;}catch(e){}
   if(bo)parts.push('📝 Bögen <b>'+bo+'</b>');
   try{doppelCheck();}catch(e){}
-  el.classList.toggle('hide',!n&&!h&&!lg&&!ta&&!dp&&!bo);
+  el.classList.toggle('hide',!n&&!h&&!lg&&!ta&&!dp&&!bo&&!nf&&!bt);
   el.innerHTML=parts.join(' · ');
 }
 async function gcalConnectHere(){
@@ -3297,7 +3329,7 @@ async function gcalConnectHere(){
 }
 function openTodo(force){
   const acks=myAcksOpen();
-  if(!force&&!acks.length&&(isAdmin()||(!liegenGeblieben().length&&!terminAufgaben().length&&!doppelAufgaben().length)))return; // eigene liegen gebliebene Kunden öffnen das Aufgaben-Fenster ebenfalls
+  if(!force&&!acks.length&&(isAdmin()||(!liegenGeblieben().length&&!terminAufgaben().length&&!doppelAufgaben().length&&!nfListe().length)))return; // eigene liegen gebliebene Kunden öffnen das Aufgaben-Fenster ebenfalls
   const me=chatName();
   const heute=todayTermine();
   const od=isAdmin()?[]:visibleDeals().filter(d=>d.status==='open'&&isOverdue(d));
@@ -3312,6 +3344,8 @@ function openTodo(force){
     ${acks.map(a=>{const t=a.ts?new Date(a.ts):null;const zeit=t?(String(t.getDate()).padStart(2,'0')+'.'+String(t.getMonth()+1).padStart(2,'0')+'.'):'';
       const canDec=(a.art==='beratung-zuord'||a.art==='analyse-zuord')&&personNames(me).includes((a.ackWer||'').trim().toLowerCase());
       return `<div class="ehrow" style="flex-wrap:wrap"><span class="nm" style="min-width:220px;white-space:normal">${zeit?zeit+' · ':''}${esc(a.text)}</span>${a.dealId?`<button class="mini-btn" data-tdl="${esc(a.dealId)}">Lead öffnen</button>`:''}<button class="mini-btn" style="border-color:var(--good);color:var(--good);font-weight:700" data-tda="${esc(a._id||'')}">✔ Annehmen</button>${canDec?`<button class="mini-btn" style="border-color:var(--bad);color:var(--bad)" data-tdd="${esc(a._id||'')}">✖ Ablehnen</button>`:''}</div>`;}).join('')}
+    ${nfTodoHtml()}
+    ${nfTippTodoHtml()}
     ${isAdmin()?wgTodoHtml():''}
     ${(()=>{if(!hasRole(ME,'admin'))return '';const L=bogenOffen(),w=bogenWartend().length;if(!L.length&&!w)return '';
       return `<div class="ehgt" style="margin-top:14px">📝 Neue Bewerbungsbögen: <span style="color:var(--brand-ink)">${L.length+w}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— noch nicht von dir bearbeitet</span></div>${L.slice(0,12).map(d=>`<div class="ehrow"><b>${esc(fmtDM(new Date(d.bogen.ts)))}</b><span class="nm">${esc(d.name||'—')} ${bogenFarben(d.bogen.p||{}).map(x=>GPK_PUNKT[x]).join('')}</span><button class="mini-btn" data-gpkauf="${esc(d.id)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button></div>`).join('')}${w?`<div class="ehrow"><span class="nm">${w} ${w===1?'Bogen wartet':'Bögen warten'} noch auf das Einsortieren</span><button class="mini-btn" id="bogenJetzt">↻ Jetzt einsortieren</button></div>`:''}`;})()}
@@ -3532,6 +3566,7 @@ async function wSetStatus(ent,wk,next){
     try{await wocheCol.doc(ent._id).update({status:next});}catch(e){toast('Speichern fehlgeschlagen');return;}
     const i=WOCHE.findIndex(x=>x._id===ent._id);
     if(i>=0)WOCHE[i].status=next;
+    if(next==='done'&&ent.art==='AG'&&ent.leadId){const dn=state.deals.find(x=>x.id===ent.leadId&&x.status==='open');if(dn&&!nfSchon(dn)&&(dn.datumAG||'').trim())nachFragen(dn.id,{statt:'ja'});} // v19.12-P
     // v19.11-Y: Termin steht nur als Kalender-Eintrag im Plan (der Kunde im CRM hat ein anderes oder kein Datum) → trotzdem nach dem neuen Termin fragen
     if((next==='moved'||next==='cancelled')&&(ent.art==='AG'||ent.art==='BG')&&!/→ neu|neuer Termin offen/.test(ent.kunde||'')){
       const d=(ent.leadId&&state.deals.find(x=>x.id===ent.leadId&&x.status==='open'))||state.deals.find(x=>x.status==='open'&&[x.name,x.org].some(n=>(n||'').trim()&&kundeGleich(n,ent.kunde)));
@@ -7133,11 +7168,53 @@ function noteZeile(n,loeschbar){
 function notesBlockHtml(d,r){ // v19.12-C: in JEDEM Reiter die neuesten Notizen ALLER Rollen (mit Rolle, Name, Uhrzeit) + Eingabezeile für die eigene Rolle
   const L=((d&&d.notes)||[]).slice().sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||''))),R=NOTE_R[r];
   const ph=r==='tel'?'Was wurde am Telefon besprochen?':r==='an'?'Nach der Analyse: Eindruck, Bedarf, nächste Schritte':'Nach der Beratung: Ergebnis, Einwände, nächste Schritte';
-  const z=n=>noteZeile(n,true).replace('<div class="nit">','<div class="nit">'+(NOTE_R[n.r]||['📝'])[0]+' ');
+  const zv=n=>noteZeile(n,false).replace('<div class="nit">','<div class="nit">'+(NOTE_R[n.r]||['📝'])[0]+' ');
   return `<label>📝 Notizen <span style="font-weight:500;color:var(--ink-3);text-transform:none">— alle Rollen · neue Notiz als ${R[1]}</span></label>
-    <div class="nbox">${L.length?(L.length>2?`<details class="nmore"><summary><div class="nneu nzwei">${z(L[0])}${z(L[1])}</div><span class="nmehr">▸ ${L.length-2} frühere</span></summary><div class="nlist">${L.slice(2).map(z).join('')}</div></details>`:`<div class="nneu nzwei">${L.map(z).join('')}</div>`):''}
+    <div class="nbox">${L.length?`<div class="nvor" data-nles="1" title="Antippen: alle Notizen vollständig lesen"><div class="nneu nzwei">${zv(L[0])}${L[1]?zv(L[1]):''}</div><span class="nmehr">📖 ${L.length>1?'Alle '+L.length:'Lesen'}</span></div>`:''}
       <div class="nadd"><textarea rows="1" data-ntxt="${r}" placeholder="${ph}"></textarea><button type="button" class="mini-btn" data-nadd="${r}" style="white-space:nowrap">＋ Notiz</button></div></div>`;
 }
+/* v19.12-P (Melanies Meldung 5.12.: „Notizen kann man nicht vollständig lesen"): Im Kunden-Fenster bleibt die kurze Vorschau
+   (damit alles auf eine Seite passt) – ein Tipp darauf öffnet ALLE Notizen in voller Länge, dort kann man auch gleich schreiben. */
+function nlesZeichnen(){
+  const w=document.getElementById('nles');if(!w)return;
+  const d0=window.__modalDeal,d=d0?(notesLive(d0)||d0):null;if(!d0){w.remove();return;}
+  const L=((d0.notes||[]).length>=((d&&d.notes)||[]).length?d0.notes||[]:d.notes||[]).slice().sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||'')));
+  const r=(document.getElementById('modal').dataset.lt)||'tel',R=NOTE_R[r]||NOTE_R.tel,alt=String(d0.notizen||'').trim();
+  const alt0=w.querySelector('[data-nltxt]'),entwurf=alt0?alt0.value:'';
+  w.innerHTML=`<div class="nfkarte" style="max-width:640px">
+    <div style="padding:13px 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px">
+      <div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink)">📝 Notizen${L.length?' · '+L.length:''}</div>
+        <div style="font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d0.name||d0.org||'Kunde')}</div></div>
+      <button type="button" class="btn" data-nlx="1" style="padding:8px 14px">Schließen</button></div>
+    <div style="padding:6px 16px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch">
+      ${L.map(n=>{const NR=NOTE_R[n.r]||['📝','Notiz'],darf=isAdmin()||nameEq(n.von,chatName()||'');
+        return `<div class="nlz"><div class="nlk">${NR[0]} ${esc(NR[1])} · ${esc(n.von||'?')} · ${esc(noteZeit(n.ts))}${darf?`<button type="button" class="nx" data-ndel="${esc(n.id)}" title="Diese Notiz löschen">✕</button>`:''}</div><div class="nlt">${esc(n.txt)}</div></div>`;}).join('')}
+      ${(!L.length&&!alt)?'<div style="padding:18px 0;color:var(--ink-3);font-size:14px">Noch keine Notizen.</div>':''}
+      ${alt?`<details class="nlz"${L.length?'':' open'}><summary class="nlk" style="cursor:pointer">🗂 Frühere Notizen &amp; automatische Einträge</summary><div class="nlt" style="color:var(--ink-2);font-size:13.5px">${esc(alt).replace(/ \| /g,'<br>')}</div></details>`:''}
+    </div>
+    <div style="padding:10px 16px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-end">
+      <textarea data-nltxt="${r}" rows="2" placeholder="Neue Notiz als ${R[1]} …" style="flex:1;font-size:16px;padding:9px 11px;resize:none"></textarea>
+      <button type="button" class="btn pri" data-nladd="${r}" style="padding:11px 16px">＋ Notiz</button></div></div>`;
+  if(entwurf){const ta=w.querySelector('[data-nltxt]');if(ta)ta.value=entwurf;}
+}
+function nlesAuf(){
+  if(!window.__modalDeal)return;
+  let w=document.getElementById('nles');if(!w){w=document.createElement('div');w.id='nles';document.body.appendChild(w);}
+  w.style.cssText='position:fixed;inset:0;z-index:9996;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:10px';
+  nlesZeichnen();
+}
+document.addEventListener('click',e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  if(t.closest('[data-nles]')){e.preventDefault();nlesAuf();return;}
+  const w=document.getElementById('nles');if(!w)return;
+  if(t===w||t.closest('[data-nlx]')){w.remove();return;}
+  const add=t.closest('[data-nladd]');if(!add)return;
+  const d=window.__modalDeal;if(!d)return;
+  const ta=w.querySelector('[data-nltxt]'),v=((ta&&ta.value)||'').trim();
+  if(!v){toast('Bitte zuerst die Notiz eintippen');if(ta)ta.focus();return;}
+  const n=noteAdd(d,add.dataset.nladd,v);ta.value='';notesMischen(d);notesNeuZeichnen(d);
+  notePersist(d,n).then(ok=>{if(ok===true)toast('Notiz gespeichert ✓');else if(ok===false)toast('Notiz vermerkt – wird mit dem Kunden gespeichert');});
+});
 function notesAndereHtml(d){return '';} // die Notizen der anderen Rollen stehen jetzt direkt in der Liste
 function notesKurzHtml(d,max){ // für Listen und den Telefon-Reiter: die neuesten Notizen aller Rollen
   const L=((d&&d.notes)||[]).slice().sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||''))).slice(0,max||3);
@@ -7147,6 +7224,7 @@ function notesKurzHtml(d,max){ // für Listen und den Telefon-Reiter: die neuest
 function notesNeuZeichnen(d){
   ['tel','an','be'].forEach(r=>{const el=document.getElementById('nb-'+r);if(el)el.innerHTML=notesBlockHtml(d,r);});
   const a=document.getElementById('nb-andere');if(a)a.innerHTML=notesAndereHtml(d);
+  try{nlesZeichnen();}catch(e){}
 }
 /* v19.11-Z5 (Fehler 28.11.: Notizen vom Handy waren weg): Der Live-Abgleich ersetzt das Kunden-Objekt nach JEDEM Speichern durch ein neues.
    Das offene Fenster arbeitete danach auf dem alten Objekt – die zweite Notiz wurde nur „vermerkt" und nie gespeichert.
@@ -7463,18 +7541,419 @@ async function wTerminNachfrage(ent,wk,next){ // direkt nach dem Klick im Wochen
     }
     render();updateTodoBadge();return;
   }
-  if(next==='done'&&an){ // Analyse hat stattgefunden → Phase nachziehen, Beratungstermin abfragen
-    let ch=false;
-    if(STAGES.indexOf(d.stage)<3){d.stage='Analyse & Doku';histAdd(d,'Analyse durchgeführt (im Wochenplan bestätigt)');ch=true;}
-    if(!(d.datumBG||'').trim()&&!wvZukunft(d)){
-      const antw=await terminDialog({titel:'Analyse durchgeführt ✔',text:nm+': Ist der Beratungstermin schon ausgemacht? Wenn nicht, bleibt das als Aufgabe stehen.',mail:d.email,ohne:'Beratungstermin noch offen'});
-      const neu=antw?antw.txt:null;
-      if(neu){terminSetzen(d,'BG',neu,'nach der Analyse im Wochenplan');toast('📅 Beratungstermin eingetragen: '+neu);ch=false;}
-      else{d.bgOffen={seit:new Date().toISOString()};ch=true;toast('Als Aufgabe eingetragen: Beratungstermin für '+nm+' fehlt noch');}
-    }
-    if(ch){d.upd=new Date().toISOString();dbPersist(d);}
+  if(next==='done'&&an){ // Analyse hat stattgefunden → Phase nachziehen, dann die Fragen nach der Analyse (v19.12-P)
+    if(STAGES.indexOf(d.stage)<3){d.stage='Analyse & Doku';histAdd(d,'Analyse durchgeführt (im Wochenplan bestätigt)');d.upd=new Date().toISOString();dbPersist(d);}
     render();updateTodoBadge();
+    if(!nfSchon(d)){ // die Fragen gehen von selbst nur bei der Person auf, die den Termin hatte – sonst bleiben sie bei ihr als Aufgabe
+      const pn=chatName()?personNames(chatName()):[],an2=(d.analyst||'').trim(),meins=!an2||[an2,mgtVon(d,'AG')].some(x=>x&&pn.includes(x.trim().toLowerCase()));
+      if(meins)nachFragen(d.id,{statt:'ja'});
+      else toast('📝 Die Fragen nach der Analyse liegen bei '+an2+' als Aufgabe');
+    }
   }
+}
+/* ========== v19.12-P (Melanies Ansage 5.12.): Fragen nach der Analyse ==========
+   Der Analyst klickt nach dem Termin ein paar Fragen durch (fast nur Ja/Nein) – die Antworten landen direkt beim Kunden:
+   stattgefunden / verschoben · Ort der Beratung · Analyse + Sprachnachricht · Beratungstermin · Telefon, E-Mail,
+   Geburtsdatum · Partner bei Analyse und Beratung dabei. Das Kunden-Fenster selbst bleibt, wie es ist.
+   Start: ✔ im Wochenplan, Aufgaben-Fenster („📝 Nach der Analyse") oder der Knopf oben im Kunden-Fenster. */
+const NF_START=new Date(2026,11,1).getTime(),NF_TAGE=21; // nur Analysen ab 1.12.2026 und höchstens 3 Wochen alt – kein Altbestand
+function nfZeit(s){ // Termin-Text → Date (ohne den „nächstes Jahr"-Sprung), sonst null
+  s=(s||'').trim();if(!s)return null;
+  const m=/(\d{1,2})\.(\d{1,2})\.?\s*(\d{2,4})?\D*?(?:(\d{1,2})[:.h](\d{2}))?\s*$/.exec(s)||/(\d{1,2})\.(\d{1,2})\.?\s*(\d{2,4})?(?:\D+?(\d{1,2})[:.h](\d{2}))?/.exec(s);
+  if(!m)return null;
+  let y=m[3]?parseInt(m[3],10):new Date().getFullYear();if(y<100)y+=2000;
+  const mo=parseInt(m[2],10)-1,da=parseInt(m[1],10);if(mo<0||mo>11||da<1||da>31)return null;
+  return new Date(y,mo,da,m[4]!=null?parseInt(m[4],10):9,m[5]!=null?parseInt(m[5],10):0);
+}
+function nfSchon(d){const ag=(d.datumAG||'').trim();return !!(d.nachAG&&d.nachAG.fertig&&d.nachAG.ag===ag);}
+function nfFaellig(d){ // Analyse ist vorbei, die Fragen sind noch nicht durchgeklickt
+  if(!d||d.status!=='open'||d.geprueft===false||(d.gp&&!d.gpKunde))return false;
+  const ag=(d.datumAG||'').trim();if(!ag||!terminVorbei(ag)||nfSchon(d))return false;
+  if((d.bgDone||[]).length||STAGES.indexOf(d.stage)>=5)return false; // die Beratung läuft schon
+  const dt=nfZeit(ag);if(!dt)return false;
+  return dt.getTime()>=NF_START&&Date.now()-dt.getTime()<NF_TAGE*86400000;
+}
+function nfListe(){ // Admin sieht alle, jede andere Person ihre eigenen (als Analyst oder als MGT-Begleitung)
+  const me=chatName(),pn=me?personNames(me):[],hit=x=>!!x&&pn.includes((x||'').trim().toLowerCase()),adm=isAdmin();
+  return state.deals.filter(d=>nfFaellig(d)&&(adm||hit(d.analyst)||hit(mgtVon(d,'AG'))))
+    .sort((a,b)=>(nfZeit(a.datumAG)||0)-(nfZeit(b.datumAG)||0));
+}
+function nfGeb(s){ // 12.3.85 · 12031985 · 12/03/1985 → 12.03.1985 ('' = nicht erkannt)
+  s=String(s||'').trim();let m=/^(\d{1,2})\D+(\d{1,2})\D+(\d{2,4})$/.exec(s)||/^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(s);if(!m)return '';
+  let y=parseInt(m[3],10);const jj=new Date().getFullYear();if(y<100)y+=(2000+y>jj?1900:2000);
+  const da=parseInt(m[1],10),mo=parseInt(m[2],10);
+  if(da<1||da>31||mo<1||mo>12||y<1900||y>jj)return '';
+  return calPad(da)+'.'+calPad(mo)+'.'+y;
+}
+function nfEnt(d){ // der Analysetermin als Wochenplan-Eintrag (für „verschoben"/„abgesagt" und den ✔ im Plan)
+  const dt=nfZeit(d.datumAG);if(!dt)return null;
+  const start=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()-((dt.getDay()+6)%7)),wk=wkKeyOf(start);
+  return {wk:wk,ent:{auto:true,dealId:d.id,art:'AG',tag:(dt.getDay()+6)%7,zeit:calPad(dt.getHours())+':'+calPad(dt.getMinutes()),kunde:d.name||d.org||'—',ort:terminOrt(d,'AG').kurz,status:'',name:(d.analyst||'').trim(),
+    _ovId:'ov'+(d.id+'_AG_'+wk).replace(/[^0-9A-Za-z_-]/g,'')}};
+}
+async function nfWocheDone(d){ // ✔ auch im Wochenplan setzen, wenn die Fragen aus den Aufgaben oder dem Kunden gestartet wurden
+  try{
+    const E=nfEnt(d);if(!E||MODE!=='db'||!wocheCol)return;
+    const doc={type:'ov',wk:E.wk,dealId:d.id,art:'AG',name:E.ent.name,status:'done'};
+    await wocheCol.doc(E.ent._ovId).set(doc);
+    const L=wocheDaten(E.wk),i=L.findIndex(x=>x._id===E.ent._ovId);
+    if(i>=0)L[i]=Object.assign({_id:E.ent._ovId},doc);else L.push(Object.assign({_id:E.ent._ovId},doc));
+  }catch(e){}
+}
+let __nf=null;
+function nachFragen(id,o){ // o: {statt:'ja'} (✔ kam schon aus dem Wochenplan) · {zurueck:true} (danach wieder das Kunden-Fenster)
+  const d=state.deals.find(x=>x.id===id);if(!d){toast('Kunde nicht gefunden');return;}
+  o=o||{};
+  __nf={id:id,a:{},i:0,sub:'',err:'',fest:o.statt?true:false,zurueck:!!o.zurueck,gespeichert:false};
+  if(o.statt)__nf.a.statt=o.statt;
+  nfZeichnen();
+}
+function nfSchritte(d,a){
+  const S=[];
+  if(!__nf.fest)S.push('statt');
+  if(a.statt&&a.statt!=='ja')return S; // verschoben / abgesagt → weiter im bekannten Termin-Fenster
+  S.push('ort','upload','bg','tel','mail','geb','pag');
+  if(a.pag!=='kein')S.push('pbg');
+  if(!(d.berater||'').trim()&&nfBeraterListe().length)S.push('tipp'); // Empfehlung nur, solange noch kein Berater eingetragen ist
+  S.push('check','fertig');
+  return S;
+}
+function nfBeraterListe(){return TEAM.filter(m=>hasRole(m,'berater')).map(m=>m.name).filter(Boolean).sort(COLL.compare);}
+function nfUebersicht(d,a){ // Kontrolle vor dem Speichern: [Schritt, Bezeichnung, Wert]
+  const st=analyseStand(d),J={ja:'Ja',nein:'Nein',offen:'noch offen',kein:'kein Partner'},Z=[];
+  Z.push(['ort','Ort der Beratung',a.ort==='gleich'?'wie die Analyse – '+(terminOrt(d,'AG').txt||'beim Kunden'):nfOrtText(d,a.ort||'')]);
+  Z.push(['upload','Analyse & Sprachnachricht',(st.pdf&&st.sprach)?'beides da ✔':(a.upload==='jetzt'?'lade ich gleich hoch':'kommt später')]);
+  Z.push(['bg','Beratungstermin',a.bg==='ja'?a.bgTxt:(a.bg==='steht'?(d.datumBG||''):'noch offen')]);
+  Z.push(['tel','Telefon',a.tel==='neu'?a.telNeu:((d.telefon||'').trim()||'keine Nummer')]);
+  Z.push(['mail','E-Mail',a.mail==='neu'?a.mailNeu:((d.email||'').trim()||'keine')]);
+  Z.push(['geb','Geburtsdatum',a.geb==='neu'?a.gebNeu:((d.geb||'').trim()||'noch offen')]);
+  Z.push(['pag','Partner bei der Analyse',J[a.pag]||'—']);
+  if(a.pag!=='kein')Z.push(['pbg','Partner bei der Beratung',J[a.pbg]||'—']);
+  if(a.tipp!==undefined)Z.push(['tipp','🔒 Berater-Empfehlung',a.tipp==='keine'?'keine':a.tipp+(a.tippNotiz?' – '+a.tippNotiz:'')]);
+  return Z;
+}
+function nfOrtText(d,wert){ // lesbarer Ort für eine Auswahl ('' = Hauptadresse)
+  const t=terminOrt(Object.assign({},d,{ortBG:wert}),'BG');
+  return t.txt||(t.beimKunden?'beim Kunden (Adresse fehlt noch)':'—');
+}
+function nfZeichnen(){
+  const N=__nf;if(!N)return;
+  const d=state.deals.find(x=>x.id===N.id);if(!d){nfZu();return;}
+  let w=document.getElementById('nf');
+  if(!w){w=document.createElement('div');w.id='nf';document.body.appendChild(w);}
+  w.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:10px';
+  const a=N.a,S=nfSchritte(d,a);if(N.i>=S.length)N.i=S.length-1;if(N.i<0)N.i=0;
+  const k=S[N.i],nm=d.name||d.org||'Kunde',ag=(d.datumAG||'').trim();
+  const fragen=S.filter(x=>x!=='fertig'&&x!=='check').length,nr=Math.min(N.i+1,fragen);
+  const B=(wert,txt,art)=>`<button type="button" class="nfb${art?' '+art:''}${a[k]===wert&&!N.sub?' an':''}" data-nf="${wert}">${txt}</button>`;
+  const inp=(id,typ,val,ph,extra)=>`<input id="${id}" type="${typ}" value="${esc(val||'')}" placeholder="${esc(ph||'')}" autocomplete="off" ${extra||''} style="width:100%;margin:10px 0 2px;padding:13px 12px;font-size:17px;border-radius:10px">`;
+  const ok=txt=>`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn pri" data-nfx="ok" style="padding:12px 20px;font-size:15px">${txt||'Übernehmen'}</button></div>`;
+  let frage='',hinweis='',body='';
+  if(k==='statt'){
+    frage='Hat die Analyse stattgefunden?';hinweis=ag?'Termin war: '+esc(ag):'';
+    body=B('ja','✔ Ja','gut')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen');
+  }else if(k==='ort'){
+    const o=terminOrt(d,'AG');
+    frage='Ist die Beratung am selben Ort wie die Analyse?';
+    hinweis='Analyse war: <b>'+esc(o.txt||(o.beimKunden?'beim Kunden':'—'))+'</b>';
+    if(N.sub==='ort'){
+      body=`<div style="font-size:13px;font-weight:700;color:var(--ink-2);margin:2px 0 8px">Wo findet die Beratung statt?</div>`
+        +ORT_WAHL.map(x=>{const typ=x[0].slice(1),u=(typ==='firma'||typ==='privat')?(adrVon(d,typ)||'Adresse fehlt noch – bitte danach beim Kunden eintragen'):(x[0]==='@buero'?ORT_BUERO:'');
+          return `<button type="button" class="nfb klein" data-nf="${x[0]}">${x[1]} ${esc(x[2])}${u?`<small>${esc(u)}</small>`:''}</button>`;}).join('');
+    }else if(N.sub==='ortneu'){
+      body=`<div style="font-size:13px;font-weight:700;color:var(--ink-2)">Anderer Ort</div>`+inp('nf-in','text',(a.ort&&a.ort[0]!=='@'&&a.ort!=='gleich')?a.ort:'','z. B. Café Central, Herrengasse 14')+ok();
+    }else body=B('gleich','✔ Ja, selber Ort','gut')+`<button type="button" class="nfb${a.ort&&a.ort!=='gleich'?' an':''}" data-nf="@anders">Nein, woanders${a.ort&&a.ort!=='gleich'?' – '+esc(nfOrtText(d,a.ort)):''}</button>`;
+  }else if(k==='upload'){
+    const st=analyseStand(d);
+    const pill=(okk,ic,t)=>`<span style="display:inline-flex;gap:6px;align-items:center;padding:8px 13px;border-radius:999px;font-size:14.5px;font-weight:800;border:2px solid ${okk?'var(--good)':'var(--bad)'};color:${okk?'var(--good)':'var(--bad)'}">${ic} ${t} ${okk?'✔':'fehlt'}</span>`;
+    frage=(st.pdf&&st.sprach)?'Analyse und Sprachnachricht sind da':'Analyse und Sprachnachricht hochladen';
+    hinweis=`<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${pill(st.pdf,'📄','Analyse')}${pill(st.sprach,'🎙','Sprachnachricht')}</span>`;
+    body=(st.pdf&&st.sprach)?B('da','✔ Passt, weiter','gut')
+      :B('jetzt','📤 Lade ich gleich hoch','gut')+B('spaeter','Später')
+       +`<div style="font-size:12.5px;color:var(--ink-3);margin-top:6px;line-height:1.45">Nach den Fragen geht direkt das Hochladen auf. Die Fragen dauern nur eine Minute.</div>`;
+  }else if(k==='bg'){
+    const bgAlt=(d.datumBG||'').trim();
+    if(N.sub==='bg'){
+      frage='Wann ist der Beratungstermin?';
+      body=inp('nf-in','datetime-local',a.bgRoh||'','','step="300"')
+        +((d.email||a.mailNeu||'').trim()?`<label style="display:flex;gap:9px;align-items:flex-start;font-size:13.5px;margin:10px 0 2px;cursor:pointer"><input type="checkbox" id="nf-send" ${a.bgSend===false?'':'checked'} style="width:auto;margin-top:3px"> <span>Kunde bekommt den Termin per Kalender-Einladung</span></label>`:'')
+        +ok('Termin übernehmen');
+    }else if(bgAlt){
+      frage='Der Beratungstermin steht schon – stimmt er noch?';hinweis='Eingetragen: <b>'+esc(bgAlt)+'</b>';
+      body=B('steht','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.bg==='ja'?' an':''}" data-nf="@neu">Nein, anderer Termin${a.bg==='ja'&&a.bgTxt?' – '+esc(a.bgTxt):''}</button>`;
+    }else{
+      frage='Wurde ein Beratungstermin fixiert?';
+      body=`<button type="button" class="nfb gut${a.bg==='ja'?' an':''}" data-nf="@neu">✔ Ja${a.bg==='ja'&&a.bgTxt?' – '+esc(a.bgTxt):''}</button>`+B('nein','Nein, noch nicht');
+      hinweis='Bei „Nein" bleibt der Beratungstermin als Aufgabe stehen.';
+    }
+  }else if(k==='tel'){
+    const t=(d.telefon||'').trim();
+    if(N.sub==='tel'||!t){
+      frage=t?'Wie lautet die richtige Telefonnummer?':'Telefonnummer des Kunden';
+      body=inp('nf-in','tel',a.telNeu||t,'+43 …','inputmode="tel"')+ok()+(t?'':`<div style="margin-top:8px">${B('keine','Habe keine Nummer')}</div>`);
+    }else{frage='Stimmt die Telefonnummer?';hinweis='<b style="font-size:19px">'+esc(t)+'</b>';
+      body=B('ok','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.tel==='neu'?' an':''}" data-nf="@neu">Nein, andere Nummer${a.tel==='neu'?' – '+esc(a.telNeu):''}</button>`;}
+  }else if(k==='mail'){
+    const t=(d.email||'').trim();
+    if(N.sub==='mail'){
+      frage='E-Mail-Adresse des Kunden';
+      body=inp('nf-in','email',a.mailNeu||t,'kunde@firma.at','inputmode="email" autocapitalize="off"')+ok();
+      if(a.bg==='ja'&&a.bgSend!==false)hinweis='Der Kunde bekommt an diese Adresse die Kalender-Einladung zum Beratungstermin.';
+    }else if(t){frage='Stimmt die E-Mail-Adresse?';hinweis='<b style="font-size:17px;word-break:break-all">'+esc(t)+'</b>';
+      body=B('ok','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.mail==='neu'?' an':''}" data-nf="@neu">Nein, andere Adresse${a.mail==='neu'?' – '+esc(a.mailNeu):''}</button>`;
+    }else{frage='Hat der Kunde eine E-Mail-Adresse angegeben?';
+      body=`<button type="button" class="nfb gut${a.mail==='neu'?' an':''}" data-nf="@neu">✔ Ja${a.mail==='neu'?' – '+esc(a.mailNeu):''}</button>`+B('keine','Nein');}
+  }else if(k==='geb'){
+    const t=(d.geb||'').trim();
+    if(N.sub==='geb'||!t){
+      frage='Geburtsdatum des Kunden';
+      body=inp('nf-in','text',a.gebNeu||'','TT.MM.JJJJ','inputmode="numeric"')+ok()+`<div style="margin-top:8px">${B('offen','Weiß ich noch nicht')}</div>`;
+    }else{frage='Stimmt das Geburtsdatum?';hinweis='<b style="font-size:19px">'+esc(t)+'</b>';
+      body=B('ok','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.geb==='neu'?' an':''}" data-nf="@neu">Nein, anderes Datum${a.geb==='neu'?' – '+esc(a.gebNeu):''}</button>`;}
+  }else if(k==='pag'){
+    const pn=(d.partner&&d.partner.name)||'';
+    frage='War der Partner / die Partnerin bei der Analyse dabei?';hinweis=pn?'Partner: <b>'+esc(pn)+'</b>':'';
+    body=B('ja','✔ Ja','gut')+B('nein','Nein')+B('kein','Es gibt keinen Partner');
+  }else if(k==='pbg'){
+    frage='Ist der Partner / die Partnerin bei der Beratung dabei?';
+    body=B('ja','✔ Ja','gut')+B('nein','Nein')+B('offen','Noch offen');
+  }else if(k==='tipp'){
+    if(N.sub==='tipp'){
+      frage='Kurze Notiz dazu';hinweis='Empfehlung: <b>'+esc(a.tipp||'')+'</b> · 🔒 sieht nur die Geschäftsleitung';
+      body=inp('nf-in','text',a.tippNotiz||'','z. B. kennt die Branche, passt menschlich gut')+ok('Weiter');
+    }else{
+      frage='Wen würdest du als Berater empfehlen?';hinweis='🔒 Das sieht nur die Geschäftsleitung.';
+      const me=chatName()||'';
+      body=`<div class="nfgrid">${nfBeraterListe().map(n=>`<button type="button" class="nfb klein${a.tipp===n?' an':''}" data-nf="${esc(n)}">${esc(n)}${nameEq(n,me)?' (ich)':''}</button>`).join('')}</div>`+B('keine','Keine Empfehlung');
+    }
+  }else if(k==='check'){
+    frage='Stimmt alles?';hinweis='Kurz drüberschauen. Zum Ändern einfach die Zeile antippen.';
+    body=`<div class="nfchk">${nfUebersicht(d,a).map(z=>`<button type="button" data-nfgeh="${z[0]}"><span>${esc(z[1])}</span><b>${esc(z[2]||'—')}</b><i>✎</i></button>`).join('')}</div>`;
+  }else{ // fertig
+    const st=analyseStand(d),fehlt=!(st.pdf&&st.sprach);
+    frage='Fertig – alles beim Kunden eingetragen ✔';
+    hinweis=(N.zeilen||[]).length?`<span style="display:block;text-align:left;margin-top:8px;font-size:13.5px;line-height:1.6;color:var(--ink)">${N.zeilen.map(z=>'• '+esc(z)).join('<br>')}</span>`:'';
+    body=(fehlt?`<button type="button" class="nfb gut" data-nfx="hoch">📤 Jetzt Analyse &amp; Sprachnachricht hochladen</button>`:'')
+      +`<button type="button" class="nfb" data-nfx="lead">📂 Kunden öffnen</button><button type="button" class="nfb${fehlt?'':' gut'}" data-nfx="ende">Fertig</button>`;
+  }
+  const fertig=k==='fertig',check=k==='check';
+  w.innerHTML=`<div class="nfkarte">
+    <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink)"><span>📝 Nach der Analyse</span><span>${fertig?'erledigt':(check?'Kontrolle':'Frage '+nr+' von '+fragen)}</span></div>
+      <div style="font-size:18px;font-weight:800;line-height:1.25;margin-top:2px">${esc(nm)}${d.org&&d.name&&d.org!==d.name?` <span style="font-size:13.5px;font-weight:600;color:var(--ink-2)">· ${esc(d.org)}</span>`:''}</div>
+      <div style="height:5px;border-radius:99px;background:var(--surface-3);margin-top:9px;overflow:hidden"><div style="height:100%;width:${(fertig||check)?100:Math.round(N.i/Math.max(1,fragen)*100)}%;background:var(--brand);border-radius:99px"></div></div>
+    </div>
+    <div style="padding:18px 18px 8px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch">
+      <div style="font-size:21px;font-weight:800;line-height:1.25">${frage}</div>
+      ${hinweis?`<div style="font-size:14px;color:var(--ink-2);margin-top:6px;line-height:1.45">${hinweis}</div>`:''}
+      <div id="nf-err" style="font-size:13px;color:var(--bad);font-weight:700;min-height:6px;margin-top:6px">${esc(N.err||'')}</div>
+      <div class="nfwahl">${body}</div>
+    </div>
+    <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center">
+      ${fertig?'<span style="font-size:12.5px;color:var(--good);font-weight:700">gespeichert ✓</span>':`<button type="button" class="btn" data-nfx="zurueck"${(N.i===0&&!N.sub)?' disabled style="opacity:.4"':''}>← Zurück</button>
+      ${check?`<button type="button" class="btn pri" data-nfx="speichern" style="margin-left:auto;padding:12px 20px;font-size:15px">✔ Stimmt – speichern</button>`
+        :`<button type="button" class="btn" data-nfx="zu" style="margin-left:auto">${Object.keys(a).length>(N.fest?1:0)&&a.statt==='ja'?'Schließen – Antworten bleiben':'Später'}</button>`}`}
+    </div></div>`;
+  N.err='';
+  const f=w.querySelector('#nf-in');
+  if(f){f.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();nfOk();}});if(f.type!=='datetime-local')setTimeout(()=>{try{f.focus();}catch(e){}},60);}
+}
+function nfWeiter(){const N=__nf;N.sub='';N.i++;
+  const d=state.deals.find(x=>x.id===N.id),S=d?nfSchritte(d,N.a):[];
+  if(N.zurCheck){ // Änderung aus der Kontrolle: zur nächsten noch offenen Frage, sonst zurück zur Kontrolle
+    const offen=S.findIndex(k=>!['statt','check','fertig'].includes(k)&&N.a[k]===undefined);
+    N.i=offen>=0?offen:S.indexOf('check');if(offen<0)N.zurCheck=false;
+  }
+  nfZeichnen();
+}
+function nfSpeichern(){const N=__nf;if(!N||N.busy)return;N.busy=true;
+  nfAnwenden(true).then(()=>{if(__nf!==N)return;N.busy=false;const d=state.deals.find(x=>x.id===N.id);N.i=d?nfSchritte(d,N.a).indexOf('fertig'):N.i+1;N.sub='';nfZeichnen();});
+}
+function nfOk(){ // Eingabefeld übernehmen
+  const N=__nf;if(!N)return;const d=state.deals.find(x=>x.id===N.id);if(!d)return;
+  const S=nfSchritte(d,N.a),k=S[N.i],f=document.getElementById('nf-in'),v=f?String(f.value||'').trim():'',a=N.a;
+  const fehler=t=>{N.err=t;nfZeichnen();};
+  if(k==='ort'){if(!v)return fehler('Bitte den Ort eintragen');a.ort=v.slice(0,120);return nfWeiter();}
+  if(k==='bg'){
+    const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v);
+    const n=terminNorm(m?(m[3]+'.'+m[2]+'.'+m[1]+' '+m[4]+':'+m[5]):v);
+    if(!n||!n.zeit){a.bgRoh=v;return fehler('Bitte Datum und Uhrzeit auswählen');}
+    const cb=document.getElementById('nf-send');
+    a.bg='ja';a.bgTxt=n.txt;a.bgRoh=v;a.bgSend=cb?!!cb.checked:true;
+    // Google-Anmeldung muss direkt im Klick starten (sonst blockt der Browser das Fenster)
+    if(a.bgSend&&cb&&GCAL_CLIENT_ID&&!gcalVerbunden()){gcalToken().then(nfWeiter,()=>{toast('Google nicht verbunden – der Termin wird gespeichert, die Einladung bitte danach über „Termin neu verschicken" senden');nfWeiter();});return;}
+    return nfWeiter();
+  }
+  if(k==='tel'){if(v.replace(/\D/g,'').length<6)return fehler('Bitte die Telefonnummer eintragen');a.tel='neu';a.telNeu=normTel(v);return nfWeiter();}
+  if(k==='mail'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v))return fehler('Das ist keine gültige E-Mail-Adresse');a.mail='neu';a.mailNeu=v.toLowerCase();return nfWeiter();}
+  if(k==='geb'){const g=nfGeb(v);if(!g)return fehler('Bitte so eintragen: 14.03.1985');a.geb='neu';a.gebNeu=g;return nfWeiter();}
+  if(k==='tipp'){a.tippNotiz=v.slice(0,200);return nfWeiter();}
+}
+function nfZu(){const w=document.getElementById('nf');if(w)w.remove();__nf=null;}
+async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am aktuellen Stand des Kunden, nie an einer alten Kopie)
+  const N=__nf;if(!N)return false;
+  const d=state.deals.find(x=>x.id===N.id);if(!d)return false;
+  const a=N.a,Z=[],ag=(d.datumAG||'').trim(),jetzt=new Date().toISOString();
+  if(a.statt!=='ja')return false;
+  if(STAGES.indexOf(d.stage)<3){d.stage='Analyse & Doku';histAdd(d,'Analyse durchgeführt (nach dem Termin bestätigt)');}
+  Z.push('Analyse hat stattgefunden');
+  if(a.tel==='neu'&&a.telNeu&&a.telNeu!==(d.telefon||'')){Z.push('Telefon: '+(d.telefon?d.telefon+' → ':'')+a.telNeu);d.telefon=a.telNeu;}
+  else if(a.tel==='ok')Z.push('Telefonnummer stimmt');
+  if(a.mail==='neu'&&a.mailNeu&&a.mailNeu!==(d.email||'')){Z.push('E-Mail: '+(d.email?d.email+' → ':'')+a.mailNeu);d.email=a.mailNeu;}
+  else if(a.mail==='ok')Z.push('E-Mail stimmt');else if(a.mail==='keine')Z.push('Keine E-Mail angegeben');
+  if(a.geb==='neu'&&a.gebNeu&&a.gebNeu!==(d.geb||'')){Z.push('Geburtsdatum: '+a.gebNeu);d.geb=a.gebNeu;}
+  else if(a.geb==='ok')Z.push('Geburtsdatum stimmt');
+  if(a.ort){
+    const neu=a.ort==='gleich'?String(d.ortAG||''):a.ort;d.ortBG=neu;
+    Z.push('Beratung: '+(a.ort==='gleich'?'selber Ort wie die Analyse':nfOrtText(d,neu)));
+  }
+  if(a.pag){d.partnerAG=a.pag;Z.push(a.pag==='kein'?'Kein Partner':'Partner bei der Analyse dabei: '+(a.pag==='ja'?'Ja':'Nein'));if(a.pag==='kein')d.partnerBG='kein';}
+  if(a.pbg&&a.pag!=='kein'){d.partnerBG=a.pbg;Z.push('Partner bei der Beratung dabei: '+({ja:'Ja',nein:'Nein',offen:'noch offen'})[a.pbg]);}
+  if(a.upload==='jetzt')Z.push('Analyse / Sprachnachricht: wird jetzt hochgeladen');else if(a.upload==='spaeter')Z.push('Analyse / Sprachnachricht: kommt später');
+  const bgNeu=(a.bg==='ja'&&a.bgTxt&&a.bgTxt!==(d.datumBG||'').trim())?a.bgTxt:'';
+  if(bgNeu)Z.push('Beratungstermin: '+bgNeu);
+  else if(a.bg==='steht')Z.push('Beratungstermin steht: '+(d.datumBG||''));
+  else if(a.bg==='nein'){if(!(d.datumBG||'').trim()&&!wvZukunft(d))d.bgOffen={seit:jetzt};Z.push('Beratungstermin noch offen – bleibt als Aufgabe');}
+  d.nachAG=JSON.parse(JSON.stringify({ts:jetzt,von:chatName()||(ME&&ME.name)||'',ag:ag,fertig:!!fertig,geprueft:!!fertig,ort:a.ort||'',upload:a.upload||'',bg:a.bg||'',tel:a.tel||'',mail:a.mail||'',geb:a.geb||'',pag:a.pag||'',pbg:a.pbg||''}));
+  const kurz=Z.filter(z=>!/stimmt$|hat stattgefunden$|^Analyse \/ Sprachnachricht/.test(z));
+  if(a.tipp&&a.tipp!=='keine')d.beraterTipp={name:a.tipp,notiz:a.tippNotiz||'',von:chatName()||(ME&&ME.name)||'',ts:jetzt}; // nur für die Geschäftsleitung – steht bewusst NICHT in Notiz und Verlauf
+  else if(a.tipp==='keine'&&d.beraterTipp)delete d.beraterTipp;
+  if(fertig){ // kurze, gut lesbare Notiz für alle Reiter
+    const J={ja:'ja',nein:'nein',offen:'offen'},K=[];
+    if(a.ort)K.push('Beratung '+(a.ort==='gleich'?'am selben Ort':'→ '+(terminOrt(d,'BG').kurz||nfOrtText(d,d.ortBG))));
+    if(a.pag==='kein')K.push('kein Partner');else if(a.pag)K.push('Partner: Analyse '+J[a.pag]+(a.pbg?', Beratung '+J[a.pbg]:''));
+    if(bgNeu)K.push('BG '+bgNeu.replace(/\.\d{4}/,'.'));else if(a.bg==='nein')K.push('BG noch offen');
+    const neu=[a.tel==='neu'?'Telefon':'',a.mail==='neu'?'E-Mail':'',a.geb==='neu'?'Geburtsdatum':''].filter(Boolean);if(neu.length)K.push(neu.join(', ')+' ergänzt');
+    if(K.length)noteAdd(d,'an','Nach der Analyse: '+K.join(' · '));
+  }
+  histAdd(d,'📝 Fragen nach der Analyse '+(fertig?'durchgeklickt':'begonnen')+(kurz.length?': '+kurz.join(' · '):''));
+  d.upd=jetzt;
+  let gesp=false;
+  if(bgNeu){ // terminSetzen speichert den ganzen Kunden gleich mit (und verschickt Einladung / Info)
+    if(a.bgSend===false)window.__kalOhneKunde=d.id;
+    try{gesp=!!terminSetzen(d,'BG',bgNeu,'nach der Analyse');}catch(e){}
+    window.__kalOhneKunde=null;
+  }
+  if(!gesp){try{await dbPersist(d);}catch(e){toast('Speichern fehlgeschlagen – bitte nochmal versuchen');}}
+  nfWocheDone(d);
+  N.zeilen=Z.concat((a.tipp&&a.tipp!=='keine')?['🔒 Berater-Empfehlung: '+a.tipp]:[]);N.gespeichert=true;
+  try{render();updateTodoBadge();}catch(e){}
+  return true;
+}
+function nfLeadAuf(id,hoch){ // Kunden-Fenster öffnen – auf Wunsch gleich beim Hochladen im Reiter „Analyst"
+  openModal(id,true);
+  if(!hoch)return;
+  setTimeout(()=>{try{
+    const m=document.getElementById('modal'),tb=m.querySelector('#m-ltabs [data-lt="an"]');if(tb)tb.click();
+    const b=m.querySelector('#an-pick');if(!b)return;
+    const box=b.closest('details');if(box)box.open=true;
+    b.scrollIntoView({block:'center'});
+    const p=b.parentElement;p.style.transition='box-shadow .3s';p.style.borderRadius='10px';p.style.boxShadow='0 0 0 3px var(--brand)';setTimeout(()=>{p.style.boxShadow='';},2600);
+  }catch(e){}},120);
+}
+document.addEventListener('click',async e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  const st=t.closest('[data-nfr]');
+  if(st){ // Start aus den Aufgaben oder aus dem Kunden-Fenster
+    e.preventDefault();const id=st.dataset.nfr,imLead=!!st.closest('#modal')&&!!document.getElementById('m-save');
+    if(imLead){ // offenes Kunden-Fenster zuerst speichern, sonst würde es später mit altem Stand überschreiben
+      document.getElementById('m-save').click();
+      setTimeout(()=>{if(document.getElementById('ov').classList.contains('show'))return;nachFragen(id,{zurueck:true});},80);
+    }else{try{closeModal();}catch(err){}nachFragen(id,{});}
+    return;
+  }
+  if(!t.closest('#nf'))return;
+  const N=__nf;if(!N)return;
+  const d=state.deals.find(x=>x.id===N.id);if(!d){nfZu();return;}
+  const x=t.closest('[data-nfx]');
+  if(x){
+    const was=x.dataset.nfx,id=N.id;
+    if(was==='ok')return nfOk();
+    if(was==='speichern')return nfSpeichern();
+    if(was==='zurueck'){N.zurCheck=false;if(N.sub){N.sub='';}else if(N.i>0)N.i--;return nfZeichnen();}
+    if(was==='zu'){ // mittendrin schließen: was schon beantwortet ist, bleibt beim Kunden
+      const hat=N.a.statt==='ja'&&Object.keys(N.a).length>(N.fest?1:0),zur=N.zurueck;
+      if(hat){await nfAnwenden(false);toast('Antworten gespeichert – der Rest bleibt als Aufgabe');}
+      else if(N.fest){try{render();updateTodoBadge();}catch(err){}}
+      nfZu();if(zur)openModal(id,true);return;
+    }
+    const zur=N.zurueck;nfZu();
+    if(was==='hoch')nfLeadAuf(id,true);else if(was==='lead'||zur)nfLeadAuf(id,false);
+    return;
+  }
+  const geh=t.closest('[data-nfgeh]');
+  if(geh&&!N.busy){const i=nfSchritte(d,N.a).indexOf(geh.dataset.nfgeh);if(i>=0){N.i=i;N.sub='';N.zurCheck=true;nfZeichnen();}return;}
+  const b=t.closest('[data-nf]');if(!b||N.busy)return;
+  const S=nfSchritte(d,N.a),k=S[N.i],v=b.dataset.nf,a=N.a;
+  if(k==='statt'){
+    a.statt=v;
+    if(v==='ja')return nfWeiter();
+    const E=nfEnt(d),zur=N.zurueck,id=N.id;nfZu(); // verschoben / ausgefallen → das bekannte Fenster „neuer Termin?" samt Wochenplan-Vermerk
+    if(E){if(MODE==='db'&&wocheCol)await wSetStatus(E.ent,E.wk,v);else await wTerminNachfrage(E.ent,E.wk,v);}
+    try{render();updateTodoBadge();}catch(err){}
+    if(zur)openModal(id,true);
+    return;
+  }
+  if(k==='ort'){
+    if(v==='@anders'){N.sub='ort';return nfZeichnen();}
+    if(v==='@neu'){N.sub='ortneu';return nfZeichnen();}
+    a.ort=v;return nfWeiter();
+  }
+  if(v==='@neu'){N.sub=k;return nfZeichnen();}
+  if(k==='tipp'){if(v==='keine'){a.tipp='keine';delete a.tippNotiz;return nfWeiter();}a.tipp=v;N.sub='tipp';return nfZeichnen();}
+  a[k]=v;
+  if(k==='pag'&&v==='kein')delete a.pbg;
+  nfWeiter();
+});
+function nfTodoHtml(){ // Abschnitt im Aufgaben-Fenster
+  const L=nfListe();if(!L.length)return '';
+  const adm=isAdmin(),me=chatName(),pn=me?personNames(me):[];
+  return `<div class="ehgt" style="margin-top:14px">📝 Nach der Analyse: <span style="color:var(--brand-ink)">${L.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— kurz durchklicken, dann ist beim Kunden alles eingetragen</span></div>`
+    +L.slice(0,25).map(d=>{const an=(d.analyst||'').trim(),fremd=adm&&an&&!pn.includes(an.toLowerCase());
+      return `<div class="ehrow"><span class="wart" style="background:${WARTC.AG}">AG</span><b>${esc((d.datumAG||'').replace(/\.\d{4}/,'.'))}</b><span class="nm">${esc(d.name||d.org||'—')}${fremd?` <span style="color:var(--ink-3);font-weight:500">· ${esc(an)}</span>`:''}</span><button class="mini-btn" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800" data-nfr="${esc(d.id)}">📝 Fragen starten</button></div>`;}).join('')
+    +(L.length>25?`<div style="font-size:12px;color:var(--ink-3);margin-top:4px">… und ${L.length-25} weitere</div>`:'');
+}
+function nfTippLabel(d){ // im Kunden-Fenster neben „Berater" – nur für Admins
+  const t=d&&d.beraterTipp;if(!t||!t.name||!isAdmin()||nameEq(t.name,d.berater||''))return '';
+  return ` <b class="btipp" data-btipp="${esc(d.id)}" title="Empfehlung des Analysten – antippen">💡 ${esc(t.name)}</b>`;
+}
+function nfTippListe(){return isAdmin()?state.deals.filter(d=>d.status==='open'&&d.beraterTipp&&d.beraterTipp.name&&!(d.berater||'').trim()).sort((a,b)=>String(a.beraterTipp.ts||'').localeCompare(String(b.beraterTipp.ts||''))):[];}
+function nfTippTodoHtml(){
+  const L=nfTippListe();if(!L.length)return '';
+  return `<div class="ehgt" style="margin-top:14px">💡 Berater-Empfehlungen: <span style="color:var(--brand-ink)">${L.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— nur für dich · Berater ist noch frei</span></div>`
+    +L.slice(0,20).map(d=>{const t=d.beraterTipp;return `<div class="ehrow" style="flex-wrap:wrap"><span class="nm" style="white-space:normal;min-width:200px"><b>${esc(d.name||d.org||'—')}</b> → ${esc(t.name)}${t.notiz?` <span style="color:var(--ink-2);font-weight:500">· „${esc(t.notiz)}“</span>`:''} <span style="color:var(--ink-3);font-weight:500">(${esc(t.von||'')})</span></span><button class="mini-btn" data-btippauf="${esc(d.id)}">Ansehen</button></div>`;}).join('');
+}
+function nfTippZeigen(id){
+  const d=state.deals.find(x=>x.id===id),t=d&&d.beraterTipp;if(!t)return;
+  let w=document.getElementById('btp');if(w)w.remove();w=document.createElement('div');w.id='btp';
+  w.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+  const zeit=t.ts?fmtDM(new Date(t.ts)):'';
+  w.innerHTML=`<div class="nfkarte" style="max-width:430px;padding:18px">
+    <div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink)">💡 Berater-Empfehlung · 🔒 nur für dich</div>
+    <div style="font-size:19px;font-weight:800;margin-top:4px">${esc(t.name)}</div>
+    <div style="font-size:13px;color:var(--ink-2);margin-top:2px">empfohlen von ${esc(t.von||'—')}${zeit?' am '+esc(zeit):''} für ${esc(d.name||d.org||'—')}</div>
+    ${t.notiz?`<div style="font-size:15px;line-height:1.45;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2)">„${esc(t.notiz)}“</div>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn pri" data-btpx="nimm">${esc(t.name)} als Berater auswählen</button><button type="button" class="btn" data-btpx="zu">Schließen</button></div></div>`;
+  document.body.appendChild(w);
+}
+document.addEventListener('click',e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  const auf=t.closest('[data-btippauf]');
+  if(auf){e.preventDefault();const id=auf.dataset.btippauf;openModal(id,true);setTimeout(()=>{try{const tb=document.querySelector('#m-ltabs [data-lt="be"]');if(tb)tb.click();}catch(err){}nfTippZeigen(id);},120);return;}
+  const lb=t.closest('[data-btipp]');if(lb){e.preventDefault();nfTippZeigen(lb.dataset.btipp);return;}
+  const w=document.getElementById('btp');if(!w)return;
+  const x=t.closest('[data-btpx]');
+  if(x||t===w){
+    if(x&&x.dataset.btpx==='nimm'){const sel=document.getElementById('m-be'),nm=w.querySelector('.nfkarte div:nth-child(2)').textContent;
+      if(sel){if(![...sel.options].some(o=>o.value===nm||o.text===nm)){const o=document.createElement('option');o.textContent=nm;sel.appendChild(o);}
+        sel.value=nm;sel.dispatchEvent(new Event('change',{bubbles:true}));sel.style.boxShadow='0 0 0 3px var(--brand)';setTimeout(()=>{sel.style.boxShadow='';},2200);toast('Berater ausgewählt – mit „Speichern" wird er eingetragen');}}
+    w.remove();
+  }
+});
+function nfPartnerKurz(d){ // Zusatz in der Zeile „Partner / Familie"
+  const J={ja:'✔',nein:'✖',offen:'offen'};
+  if(d.partnerAG==='kein')return ' · kein Partner';
+  return (J[d.partnerAG]?' · bei der Analyse '+J[d.partnerAG]:'')+(J[d.partnerBG]?' · bei der Beratung '+J[d.partnerBG]:'');
 }
 function liegenAlle(){ // alle Kunden in Arbeit, ohne Datum, seit >14 Tagen unbearbeitet – mit dem, der dran ist
   const now=Date.now(),out=[];
@@ -7533,8 +8012,8 @@ function openModal(id,ganz){
   };
   const m=document.getElementById('modal');m.classList.add('wide');
   m.innerHTML=`
-    <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="m-h2name">${isNew?'Neuer Lead':esc(d.name||d.org||'Lead')}</span><span id="m-h2org" style="font-size:16px;font-weight:700;color:var(--ink)">${(d.org&&d.name&&d.org!==d.name)?'· '+esc(d.org):''}</span><span class="kstat">${isNew?'Datensatz anlegen':'Status: '+(d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren ('+esc(d.lostReason||'')+')':esc(d.stage))}${(!isNew&&d.status==='open')?(()=>{const z=zustaendig(d);return ` · <b style="color:var(--brand-ink)" title="Wer bei diesem Kunden dranbleibt: Telefonist bis zur Analyse, danach der Analyst, nach der ersten Beratung der Berater">Dran: ${ROLLE_IC[z.rolle]} ${esc(z.name||('noch kein '+ROLLE_LBL[z.rolle]))}</b>`;})():''}</span><button class="btn pri" id="m-save-top" style="margin-left:auto;padding:8px 18px;font-size:13.5px">💾 Speichern</button></h2>
-    <div class="kstatm">${(d.org&&d.name&&d.org!==d.name)?'<b style="color:var(--ink)">'+esc(d.org)+'</b> · ':''}${isNew?'Datensatz anlegen':'Status: '+(d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren ('+esc(d.lostReason||'')+')':esc(d.stage))}${(!isNew&&d.status==='open')?(()=>{const z=zustaendig(d);return ` · <b style="color:var(--brand-ink)" title="Wer bei diesem Kunden dranbleibt: Telefonist bis zur Analyse, danach der Analyst, nach der ersten Beratung der Berater">Dran: ${ROLLE_IC[z.rolle]} ${esc(z.name||('noch kein '+ROLLE_LBL[z.rolle]))}</b>`;})():''}</div>
+    <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="m-h2name">${isNew?'Neuer Lead':esc(d.name||d.org||'Lead')}</span><span id="m-h2org" style="font-size:16px;font-weight:700;color:var(--ink)">${(d.org&&d.name&&d.org!==d.name)?'· '+esc(d.org):''}</span><span class="kstat">${isNew?'Datensatz anlegen':'Status: '+(d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren ('+esc(d.lostReason||'')+')':esc(d.stage))}${(!isNew&&d.status==='open')?(()=>{const z=zustaendig(d);return ` · <b style="color:var(--brand-ink)" title="Wer bei diesem Kunden dranbleibt: Telefonist bis zur Analyse, danach der Analyst, nach der ersten Beratung der Berater">Dran: ${ROLLE_IC[z.rolle]} ${esc(z.name||('noch kein '+ROLLE_LBL[z.rolle]))}</b>`;})():''}</span>${(!isNew&&nfFaellig(d))?`<button type="button" class="nfchip" data-nfr="${esc(d.id)}" title="Ein paar Fragen zum Durchklicken – die Antworten werden gleich beim Kunden eingetragen">📝 <span class="nfl">Fragen nach der Analyse</span><span class="nfk">Fragen</span></button>`:''}<button class="btn pri" id="m-save-top" style="margin-left:auto;padding:8px 18px;font-size:13.5px">💾 Speichern</button></h2>
+    <div class="kstatm">${(d.org&&d.name&&d.org!==d.name)?'<b style="color:var(--ink)">'+esc(d.org)+'</b> · ':''}${isNew?'Datensatz anlegen':'Status: '+(d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren ('+esc(d.lostReason||'')+')':esc(d.stage))}${(!isNew&&d.status==='open')?(()=>{const z=zustaendig(d);return ` · <b style="color:var(--brand-ink)" title="Wer bei diesem Kunden dranbleibt: Telefonist bis zur Analyse, danach der Analyst, nach der ersten Beratung der Berater">Dran: ${ROLLE_IC[z.rolle]} ${esc(z.name||('noch kein '+ROLLE_LBL[z.rolle]))}</b>`;})():''}${(!isNew&&nfFaellig(d))?`<br><button type="button" class="nfchip" data-nfr="${esc(d.id)}">📝 Fragen nach der Analyse</button>`:''}</div>
     <div class="sub kkarte" id="m-kopf">${isNew?'':kopfInfoHtml({tel:d.telefon,email:d.email,strasse:d.strasse,plz:d.plz,ort:d.ort,adrTyp:d.adrTyp,kundentyp:d.kundentyp,adr2:d.adr2,orte:[d.ortAG,d.ortBG],leerOk:isNew})}</div>
     ${(!isNew&&isAdmin()&&d.geprueft===false)?`<div style="background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 13px;margin-bottom:13px;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>📥 Posteingang</b> – für das Team noch unsichtbar.<button class="btn" id="m-frei" style="padding:6px 12px;font-size:12.5px">✓ Prüfen &amp; freigeben</button></div>`:''}
     ${(!isNew&&isAdmin()&&(d.mergeUndo||[]).length)?`<div style="background:var(--surface-2);border:1.5px solid var(--line);border-radius:10px;padding:10px 13px;margin-bottom:13px;font-size:12.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>🔗 Hier wurden Kunden zusammengeführt (${fmtD(d.mergeUndo[d.mergeUndo.length-1].ts)}: ${esc((d.mergeUndo[d.mergeUndo.length-1].rest||[]).map(o=>o.name||o.org||'—').join(', ').slice(0,120))})</span><button class="btn" id="m-undoMerge" style="padding:6px 12px;font-size:12.5px;margin-left:auto">↩ Rückgängig – wieder trennen</button></div>`:''}
@@ -7594,7 +8073,7 @@ function openModal(id,ganz){
     <div class="grid2">
       ${(()=>{const roleSel=(id2,label,cur,role,cls)=>`<div class="fld tb ${cls}"><label>${label}</label><select id="${id2}">${roleDropdown(role,cur)}</select></div>`;
       const mgtSel=(id2,label,cur,cls)=>{const names=TEAM.map(x=>x.name).sort(COLL.compare);let o=`<option value=""${!cur?' selected':''}>— niemand —</option>`+names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('');if(cur&&!names.includes(cur))o+=`<option selected>${esc(cur)}</option>`;return `<div class="fld tb ${cls}"><label>${label}</label><select id="${id2}">${o}</select></div>`;};
-      return roleSel('m-telf','Telefonist',d.telefonist||'','telefonist','tb-tel')+roleSel('m-an','Analyst',d.analyst||'','analyst','tb-tel tb-an')+roleSel('m-be','Berater',d.berater||'','berater','tb-an tb-be')
+      return roleSel('m-telf','Telefonist',d.telefonist||'','telefonist','tb-tel')+roleSel('m-an','Analyst',d.analyst||'','analyst','tb-tel tb-an')+roleSel('m-be','Berater'+nfTippLabel(d),d.berater||'','berater','tb-an tb-be')
         +mgtSel('m-mgtbg','🤝 MGT dabei (Beratung)',d.mgtBG||'','tb-be');})()}
       ${(d.telHist&&d.telHist.length)?`<div class="fld full tb tb-tel"><div class="histline">Frühere Anrufer: ${esc(d.telHist.join(', '))}</div></div>`:''}
       <div class="fld tb tb-tel"><label>Wiedervorlage</label><input type="date" id="m-wv" value="${esc(d.wiedervorlage)}"></div>
@@ -7622,7 +8101,7 @@ function openModal(id,ganz){
       ${isAdmin()?`<div class="fld tb tb-tel"><label>Potenzieller Geschäftspartner? <span style="color:var(--ink-3);font-weight:500;text-transform:none">(nur für Admins sichtbar)</span></label><label class="gptoggle"><input type="checkbox" id="m-gp" ${d.gp?'checked':''}> Ja – fürs Recruiting vormerken</label></div>`:''}
                ${(()=>{const cur=d.mgtAG||'',names=TEAM.map(x=>x.name).sort(COLL.compare);let o=`<option value=""${!cur?' selected':''}>— niemand —</option>`+names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('');if(cur&&!names.includes(cur))o+=`<option selected>${esc(cur)}</option>`;return `<div class="fld tb tb-an"><label>🤝 MGT dabei (Analyse)</label><select id="m-mgtag">${o}</select></div>`;})()}
          <div class="fld tb tb-an"><label>Geburtsdatum <span style="font-weight:500;color:var(--ink-3);text-transform:none">— für Anstalts-Auskünfte</span></label><input id="m-geb" value="${esc(d.geb||'')}" placeholder="TT.MM.JJJJ"></div>
-      <details class="sec tb tb-an"${(d.partner&&d.partner.name)?' open':''}><summary>👫 Partner / Familie <span class="sv">${esc((d.partner&&d.partner.name)||'— keiner erfasst —')}${(d.partner&&d.partner.geb)?' · '+esc(d.partner.geb):''}</span></summary>
+      <details class="sec tb tb-an"${(d.partner&&d.partner.name)?' open':''}><summary>👫 Partner / Familie <span class="sv">${esc((d.partner&&d.partner.name)||'— keiner erfasst —')}${(d.partner&&d.partner.geb)?' · '+esc(d.partner.geb):''}${esc(nfPartnerKurz(d))}</span></summary>
         <div class="inner2" style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:8px">
           <input id="m-pname" placeholder="Name Partner/in" value="${esc((d.partner&&d.partner.name)||'')}">
           <input id="m-pgeb" placeholder="Geburtsdatum" value="${esc((d.partner&&d.partner.geb)||'')}">
