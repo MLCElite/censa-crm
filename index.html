@@ -146,8 +146,21 @@
   #nf-hoch>.nfhoch>div:nth-child(2)>span{font-size:12px!important;padding:4px 10px!important}
   #nf-hoch>.nfhoch>div:nth-child(2)>span:nth-child(3){display:none!important} /* Potenzial kommt am Ende der Fragen */
   @media (max-width:760px){#nf-hoch .btn{font-size:12.5px;padding:9px 5px;gap:4px}#nf:has(#nf-hoch) .nfkarte>div:nth-child(2)>div:first-child{font-size:18px!important}}
+  /* v19.12-R: bei GmbH stehen Geburtsdatum + Privatadresse des Geschäftsführers zusammen in einem Block „Für die bAV" */
+  .bavg{display:grid;grid-template-columns:1.7fr .95fr 1.25fr;gap:7px 9px;margin-top:7px}
+  .bavg #m-geb{grid-column:1/-1}
+  #m-bavfld:has(>#m-adr2box[open]){grid-column:1/-1}
+  #m-bavfld,#m-adr2box{min-width:0}
+  #m-adr2box>summary{max-width:100%;box-sizing:border-box}
+  #m-adr2box>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px;min-height:34px;font-size:13px;font-weight:600;color:var(--ink-2)}
+  #m-adr2box>summary::-webkit-details-marker{display:none}
+  #m-adr2box>summary::after{content:"▸";color:var(--ink-3)}
+  #m-adr2box[open]>summary::after{content:"▾"}
+  #m-adr2lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #modal[data-kt="Privat"] .inner2:has(>#m-pgeb){grid-template-columns:1.4fr 1fr 1.2fr!important}
+  #m-adr2lab.fehlt{color:var(--bad)!important;font-weight:800!important}
   /* v19.12-Q: Geburtsdatum und zweite Adresse (Privatadresse des Geschäftsführers) gibt es nur bei GmbH */
-  #modal[data-kt="Privat"] .fld:has(>#m-geb),#modal[data-kt="Privat"]:not([data-kz]) #m-adrtyp,#modal[data-kt="Privat"]:not([data-kz]) #m-adr2box{display:none!important}
+  #modal[data-kt="Privat"] #m-geb,#modal[data-kt="Privat"] #m-pgeb,#modal[data-kt="Privat"]:not([data-kz]) #m-adrtyp,#modal[data-kt="Privat"]:not([data-kz]) #m-bavfld{display:none!important}
   #modal[data-kt="Privat"]:not([data-kz]) .ortseg button[data-o="@firma"]:not(.on){display:none}
   .nfgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .nfchk{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
@@ -174,6 +187,8 @@
   .kchip i{font-style:normal;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);margin-right:2px}
   a.kchip{color:var(--ink)}.kchip.adr{max-width:min(330px,100%)}
   .kchip.bad{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+  /* v19.12-R: iPad hochkant – bei vier Kärtchen (Tel, Mail, Firma, Privat) nur die Symbole, damit alles in eine Zeile passt */
+  @media (min-width:761px) and (max-width:900px){#m-kopf:has(.kchip:nth-child(4)) .kchip i{display:none}#m-kopf:has(.kchip:nth-child(4)) .kchip{padding:4px 8px;font-size:13px;gap:4px}}
   .nzwei .nit{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
   .fld{display:flex;flex-direction:column;gap:5px;margin-bottom:11px}
@@ -622,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-Q";
+const APP_VERSION="19.12-R";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -7368,11 +7383,14 @@ function leadLuecken(d){
   if(L.aktiv&&!(d.email||'').trim())L.push({k:'email',t:'E-Mail'});
   if(adrFehlt(d))L.push({k:'adr',t:'Adresse'});
   if(L.aktiv&&(d.org||'').trim()&&(!(d.name||'').trim()||nameEq(d.name,d.org)))L.push({k:'name',t:'Ansprechpartner'});
-  if(erf&&d.kundentyp==='GmbH'&&!(d.geb||'').trim())L.push({k:'geb',t:'Geburtsdatum'}); // v19.12-Q: nur bei GmbH (Geschäftsführer)
+  if(erf&&d.kundentyp==='GmbH'){ // nur bei GmbH (Geschäftsführer) – beides braucht die bAV
+    if(!(d.geb||'').trim())L.push({k:'geb',t:'Geburtsdatum'});
+    if(adrTypVon(d)==='firma'&&!adrVon(d,'privat'))L.push({k:'padr',t:'Privatadresse'});
+  }
   L.doc=L.some(x=>x.doc);
   return L;
 }
-const LK_IC={pot:'🎯',pdf:'📄',sprach:'🎙',tel:'☎',email:'✉',adr:'📍',name:'👤',geb:'🎂'};
+const LK_IC={pot:'🎯',pdf:'📄',sprach:'🎙',tel:'☎',email:'✉',adr:'📍',name:'👤',geb:'🎂',padr:'🏠'};
 function lueckenBadge(d){ // Badge überall, wo gearbeitet wird (Pipeline-Karte, Liste, Telefon)
   const L=leadLuecken(d);if(!L.length)return '';
   const doc=L.filter(x=>x.doc),rest=L.filter(x=>!x.doc);
@@ -7719,14 +7737,14 @@ function nfZeichnen(){
   }else if(k==='geb'){
     const t=(d.geb||'').trim();
     if(N.sub==='geb'||!t){
-      frage='Geburtsdatum des Geschäftsführers';hinweis=esc(d.name||'');
+      frage='Geburtsdatum des Geschäftsführers';hinweis='🏛 Für die bAV · '+esc(d.name||'');
       body=inp('nf-in','text',a.gebNeu||'','TT.MM.JJJJ','inputmode="numeric"')+ok()+`<div style="margin-top:8px">${B('offen','Weiß ich noch nicht')}</div>`;
     }else{frage='Stimmt das Geburtsdatum?';hinweis='<b style="font-size:19px">'+esc(t)+'</b>';
       body=B('ok','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.geb==='neu'?' an':''}" data-nf="@neu">Nein, anderes Datum${a.geb==='neu'?' – '+esc(a.gebNeu):''}</button>`;}
   }else if(k==='padr'){
     const t=adrVon(d,'privat');
     if(N.sub==='padr'||!t){
-      frage='Privatadresse des Geschäftsführers';hinweis=esc(d.name||'');
+      frage='Privatadresse des Geschäftsführers';hinweis='🏛 Für die bAV · '+esc(d.name||'');
       body=adrIn(a.padrNeu||{})+ok()+`<div style="margin-top:8px">${B('offen','Weiß ich noch nicht')}</div>`;
     }else{frage='Stimmt die Privatadresse?';hinweis='<b style="font-size:17px">'+esc(t)+'</b>';
       body=B('ok','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.padr==='neu'?' an':''}" data-nf="@neu">Nein, andere Adresse${a.padr==='neu'?' – '+esc(nfAdrText(a.padrNeu)):''}</button>`;}
@@ -8102,7 +8120,7 @@ function openModal(id,ganz){
     <div class="stgs" id="m-stagepick">${(()=>{const SHORT=['Neu','Bearbeitung','AG terminiert','Analyse & Doku','BG terminiert','Beratung'];const cur=STAGES.indexOf(d.stage);return STAGES.map((s,i)=>`<button type="button" class="stg${i===cur?' on':(cur>=0&&i<cur?' done':'')}" data-s="${esc(s)}" title="${esc(s)}"><i>${(cur>=0&&i<cur)?'✓':(i+1)}</i>${SHORT[i]}</button>`).join('');})()}</div>
     ${(()=>{const L=isNew?[]:leadLuecken(d);const n=ks=>L.filter(x=>ks.includes(x.k)).length;
       const tab=(k,ic,t,c)=>`<button type="button" data-lt="${k}">${ic} ${t}${c?`<span class="ltn" title="${c} Angabe${c===1?'':'n'} fehlt${c===1?'':'en'} hier">${c}</span>`:''}</button>`;
-      return `<div class="ltabs" id="m-ltabs">${tab('tel','☎','Telefonist',n(['tel','email','adr','name']))}${tab('an','📊','Analyst',n(['pdf','sprach','pot','geb']))}${tab('be','🤝','Berater',0)}</div>`;})()}
+      return `<div class="ltabs" id="m-ltabs">${tab('tel','☎','Telefonist',n(['tel','email','adr','name']))}${tab('an','📊','Analyst',n(['pdf','sprach','pot','geb','padr']))}${tab('be','🤝','Berater',0)}</div>`;})()}
     </div>
     <div class="lbody">
     ${!isNew?`<div class="callbar tb tb-tel"><div class="top"><span>☎ Anrufe gesamt: </span><span class="num">${(d.calls||[]).length}</span>${naInfo(d)}${d.telefon?`<a class="btn pri" style="margin-left:auto;padding:7px 13px" href="tel:${esc((d.telefon||'').replace(/[^+\d]/g,''))}" id="m-call">☎ Anrufen</a>`:''}</div>
@@ -8141,12 +8159,6 @@ function openModal(id,ganz){
           <input id="m-ort" value="${esc(d.ort)}" placeholder="Ort">
         </div>
         <div style="padding:0 13px 11px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select id="m-adrtyp" style="width:auto;font-size:12.5px" title="Ist das die Privatadresse oder die Firmenadresse?"><option value="privat"${(d.adrTyp||(d.kundentyp==='GmbH'?'firma':'privat'))==='privat'?' selected':''}>🏠 Privatadresse</option><option value="firma"${(d.adrTyp||(d.kundentyp==='GmbH'?'firma':'privat'))==='firma'?' selected':''}>🏢 Firmenadresse</option></select><span style="font-size:11.5px;font-weight:700;color:var(--brand-ink)" id="m-bezview">${d.bezirk?'· '+esc(d.bezirk):''}</span></div>
-           <details id="m-adr2box" style="margin:0 13px 11px"${(d.adr2&&(d.adr2.strasse||d.adr2.plz))?' open':''}><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--brand-ink)">＋ Zweite Adresse <span id="m-adr2lab" style="font-weight:600;color:var(--ink-3)"></span></summary>
-             <div style="display:grid;grid-template-columns:2fr .8fr 1.2fr;gap:9px;margin-top:7px">
-               <input id="m-str2" value="${esc((d.adr2||{}).strasse||'')}" placeholder="Straße + Nr.">
-               <input id="m-plz2" value="${esc((d.adr2||{}).plz||'')}" placeholder="PLZ">
-               <input id="m-ort2" value="${esc((d.adr2||{}).ort||'')}" placeholder="Ort">
-             </div></details>
       </details>
     </div>
     <div class="grid2">
@@ -8179,8 +8191,15 @@ function openModal(id,ganz){
       </div>
       ${isAdmin()?`<div class="fld tb tb-tel"><label>Potenzieller Geschäftspartner? <span style="color:var(--ink-3);font-weight:500;text-transform:none">(nur für Admins sichtbar)</span></label><label class="gptoggle"><input type="checkbox" id="m-gp" ${d.gp?'checked':''}> Ja – fürs Recruiting vormerken</label></div>`:''}
                ${(()=>{const cur=d.mgtAG||'',names=TEAM.map(x=>x.name).sort(COLL.compare);let o=`<option value=""${!cur?' selected':''}>— niemand —</option>`+names.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join('');if(cur&&!names.includes(cur))o+=`<option selected>${esc(cur)}</option>`;return `<div class="fld tb tb-an"><label>🤝 MGT dabei (Analyse)</label><select id="m-mgtag">${o}</select></div>`;})()}
-         <div class="fld tb tb-an"><label>Geburtsdatum <span style="font-weight:500;color:var(--ink-3);text-transform:none">— für Anstalts-Auskünfte</span></label><input id="m-geb" value="${esc(d.geb||'')}" placeholder="TT.MM.JJJJ"></div>
-      <details class="sec tb tb-an"${(d.partner&&d.partner.name)?' open':''}><summary>👫 Partner / Familie <span class="sv">${esc((d.partner&&d.partner.name)||'— keiner erfasst —')}${(d.partner&&d.partner.geb)?' · '+esc(d.partner.geb):''}${esc(nfPartnerKurz(d))}</span></summary>
+         <div class="fld tb tb-an" id="m-bavfld"><label id="m-bavtit">🏛 Für die bAV</label>
+           <details id="m-adr2box"><summary><span id="m-adr2lab"></span></summary>
+             <div class="bavg">
+               <input id="m-geb" value="${esc(d.geb||'')}" placeholder="Geburtsdatum GF · TT.MM.JJJJ" title="Geburtsdatum des Geschäftsführers">
+               <input id="m-str2" value="${esc((d.adr2||{}).strasse||'')}" placeholder="Straße + Nr.">
+               <input id="m-plz2" value="${esc((d.adr2||{}).plz||'')}" placeholder="PLZ">
+               <input id="m-ort2" value="${esc((d.adr2||{}).ort||'')}" placeholder="Ort">
+             </div></details></div>
+      <details class="sec tb tb-an"${(d.partner&&d.partner.name)?' open':''}><summary>👫 Partner / Familie <span class="sv">${esc((d.partner&&d.partner.name)||'— keiner erfasst —')}${(d.kundentyp==='GmbH'&&d.partner&&d.partner.geb)?' · '+esc(d.partner.geb):''}${esc(nfPartnerKurz(d))}</span></summary>
         <div class="inner2" style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:8px">
           <input id="m-pname" placeholder="Name Partner/in" value="${esc((d.partner&&d.partner.name)||'')}">
           <input id="m-pgeb" placeholder="Geburtsdatum" value="${esc((d.partner&&d.partner.geb)||'')}">
@@ -8426,7 +8445,7 @@ function openModal(id,ganz){
   const persist=()=>{notesMischen(d);histDiff();d.upd=new Date().toISOString();if(isNew&&!state.deals.includes(d))state.deals.unshift(d);dbPersist(d);render();}; // upd = letzte Bearbeitung (Basis für die Liegen-geblieben-Info)
   const callMeta=()=>{const dur=m.querySelector('#m-dur'),no=m.querySelector('#m-cnote');const o={};if(dur&&dur.value)o.dur=parseFloat(dur.value);if(no&&no.value.trim())o.note=no.value.trim();if(ME)o.von=ME.name;return o;};
   const lkSprung=lk=>{
-    const id=({tel:'m-tel',email:'m-email',adr:'m-str',adr2:'m-str2',name:'m-name',geb:'m-geb',pdf:'m-analysesec',sprach:'m-analysesec',pot:'q-betrag'})[lk];
+    const id=({tel:'m-tel',email:'m-email',adr:'m-str',adr2:'m-str2',padr:'m-str2',name:'m-name',geb:'m-geb',pdf:'m-analysesec',sprach:'m-analysesec',pot:'q-betrag'})[lk];
     const el=id?m.querySelector('#'+id):null;if(!el)return;
     const tb=el.closest('.tb');
     if(tb&&!tb.classList.contains('tb-'+m.dataset.lt)){const t2=['tel','an','be'].find(x=>tb.classList.contains('tb-'+x));if(t2)setLT(t2,true);}
@@ -8444,7 +8463,17 @@ function openModal(id,ganz){
       kp.querySelectorAll('[data-lk]').forEach(b=>b.addEventListener('click',()=>lkSprung(b.dataset.lk)));
       const hn=m.querySelector('#m-h2name'),ho=m.querySelector('#m-h2org'),nm=gv('#m-name'),og=gv('#m-org');
       if(hn&&(nm||og))hn.textContent=nm||og;if(ho)ho.textContent=(og&&nm&&og!==nm)?'· '+og:'';
-      const l2=m.querySelector('#m-adr2lab');if(l2)l2.textContent=(gv('#m-adrtyp')||(typ.value==='GmbH'?'firma':'privat'))==='firma'?'– Privatadresse (falls ein Termin bei ihm zuhause ist)':'– Firmenadresse (falls ein Termin in der Firma ist)';
+      const l2=m.querySelector('#m-adr2lab');if(l2){
+        const hf=(gv('#m-adrtyp')||(typ.value==='GmbH'?'firma':'privat'))==='firma',gm=typ.value==='GmbH';
+        const a2=[gv('#m-str2'),[gv('#m-plz2'),gv('#m-ort2')].filter(Boolean).join(' ')].filter(Boolean).join(', '),a1=[gv('#m-str'),[gv('#m-plz'),gv('#m-ort')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        const s2=m.querySelector('#m-str2'),tt=m.querySelector('#m-bavtit'),gb=gv('#m-geb');
+        if(s2)s2.placeholder=(hf?'Privatadresse':'Firmenadresse')+' · Straße + Nr.';
+        if(tt)tt.textContent=gm?'🏛 Für die bAV':'＋ Zweite Adresse';
+        if(gm){const pa=hf?a2:a1; // Privatadresse des Geschäftsführers: zweite Adresse – oder die Adresse oben, wenn die als privat markiert ist
+          l2.textContent=(!gb&&!pa)?'beides fehlt noch':!gb?'Geburtsdatum fehlt':!pa?'Privatadresse fehlt':'✓ '+gb+' · '+pa;
+          l2.classList.toggle('fehlt',!gb||!pa);
+        }else{l2.textContent=a2?(hf?'privat: ':'Firma: ')+a2:'— leer —';l2.classList.remove('fehlt');}
+      }
     };
     const haupt=()=>gv('#m-adrtyp')||(typ.value==='GmbH'?'firma':'privat');
     const ortSegNeu=()=>m.querySelectorAll('.ortseg').forEach(seg=>{ // welcher Ort ist gewählt? ('' = Hauptadresse des Kunden)
@@ -8455,7 +8484,7 @@ function openModal(id,ganz){
       if(w){const t=v==='@firma'?'Firma':v==='@privat'?'Privat':v==='@buero'?'CENSA Büro':v==='@online'?'Online':v;w.textContent='· '+(t.length>15?t.slice(0,14)+'…':t);w.title=t;}
     });
     const allesNeu=()=>{kopfNeu();ortSegNeu();};
-    ['#m-name','#m-org','#m-tel','#m-email','#m-str','#m-plz','#m-ort','#m-str2','#m-plz2','#m-ort2','#m-adrtyp','#m-typ'].forEach(q=>{const e=m.querySelector(q);if(e){e.addEventListener('input',allesNeu);e.addEventListener('change',allesNeu);}});
+    ['#m-name','#m-org','#m-tel','#m-email','#m-str','#m-plz','#m-ort','#m-str2','#m-plz2','#m-ort2','#m-geb','#m-adrtyp','#m-typ'].forEach(q=>{const e=m.querySelector(q);if(e){e.addEventListener('input',allesNeu);e.addEventListener('change',allesNeu);}});
     m.querySelectorAll('.ortseg button').forEach(b=>b.addEventListener('click',()=>{
       const seg=b.closest('.ortseg'),inp=m.querySelector('#'+seg.dataset.ortseg);if(!inp)return;
       let v=b.dataset.o;
@@ -8605,11 +8634,11 @@ function openModal(id,ganz){
         if(kd){
           const set2=[];
           const fill2=(feld,wert)=>{if(wert&&!(''+(d[feld]||'')).trim()){d[feld]=wert;set2.push(feld);}};
-          fill2('name',kd.name);fill2('geb',kd.geb);fill2('telefon',kd.tel?normTel(kd.tel):'');fill2('email',kd.email);
+          fill2('name',kd.name);if(d.kundentyp==='GmbH')fill2('geb',kd.geb);fill2('telefon',kd.tel?normTel(kd.tel):'');fill2('email',kd.email);
           fill2('strasse',kd.strasse);fill2('plz',kd.plz);fill2('ort',kd.ort);
           if(d.plz&&!(d.bezirk||'').trim()){const b2=bezFromPLZ(d.plz);if(b2)d.bezirk=b2;}
-          if(kd.partner&&(kd.partner.name||kd.partner.geb)&&!(d.partner&&d.partner.name)){
-            d.partner={name:kd.partner.name||'',geb:kd.partner.geb||'',telefon:kd.partner.tel||'',email:kd.partner.email||''};
+          if(kd.partner&&(kd.partner.name||(d.kundentyp==='GmbH'&&kd.partner.geb))&&!(d.partner&&d.partner.name)){
+            d.partner={name:kd.partner.name||'',geb:d.kundentyp==='GmbH'?(kd.partner.geb||''):'',telefon:kd.partner.tel||'',email:kd.partner.email||''};
             set2.push('Partner');
           }
           if(set2.length)chatSys('👤 Kundendaten aus der Analyse übernommen: '+set2.join(', ')+((d.partner&&d.partner.name)?' · 👫 Familie: '+d.partner.name:''),d);
