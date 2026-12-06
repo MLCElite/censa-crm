@@ -637,7 +637,13 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AA";
+const APP_VERSION="19.12-AB";
+/* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
+   (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
+   WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
+const __LZ=[];
+function lz(n,x){try{if(__LZ.length<40)__LZ.push({n:String(n),t:Math.round(performance.now()),x:x==null?'':String(x)});}catch(e){}}
+lz('Seite und Bausteine geladen');
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -658,7 +664,7 @@ function speicherWeg(msg){
 // Jeder unbehandelte Fehler wird SICHTBAR gemeldet statt still zu scheitern
 window.addEventListener('error',e=>{try{if(speicherWeg(e&&e.message))return;let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+(e.message||e.type)+(e.lineno?(' · Zeile '+e.lineno):'')+' – bitte Screenshot an Claude';}catch(_){}});
 window.addEventListener('unhandledrejection',e=>{try{if(speicherWeg((e.reason&&e.reason.message)||e.reason))return;let b=document.getElementById('errBanner');if(!b){b=document.createElement('div');b.id='errBanner';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#C13B54;color:#fff;font:12.5px/1.5 Segoe UI,Arial;padding:8px 14px;z-index:9999;white-space:pre-wrap';document.body.appendChild(b);}b.textContent='⚠ Fehler ('+APP_VERSION+'): '+((e.reason&&e.reason.message)||e.reason||'unbekannt')+' – bitte Screenshot an Claude';}catch(_){}});
-try{document.getElementById('verBadge').textContent='v'+APP_VERSION;}catch(_){}
+try{const vb=document.getElementById('verBadge');vb.textContent='v'+APP_VERSION;vb.style.cursor='pointer';vb.style.padding='10px 8px';vb.style.margin='-10px -8px';vb.title='Ladezeit anzeigen';vb.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();lzZeigen();});}catch(_){}
 const OFFICE_MAIL="";
 const GCAL_CLIENT_ID="289633541904-kdul89o1q4boov89jpm97o5mqkuk2vug.apps.googleusercontent.com"; // Google-Kalender: Sync + automatisches Eintragen bei Termin-Bestätigung
 /* =============================================================================== */
@@ -694,6 +700,44 @@ async function dbPersistMany(list){
     }
     return true;
   }catch(e){toast('Speichern fehlgeschlagen'+(e&&e.code?' ('+e.code+')':''));return false;}
+}
+function lzZeilen(){ // Schritte mit „bei Sekunde" und „hat gedauert" + die Bausteine aus dem Internet
+  const sek=ms=>(ms/1000).toFixed(1).replace('.',',')+' s',Z=[];let vor=0;
+  __LZ.forEach(m=>{Z.push({n:m.n,x:m.x,bei:sek(m.t),dauer:m.t-vor});vor=m.t;});
+  const B=[];
+  try{
+    const nav=performance.getEntriesByType('navigation')[0];
+    if(nav)B.push({n:'CRM-Seite selbst',d:Math.round(nav.responseEnd-nav.startTime),c:nav.transferSize===0});
+    performance.getEntriesByType('resource').forEach(r=>{
+      const m=/firebase-(app|auth|firestore)-compat|pdf\.min|jspdf|gsi\/client|fonts\.googleapis/.exec(r.name);if(!m)return;
+      const nm={app:'Firebase Grundbaustein',auth:'Firebase Anmeldung',firestore:'Firebase Datenbank'}[m[1]]||(/pdf\.min/.test(m[0])?'PDF lesen':/jspdf/.test(m[0])?'PDF erstellen':/gsi/.test(m[0])?'Google-Anmeldung':'Schrift');
+      B.push({n:nm,d:Math.round(r.duration),c:r.duration<25});
+    });
+  }catch(e){}
+  return {Z:Z,B:B,sek:sek};
+}
+function lzText(){
+  const o=lzZeilen(),L=['CENSA CRM v'+APP_VERSION+' · Ladezeit'];
+  o.Z.forEach(z=>L.push(z.bei+'  (+'+o.sek(z.dauer)+')  '+z.n+(z.x?' – '+z.x:'')));
+  if(o.B.length){L.push('Bausteine:');o.B.forEach(b=>L.push('  '+b.n+': '+o.sek(b.d)+(b.c?' (aus dem Gerätespeicher)':'')));}
+  try{const c=navigator.connection;L.push('Gerät: '+innerWidth+'×'+innerHeight+(c&&c.effectiveType?' · Netz '+c.effectiveType:'')+(navigator.onLine===false?' · OFFLINE':''));}catch(e){}
+  return L.join('\n');
+}
+function lzZeigen(){
+  const alt=document.getElementById('lzOv');if(alt){alt.remove();return;}
+  const o=lzZeilen(),max=o.Z.reduce((m,z)=>Math.max(m,z.dauer),0),w=document.createElement('div');w.id='lzOv';
+  w.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:10px';
+  w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:560px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)"><div style="font-size:18px;font-weight:800">⏱ Ladezeit – wo bleiben die Sekunden?</div>
+      <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px">Der längste Schritt ist rot. Bitte ein Bildschirmfoto davon schicken.</div></div>
+    <div style="padding:10px 18px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;font-size:13.5px;line-height:1.35">
+      ${o.Z.map(z=>`<div style="display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0"><b>${esc(z.n)}</b>${z.x?`<br><span style="color:var(--ink-2);font-size:12.5px">${esc(z.x)}</span>`:''}</span><span style="white-space:nowrap;color:var(--ink-2)">bei ${z.bei}</span><b style="white-space:nowrap;min-width:62px;text-align:right;color:${z.dauer===max&&max>400?'var(--bad)':'var(--ink)'}">+${o.sek(z.dauer)}</b></div>`).join('')}
+      ${o.B.length?`<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:12px 0 4px">Bausteine aus dem Internet</div>`+o.B.map(b=>`<div style="display:flex;gap:10px;padding:3px 0"><span style="flex:1">${esc(b.n)}</span><span style="color:var(--ink-2)">${b.c?'aus dem Gerätespeicher':''}</span><b style="min-width:62px;text-align:right">${o.sek(b.d)}</b></div>`).join(''):''}
+    </div>
+    <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px"><button type="button" class="btn" id="lzKop">Text kopieren</button><button type="button" class="btn pri" id="lzZu" style="margin-left:auto">Schließen</button></div></div>`;
+  document.body.appendChild(w);
+  w.addEventListener('click',e=>{if(e.target===w||e.target.id==='lzZu')w.remove();
+    else if(e.target.id==='lzKop'){try{navigator.clipboard.writeText(lzText()).then(()=>toast('Kopiert'),()=>toast('Kopieren geht hier nicht – bitte Bildschirmfoto'));}catch(err){toast('Kopieren geht hier nicht – bitte Bildschirmfoto');}}});
 }
 function setDbState(txt,color){const el=document.getElementById('dbState');if(el){el.innerHTML=txt;el.style.color=color||'';}}
 // Cache-first-Start (31.10.): Erstanzeige aus dem Geräte-Cache (schnell, 0 Server-Lesevorgänge);
@@ -1151,11 +1195,13 @@ const COLL=new Intl.Collator('de',{numeric:true}); // 10-50× schneller als loca
 let __mdT=null;
 function markDirty(t){__dirty[t]=true;if(activeTab()===t){clearTimeout(__mdT);__mdT=setTimeout(()=>renderTab(activeTab()),120);}} // 120-ms-Bündelung: Snapshot-Gewitter (z. B. beim Briefkasten-Import) löst nur EINEN Render aus
 function render(){
+  const __t0=performance.now();
   document.getElementById('kpiDials').textContent=dialsToday();
   Object.keys(RENDERERS).forEach(k=>__dirty[k]=true);
   renderTab(activeTab());
   try{updateTodoBadge();}catch(e){}
   save();
+  try{if((window.__lzR=(window.__lzR||0)+1)<=3)lz('Seite gezeichnet ('+(activeTab()||'–')+')','das Zeichnen selbst: '+Math.round(performance.now()-__t0)+' ms');}catch(e){}
 }
 let __rT=null; // Live-Sync-Ereignisse buendeln (eine Neuzeichnung statt vieler)
 function scheduleRender(){if(__rT)return;__rT=setTimeout(()=>{__rT=null;applyRoleUI();render();},150);}
@@ -9551,29 +9597,34 @@ lsLoad();render();
     if(chatUnsub){chatUnsub();chatUnsub=null;}
     if(actUnsub){actUnsub();actUnsub=null;}
     if(!u){
+      lz('Nicht angemeldet – Anmelde-Seite');
       MODE='local';ME=null;TEAM=[];state.deals=[];CHAT=[];ACT=[];__lastAct=0;WOCHE=[];WOCHE_WK='';__wPerson='';__wTeam=false;__todoShown=false;updateChatLog();updateChatBadge();updateTodoBadge();
       setDbState('🔑 Bitte anmelden','var(--warn)');
       applyRoleUI();render();showLogin();
       return;
     }
-    hideLogin();
+    hideLogin();lz('Anmeldung erkannt');
     setDbState('🔐 Lade Daten…','var(--warn)');
     try{
       const meMail=(u.email||'').toLowerCase();
       // Gerät eines Geschäftspartners: den alten Zwischenspeicher (noch mit ALLEN Kunden) einmalig leeren
       try{if(localStorage.getItem('censa_rolle_hint')==='gp:'+meMail&&!localStorage.getItem('censa_cache_geleert')){await fs.clearPersistence();localStorage.setItem('censa_cache_geleert','1');}}catch(e){}
       try{await fs.enablePersistence({synchronizeTabs:true});}catch(e){}
+      lz('Gerätespeicher bereit');
       const t0=await ladeStart(teamCol,200);
       TEAM=t0.docs.map(s=>{const m=Object.assign({},s.data()||{});m.id=s.id;return m;});
+      try{lz('Team geladen',TEAM.length+' Zugänge · '+(t0.metadata&&t0.metadata.fromCache?'vom Gerät':'vom Server'));}catch(e){}
       matchMe();
       const istChef=TEAM.length===0||hasRole(ME,'admin');
       let aclAn=false;
       try{const st0=await fs.collection('meta').doc('settings').get();const sd=(st0.exists&&st0.data())||{};ACL_STAND=sd.aclStand||'';ACL_ANZ=sd.aclAnz||0;aclAn=!!ACL_STAND;}catch(e){}
+      lz('Einstellungen geladen','vom Server');
       const nurEigene=!istChef&&aclAn&&!!meMail; // v19.12-G: nur die eigenen Kunden aus der Datenbank holen
       const dealsQ=()=>nurEigene?dealsCol.where('acl','array-contains',meMail):dealsCol;
       window.__aclModus=nurEigene?meMail:'';
       const modus=nurEigene?('gp:'+meMail):'alle';
       let blitz=await blitzGet();
+      lz('Schnellstart gelesen',blitz&&blitz.length?blitz.length+' Kunden vom letzten Mal':'nichts gemerkt – alles wird frisch geholt');
       try{if(localStorage.getItem('censa_blitz_modus')!==modus){blitz=null;localStorage.setItem('censa_blitz_modus',modus);if(nurEigene){state.deals=[];blitzSave();}}
         if(nurEigene)localStorage.setItem('censa_rolle_hint','gp:'+meMail);else if(istChef)localStorage.setItem('censa_rolle_hint','chef');}catch(e){}
       if(blitz&&blitz.length){ // Blitz-Start: letzten Stand SOFORT zeigen, Live-Daten kommen per onSnapshot nach
@@ -9587,13 +9638,16 @@ lsLoad();render();
         MODE='db';
         state.deals=s0.docs.map(s=>{const b=Object.assign(blank(),s.data());b.id=s.id;return b;});
         matchMe();
+        lz('Kunden geladen (ohne Schnellstart)',state.deals.length+' Kunden · '+(s0.metadata&&s0.metadata.fromCache?'vom Gerät':'vom Server'));
         setDbState('🟢 CENSA-DB · '+state.deals.length,'var(--good)');
         applyRoleUI();render();
       }
+      lz('Erste Anzeige fertig',state.deals.length+' Kunden sichtbar');
       if(!ME&&TEAM.length&&!isAdmin())toast('Deine E-Mail ist keinem Zugang zugeordnet – bitte beim Admin melden');
       window.__dealsInit=false;
       unsubDeals=dealsQ().limit(10000).onSnapshot(snap=>{
         MODE='db';
+        try{const vg=!!(snap.metadata&&snap.metadata.fromCache);if(!window.__lzSrv){if(!vg)window.__lzSrv=1;lz(vg?'Live-Daten vom Gerät':'Live-Daten vom Server – jetzt aktuell',snap.size+' Kunden'+(window.__dealsInit?' · '+snap.docChanges().length+' geändert':''));}}catch(e){}
         if(!window.__dealsInit){ // erster Live-Schnappschuss: komplett übernehmen
           window.__dealsInit=true;
           state.deals=snap.docs.map(s=>{const b=Object.assign(blank(),s.data());b.id=s.id;return b;});
