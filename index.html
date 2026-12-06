@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-W";
+const APP_VERSION="19.12-X";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -3409,11 +3409,20 @@ function openTodo(force){
     ${isAdmin()?wgTodoHtml():''}
     ${(()=>{if(!hasRole(ME,'admin'))return '';const L=bogenOffen(),w=bogenWartend().length;if(!L.length&&!w)return '';
       return `<div class="ehgt" style="margin-top:14px">📝 Neue Bewerbungsbögen: <span style="color:var(--brand-ink)">${L.length+w}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— noch nicht von dir bearbeitet</span></div>${L.slice(0,12).map(d=>`<div class="ehrow"><b>${esc(fmtDM(new Date(d.bogen.ts)))}</b><span class="nm">${esc(d.name||'—')} ${bogenFarben(d.bogen.p||{}).map(x=>GPK_PUNKT[x]).join('')}</span><button class="mini-btn" data-gpkauf="${esc(d.id)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button></div>`).join('')}${w?`<div class="ehrow"><span class="nm">${w} ${w===1?'Bogen wartet':'Bögen warten'} noch auf das Einsortieren</span><button class="mini-btn" id="bogenJetzt">↻ Jetzt einsortieren</button></div>`:''}`;})()}
-    ${(()=>{const zeile=e=>{const kid=e.dealId||e.leadId||'',kd=kid?state.deals.find(x=>x.id===kid):null;let fr=false;try{fr=!!(kd&&e.art==='AG'&&nfAuto(kd));}catch(x){}
-        return `<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm"${kd?` data-tdl="${esc(kid)}" style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px" title="Antippen öffnet den Kunden"`:''}>${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${kd?(fr?`<button class="mini-btn" data-tdl="${esc(kid)}" style="border-color:var(--brand);background:var(--brand);color:#fff;font-weight:800">📝 Fragen</button>`:`<button class="mini-btn" data-tdl="${esc(kid)}">Kunde</button>`):((e.gpId&&isAdmin())?`<button class="mini-btn" data-gpkauf="${esc(e.gpId)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button>`:'')}</div>`;};
+    ${(()=>{window.__tdEnt=[];
+      const BR='border-color:var(--brand);color:var(--brand-ink);font-weight:800';
+      const zeile=(e,off)=>{const kid=e.dealId||e.leadId||'',kd=kid?state.deals.find(x=>x.id===kid):null,ag=e.art==='AG';
+        let fr=false;try{fr=!!(kd&&ag&&off===0&&nfDarf(kd));}catch(x){}
+        const ohneTermin=!!(kd&&ag&&!e.auto&&kd.status==='open'&&!(kd.datumAG||'').trim()); // Kalender-Termin, der beim Kunden noch nicht eingetragen ist
+        let knopf='';
+        if(fr)knopf=`<button class="mini-btn" data-nfs="${esc(kid)}" style="border-color:var(--brand);background:var(--brand);color:#fff;font-weight:800" title="Startet die Fragen nach der Analyse">📝 Fragen</button>`;
+        else if(ohneTermin||(!kd&&ag&&!e.auto&&!e.gpId)){const i=window.__tdEnt.push({e:e,off:off})-1;knopf=`<button class="mini-btn" data-tdw="${i}" style="${BR}" title="${kd?'Trägt diesen Termin beim Kunden ein':'Legt den Kunden mit diesem Analysetermin an'} – danach kommen die Fragen">${kd?'🔗 Termin eintragen':'＋ Kunde anlegen'}</button>`;}
+        else if(kd)knopf=`<button class="mini-btn" data-tdl="${esc(kid)}">Kunde</button>`;
+        else if(e.gpId&&isAdmin())knopf=`<button class="mini-btn" data-gpkauf="${esc(e.gpId)}" style="${BR}">👥 GP-Karte</button>`;
+        return `<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm"${kd?` data-tdl="${esc(kid)}" style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px" title="Antippen öffnet den Kunden"`:''}>${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${knopf}</div>`;};
       const morgen=termineAm(1);
-      return (heute.length?`<div class="ehgt" style="margin-top:14px">📅 Deine Termine heute</div>${heute.map(zeile).join('')}`:'')
-        +(morgen.length?`<div class="ehgt" style="margin-top:14px">📅 Morgen</div>${morgen.map(zeile).join('')}`:'');})()}
+      return (heute.length?`<div class="ehgt" style="margin-top:14px">📅 Deine Termine heute</div>${heute.map(e=>zeile(e,0)).join('')}`:'')
+        +(morgen.length?`<div class="ehgt" style="margin-top:14px">📅 Morgen</div>${morgen.map(e=>zeile(e,1)).join('')}`:'');})()}
     ${dop.length?`<div class="ehgt" style="margin-top:14px">👥 Doppelter Termin: <span style="color:var(--bad)">${dop.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— derselbe Kunde steht am selben Tag zweimal drin. Welche Uhrzeit stimmt?</span></div>${dop.slice(0,15).map(c=>`<div class="ehrow" style="flex-wrap:wrap;gap:6px"><span class="nm" style="flex:1 1 220px"><b>${esc(c.name)}</b> <span style="color:var(--ink-3);font-weight:500">· ${esc(doppelText(c))}</span></span>${c.zeiten.map(z=>`<button class="mini-btn" data-dop="${esc(c.key)}" data-dopz="${z}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:700">${z} stimmt</button>`).join('')}<button class="mini-btn" data-dop="${esc(c.key)}" data-dopz="__zwei__">Zwei verschiedene Termine</button></div>`).join('')}`:''}
     ${tal.length?`<div class="ehgt" style="margin-top:14px">📅 Termin fehlt: <span style="color:var(--bad)">${tal.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— bleibt hier, bis ein Termin oder eine Wiedervorlage eingetragen ist</span></div>${tal.slice(0,30).map(x=>`<div class="ehrow"><span class="nm"><b>${esc(x.d.name||x.d.org||'—')}</b> <span style="color:var(--ink-3);font-weight:500">· ${esc(x.txt)}</span></span>${x.alsMgt?`<span class="tg" style="background:var(--warn-bg);color:var(--warn);font-weight:800" title="Du bist bei diesem Termin als MGT dabei – dran ist ${esc(x.z.name||'—')}">🤝 MGT · dran: ${esc(x.z.name||'—')}</span>`:''}${isAdmin()?`<span class="tg" style="background:var(--brand-bg);color:var(--brand-ink);font-weight:800">${ROLLE_IC[x.z.rolle]} ${esc(x.z.name||('kein '+ROLLE_LBL[x.z.rolle]))}</span>${x.mgt?`<span class="tg" title="MGT-Begleitung">🤝 ${esc(x.mgt)}</span>`:''}`:''}<button class="mini-btn" data-tat="${esc(x.d.id)}" data-tart="${x.art}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">📅 Termin eintragen</button><button class="mini-btn" data-tdl="${esc(x.d.id)}">Lead öffnen</button></div>`).join('')}${tal.length>30?`<div style="font-size:12px;color:var(--ink-3);margin:4px 0">… und ${tal.length-30} weitere.</div>`:''}`:''}
     ${lgl.length?`<div class="ehgt" style="margin-top:14px">${isAdmin()?'🕰 Ohne Datum und seit über 2 Wochen nicht bearbeitet:':'🕰 Deine Aufgabe – seit über 2 Wochen nichts passiert:'} <span style="color:var(--bad)">${lgl.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— ${isAdmin()?'wer dran ist, steht dabei':'bleibt hier, bis du den Kunden bearbeitest oder ein Datum / eine Wiedervorlage einträgst'}</span></div>${lgl.slice(0,LKMAX).map(x=>`<div class="ehrow"><span class="nm"><b>${esc(x.d.name||x.d.org||'—')}</b> <span style="color:var(--ink-3);font-weight:500">· ${esc(x.d.stage)}</span></span><span class="tg" style="background:var(--brand-bg);color:var(--brand-ink);font-weight:800">${ROLLE_IC[x.z.rolle]} ${esc(x.z.name||('kein '+ROLLE_LBL[x.z.rolle]))}</span><span class="tg od">${x.tage>=0?('seit '+x.tage+' Tagen'):'kein Datum bekannt'}</span><button class="mini-btn" data-tdl="${esc(x.d.id)}">Lead öffnen</button></div>`).join('')}${lgl.length>LKMAX?`<div style="font-size:12px;color:var(--ink-3);margin:4px 0">… und ${lgl.length-LKMAX} weitere.</div>`:''}`:''}
@@ -3428,6 +3437,12 @@ function openTodo(force){
     gcalConnectHere().then(ok=>{if(ok)openTodo(true);else{tg.disabled=false;tg.textContent='Jetzt verbinden';}});
   });
   m.querySelectorAll('[data-tdl]').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.tdl)));
+  m.querySelectorAll('[data-nfs]').forEach(b=>b.addEventListener('click',()=>nachFragen(b.dataset.nfs,{zurueck:true}))); // Fragen nach der Analyse direkt starten
+  m.querySelectorAll('[data-tdw]').forEach(b=>b.addEventListener('click',()=>{ // Kalender-/Wochenplan-Termin → Kunde anlegen bzw. Termin beim Kunden eintragen (wie im Wochenplan)
+    const x=(window.__tdEnt||[])[+b.dataset.tdw];if(!x)return;b.disabled=true;
+    const h=new Date(),tag=new Date(h.getFullYear(),h.getMonth(),h.getDate()+x.off),start=new Date(tag.getFullYear(),tag.getMonth(),tag.getDate()-((tag.getDay()+6)%7));
+    try{wLeadAusKalender(x.e,start,wkKeyOf(start));}catch(err){b.disabled=false;}
+  }));
   m.querySelectorAll('[data-dop]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;await doppelAntwort(b.dataset.dop,b.dataset.dopz);openTodo(true);}));
   m.querySelectorAll('[data-tat]').forEach(b=>b.addEventListener('click',async()=>{
     const d=state.deals.find(x=>x.id===b.dataset.tat);if(!d)return;
@@ -7650,13 +7665,18 @@ function nfGleich(a,b){ // derselbe Termin? Auch wenn das Datum inzwischen ander
 function nfSchon(d){return !!(d.nachAG&&d.nachAG.fertig&&d.nachAG.notiz!==false&&nfGleich(d.nachAG.ag,d.datumAG));} // notiz===false: beantwortet, aber die Pflicht-Notiz fehlt noch (v19.12-W)
 function nfNotizOffen(d){const n=d&&d.nachAG;return !!(n&&n.fertig&&n.notiz===false&&nfGleich(n.ag,d.datumAG));}
 function nfAuto(d){return nfFaellig(d)&&nfMeins(d);} // geht beim Öffnen des Kunden von selbst auf
-function nfFaellig(d){ // Analysetermin hat begonnen (v19.12-T: ab Beginn, nicht erst 1,5 Std. später), die Fragen sind noch nicht durchgeklickt
+function nfDarf(d){ // v19.12-X: die Fragen gibt es ab dem TAG des Analysetermins (Knopf „Fragen") – auch vor der Uhrzeit und egal, wer als Analyst eingetragen ist
   if(!d||d.status!=='open'||d.geprueft===false||(d.gp&&!d.gpKunde))return false;
   const ag=(d.datumAG||'').trim();if(!ag||nfSchon(d))return false;
   if((d.bgDone||[]).length||STAGES.indexOf(d.stage)>=5)return false; // die Beratung läuft schon
   const dt=nfZeit(ag);if(!dt)return false;
-  const alt=Date.now()-dt.getTime();
-  return dt.getTime()>=NF_START&&alt>=0&&alt<NF_TAGE*86400000;
+  const tag=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()).getTime(),jetzt=Date.now();
+  return dt.getTime()>=NF_START&&jetzt>=tag&&jetzt-dt.getTime()<NF_TAGE*86400000;
+}
+function nfFaellig(d){ // Analysetermin hat begonnen → beim Öffnen des Kunden gehen die Fragen von selbst auf
+  if(!nfDarf(d))return false;
+  const dt=nfZeit((d.datumAG||'').trim());
+  return !!dt&&Date.now()>=dt.getTime();
 }
 function nfMeins(d){ // hatte die angemeldete Person diesen Termin? (Analyst oder MGT-Begleitung; ohne Analyst: jeder Analyst)
   const me=chatName(),pn=me?personNames(me):[],hit=x=>!!x&&pn.includes((x||'').trim().toLowerCase()),an=(d.analyst||'').trim();
@@ -8216,7 +8236,7 @@ function openModal(id,ganz){
   };
   const m=document.getElementById('modal');m.classList.add('wide');
   m.innerHTML=`
-    <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="m-h2name">${isNew?'Neuer Lead':esc(d.name||d.org||'Lead')}</span><span id="m-h2org" style="font-size:16px;font-weight:700;color:var(--ink)">${(d.org&&d.name&&d.org!==d.name)?'· '+esc(d.org):''}</span><span class="kstat">${isNew?'Datensatz anlegen':'Status: '+(d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren ('+esc(d.lostReason||'')+')':esc(d.stage))}${(!isNew&&d.status==='open')?(()=>{const z=zustaendig(d);return ` · <b style="color:var(--brand-ink)" title="Wer bei diesem Kunden dranbleibt: Telefonist bis zur Analyse, danach der Analyst, nach der ersten Beratung der Berater">Dran: ${ROLLE_IC[z.rolle]} ${esc(z.name||('noch kein '+ROLLE_LBL[z.rolle]))}</b>`;})():''}</span>${(!isNew&&nfFaellig(d))?`<button type="button" class="nfchip" data-nfr="${esc(d.id)}" title="Ein paar Fragen zum Durchklicken – die Antworten werden gleich beim Kunden eingetragen">📝 <span class="nfl">Fragen nach der Analyse</span><span class="nfk">Fragen</span></button>`:''}<button class="btn pri" id="m-save-top" style="margin-left:auto;padding:8px 18px;font-size:13.5px">💾 Speichern</button></h2>
+    <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="m-h2name">${isNew?'Neuer Lead':esc(d.name||d.org||'Lead')}</span><span id="m-h2org" style="font-size:16px;font-weight:700;color:var(--ink)">${(d.org&&d.name&&d.org!==d.name)?'· '+esc(d.org):''}</span><span class="kstat">${isNew?'Datensatz anlegen':'Status: '+(d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren ('+esc(d.lostReason||'')+')':esc(d.stage))}${(!isNew&&d.status==='open')?(()=>{const z=zustaendig(d);return ` · <b style="color:var(--brand-ink)" title="Wer bei diesem Kunden dranbleibt: Telefonist bis zur Analyse, danach der Analyst, nach der ersten Beratung der Berater">Dran: ${ROLLE_IC[z.rolle]} ${esc(z.name||('noch kein '+ROLLE_LBL[z.rolle]))}</b>`;})():''}</span>${(!isNew&&nfDarf(d))?`<button type="button" class="nfchip" data-nfr="${esc(d.id)}" title="Ein paar Fragen zum Durchklicken – die Antworten werden gleich beim Kunden eingetragen">📝 <span class="nfl">Fragen nach der Analyse</span><span class="nfk">Fragen</span></button>`:''}<button class="btn pri" id="m-save-top" style="margin-left:auto;padding:8px 18px;font-size:13.5px">💾 Speichern</button></h2>
     <div class="kstatm">${(d.org&&d.name&&d.org!==d.name)?'<b style="color:var(--ink)">'+esc(d.org)+'</b> · ':''}${isNew?'Datensatz anlegen':'Status: '+(d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren ('+esc(d.lostReason||'')+')':esc(d.stage))}${(!isNew&&d.status==='open')?(()=>{const z=zustaendig(d);return ` · <b style="color:var(--brand-ink)" title="Wer bei diesem Kunden dranbleibt: Telefonist bis zur Analyse, danach der Analyst, nach der ersten Beratung der Berater">Dran: ${ROLLE_IC[z.rolle]} ${esc(z.name||('noch kein '+ROLLE_LBL[z.rolle]))}</b>`;})():''}${(!isNew&&nfFaellig(d))?`<br><button type="button" class="nfchip" data-nfr="${esc(d.id)}">📝 Fragen nach der Analyse</button>`:''}</div>
     <div class="sub kkarte" id="m-kopf">${isNew?'':kopfInfoHtml({tel:d.telefon,email:d.email,strasse:d.strasse,plz:d.plz,ort:d.ort,adrTyp:d.adrTyp,kundentyp:d.kundentyp,adr2:d.adr2,orte:[d.ortAG,d.ortBG],leerOk:isNew})}</div>
     ${(!isNew&&isAdmin()&&d.geprueft===false)?`<div style="background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 13px;margin-bottom:13px;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>📥 Posteingang</b> – für das Team noch unsichtbar.<button class="btn" id="m-frei" style="padding:6px 12px;font-size:12.5px">✓ Prüfen &amp; freigeben</button></div>`:''}
