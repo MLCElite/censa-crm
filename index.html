@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-Z";
+const APP_VERSION="19.12-AA";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -7728,7 +7728,7 @@ async function nfWocheDone(d){ // ✔ auch im Wochenplan setzen
     if(i>=0)L[i]=Object.assign({_id:E.ent._ovId},doc);else L.push(Object.assign({_id:E.ent._ovId},doc));
   }catch(e){}
 }
-const NF_FRAGEN=['wer','kontakt','geb','padr','upload','ort','bg','pag','pbg','tipp']; // Schritte mit einer Antwort in a[…]
+const NF_FRAGEN=['wer','kontakt','geb','padr','upload','ort','bg','pag','pbg','tipp','notiz']; // Schritte mit einer Antwort in a[…]
 let __nf=null;
 function nachFragen(id,o){ // o: {statt:'ja'} (✔ kam schon aus dem Wochenplan) · {zurueck:true} (danach das Kunden-Fenster)
   const d=state.deals.find(x=>x.id===id);if(!d){toast('Kunde nicht gefunden');return;}
@@ -7763,7 +7763,7 @@ function nfSchritte(d,a){
   S.push('upload','ort','bg','pag');
   if(a.pag!=='kein')S.push('pbg');
   if(!(d.berater||'').trim()&&nfBeraterListe().length)S.push('tipp'); // Empfehlung nur, solange noch kein Berater eingetragen ist
-  S.push('check','fertig');
+  S.push('notiz','check','fertig'); // v19.12-AA: die allgemeine Notiz ist die letzte Frage – vor der Kontrolle, vor dem Speichern
   return S;
 }
 function nfAnalystListe(){return TEAM.filter(m=>hasRole(m,'analyst')).map(m=>m.name).filter(Boolean).sort(COLL.compare);}
@@ -7792,6 +7792,7 @@ function nfUebersicht(d,a){ // Kontrolle vor dem Speichern: [Schritt, Bezeichnun
   Z.push(['pag','Partner bei der Analyse',J[a.pag]||'—']);
   if(a.pag!=='kein')Z.push(['pbg','Partner bei der Beratung',J[a.pbg]||'—']);
   if(a.tipp!==undefined)Z.push(['tipp','🔒 Berater-Empfehlung',a.tipp==='keine'?'keine':a.tipp+(a.tippNotiz?' – '+a.tippNotiz:'')]);
+  Z.push(['notiz','📝 Notiz',a.notiz||'']);
   return Z;
 }
 function nfOrtText(d,wert){ // lesbarer Ort für eine Auswahl ('' = Hauptadresse)
@@ -7910,6 +7911,9 @@ function nfZeichnen(){
       const me=chatName()||'';
       body=`<div class="nfgrid">${nfBeraterListe().map(n=>`<button type="button" class="nfb klein${a.tipp===n?' an':''}" data-nf="${esc(n)}">${esc(n)}${nameEq(n,me)?' (ich)':''}</button>`).join('')}</div>`+B('keine','Keine Empfehlung');
     }
+  }else if(k==='notiz'){
+    frage='Kurze Notiz zum Termin';hinweis='Eindruck, Bedarf, Besonderheiten – was der Berater wissen muss. Ein, zwei Sätze reichen.';
+    body=`<textarea id="nf-ntz" rows="3" maxlength="2000" placeholder="z. B. sehr offen, Thema Pension wichtig, Frau entscheidet mit" style="width:100%;box-sizing:border-box;font:inherit;font-size:17px;line-height:1.4;padding:12px;border:2px solid var(--brand);border-radius:12px;background:var(--surface);color:var(--ink);resize:vertical;margin:4px 0 2px">${esc(a.notizEntw!==undefined?a.notizEntw:(a.notiz||''))}</textarea>`+ok('Weiter');
   }else if(k==='check'){
     frage='Stimmt alles?';hinweis='Kurz drüberschauen. Zum Ändern einfach die Zeile antippen.';
     body=`<div class="nfchk">${nfUebersicht(d,a).map(z=>`<button type="button" data-nfgeh="${z[0]}"><span>${esc(z[1])}</span><b${z[1]==='Fehlt noch'?' style="color:var(--bad)"':''}>${esc(z[2]||'—')}</b><i>✎</i></button>`).join('')}</div>`;
@@ -7919,7 +7923,7 @@ function nfZeichnen(){
     if(!N.notiz&&!N.notizDa){try{N.notiz=localStorage.getItem('censa_nfn_'+N.id)||'';}catch(e){}} // angefangene Notiz von diesem Gerät
     hinweis=((N.zeilen||[]).length?`<span style="display:block;text-align:left;margin-top:8px;font-size:13.5px;line-height:1.6;color:var(--ink)">${N.zeilen.map(z=>'• '+esc(z)).join('<br>')}</span>`:'')
       +(fehlt?`<span style="display:block;margin-top:8px;color:var(--bad);font-weight:700">${st.pdf?'':'Analyse'}${!st.pdf&&!st.sprach?' und ':''}${st.sprach?'':'Sprachnachricht'} fehlt noch – bitte nachreichen.</span>`:'');
-    body=`<label for="nf-notiz" style="display:block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 5px">📝 Allgemeine Notiz <span style="font-weight:700;text-transform:none;letter-spacing:0;color:${N.notizDa?'var(--good)':'var(--bad)'}">${N.notizDa?'– gespeichert ✓':'– bitte ausfüllen'}</span></label><textarea id="nf-notiz" rows="2" maxlength="2000" placeholder="Eindruck, Bedarf, Besonderheiten – was der Berater wissen muss" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px 12px;border:1.5px solid ${N.notizDa?'var(--line)':'var(--brand)'};border-radius:12px;background:var(--surface);color:var(--ink);resize:vertical;margin-bottom:10px">${esc(N.notiz||N.notizDa||'')}</textarea>`
+    body=(!N.nurNotiz?'':`<label for="nf-notiz" style="display:block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 5px">📝 Allgemeine Notiz <span style="font-weight:700;text-transform:none;letter-spacing:0;color:${N.notizDa?'var(--good)':'var(--bad)'}">${N.notizDa?'– gespeichert ✓':'– bitte ausfüllen'}</span></label><textarea id="nf-notiz" rows="2" maxlength="2000" placeholder="Eindruck, Bedarf, Besonderheiten – was der Berater wissen muss" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px 12px;border:1.5px solid ${N.notizDa?'var(--line)':'var(--brand)'};border-radius:12px;background:var(--surface);color:var(--ink);resize:vertical;margin-bottom:10px">${esc(N.notiz||N.notizDa||'')}</textarea>`)
       +(fehlt?`<button type="button" class="nfb" data-nfx="hoch">📤 Jetzt hochladen</button>`:'')
       +(pot?'':`<button type="button" class="nfb" data-nfx="pot">🎯 Noch kurz das Potenzial schätzen</button>`)
       +(N.zurueck?`<button type="button" class="nfb gut" data-nfx="lead">Weiter zum Kunden</button>`
@@ -7948,6 +7952,11 @@ function nfZeichnen(){
     if(!N.anSec){N.selbst=true;try{openModal(N.id,true);}catch(e){}N.selbst=false;N.anSec=document.querySelector('#modal #m-analysesec');}
     const h=w.querySelector('#nf-hoch');if(h&&N.anSec){N.anSec.classList.add('nfhoch');h.appendChild(N.anSec);}
   }
+  const nq=w.querySelector('#nf-ntz');
+  if(nq){ // jede Eingabe sofort merken – bleibt auch, wenn das Fenster oder die App mittendrin geschlossen wird
+    nq.addEventListener('input',()=>{a.notizEntw=nq.value;try{localStorage.setItem('censa_nfa_'+N.id,JSON.stringify({ag:(d.datumAG||'').trim(),a:a}));}catch(e){}});
+    setTimeout(()=>{try{nq.focus();nq.setSelectionRange(nq.value.length,nq.value.length);}catch(e){}},60);
+  }
   const nz=w.querySelector('#nf-notiz');if(nz)nz.addEventListener('input',()=>{N.notiz=nz.value;try{localStorage.setItem('censa_nfn_'+N.id,nz.value);}catch(e){}});
   if(a.statt==='ja'&&!fertig){try{localStorage.setItem('censa_nfa_'+N.id,JSON.stringify({ag:(d.datumAG||'').trim(),a:a}));}catch(e){}} // Zwischenstand – bleibt, auch wenn die App mittendrin geschlossen wird
   const f=w.querySelector('#nf-in');
@@ -7965,7 +7974,9 @@ function nfWeiter(){const N=__nf;if(!N)return;N.sub='';N.err='';
   }
   nfZeichnen();
 }
-function nfSpeichern(){const N=__nf;if(!N||N.busy)return;N.busy=true;
+function nfSpeichern(){const N=__nf;if(!N||N.busy)return;
+  if(!String(N.a.notiz||'').trim()){const d0=state.deals.find(x=>x.id===N.id),i0=d0?nfSchritte(d0,N.a).indexOf('notiz'):-1;if(i0>=0){N.i=i0;N.sub='';N.zurCheck=true;N.err='Bitte noch eine kurze Notiz schreiben.';return nfZeichnen();}}
+  N.busy=true;
   nfAnwenden(true).then(()=>{if(__nf!==N)return;N.busy=false;const d=state.deals.find(x=>x.id===N.id);N.i=d?nfSchritte(d,N.a).indexOf('fertig'):N.i+1;N.sub='';nfZeichnen();});
 }
 function nfOk(){ // Eingabefeld übernehmen
@@ -7973,6 +7984,7 @@ function nfOk(){ // Eingabefeld übernehmen
   const val=id=>{const e=document.getElementById(id);return e?String(e.value||'').trim():'';};
   const S=nfSchritte(d,N.a),k=S[N.i],v=val('nf-in'),a=N.a;
   const fehler=t=>{N.err=t;nfZeichnen();};
+  if(k==='notiz'){const t=val('nf-ntz');if(t.length<3){a.notizEntw=t;return fehler('Bitte kurz etwas schreiben – ein Satz reicht.');}a.notiz=t.slice(0,2000);delete a.notizEntw;return nfWeiter();}
   const adrLesen=()=>{const o={strasse:v.slice(0,80),plz:val('nf-in2'),ort:val('nf-in3').slice(0,40)};
     if(!o.strasse||(!o.plz&&!o.ort))return fehler('Bitte Straße und PLZ / Ort eintragen'),null;
     if(o.plz&&!/^\d{4,5}$/.test(o.plz))return fehler('Bitte die PLZ nur mit Ziffern eintragen'),null;
@@ -8050,7 +8062,6 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
   else if(a.bg==='nein'){if(!(d.datumBG||'').trim()&&!wvZukunft(d))d.bgOffen={seit:jetzt};Z.push('Beratungstermin noch offen – bleibt als Aufgabe');}
   const st=analyseStand(d);
   d.nachAG=JSON.parse(JSON.stringify({ts:jetzt,von:chatName()||(ME&&ME.name)||'',ag:ag,fertig:!!fertig,ort:a.ort||'',bg:a.bg||'',pag:a.pag||'',pbg:a.pbg||'',pdf:!!st.pdf,sprach:!!st.sprach}));
-  if(fertig)d.nachAG.notiz=!!N.notizDa; // Pflicht-Notiz kommt auf der Schluss-Seite – bis dahin „fehlt noch"
   try{localStorage.removeItem('censa_nfa_'+d.id);}catch(e){} // der Zwischenstand liegt jetzt beim Kunden
   if(!fertig)d.nachAG.antw=JSON.parse(JSON.stringify(a)); // angefangen → beim nächsten Öffnen dort weitermachen
   else d.nachLog=(Array.isArray(d.nachLog)?d.nachLog:[]).concat([{art:'AG',ts:jetzt,von:d.nachAG.von,termin:ag}]).slice(-12); // v19.12-U: für die Kunden-Akte – wer hat wann beantwortet (später auch für die Beratung)
@@ -8065,6 +8076,9 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
     if(N.geaendert.length)K.push('Kontaktdaten aktualisiert');
     if(!st.pdf||!st.sprach)K.push((st.pdf?'':'Analyse')+(!st.pdf&&!st.sprach?' + ':'')+(st.sprach?'':'Sprachnachricht')+' fehlt noch');
     if(K.length)noteAdd(d,'an','Nach der Analyse: '+K.join(' · '));
+    const nt=String(a.notiz||'').trim(); // die allgemeine Notiz aus den Fragen → eigener Eintrag bei den Notizen
+    if(nt&&N.notizDa!==nt){const n=noteAdd(d,'an',nt);if(n){N.notizId=n.id;N.notizDa=nt;N.notiz=nt;}}
+    d.nachAG.notiz=!!N.notizDa;
   }
   if(fertig||!N.histDa){histAdd(d,'📝 Fragen nach der Analyse '+(fertig?'beantwortet':'begonnen')+(kurz.length?': '+kurz.join(' · '):''));N.histDa=true;}
   d.upd=jetzt;
@@ -8076,7 +8090,7 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
   }
   if(!gesp){try{await dbPersist(d);}catch(e){toast('Speichern fehlgeschlagen – bitte nochmal versuchen');}}
   nfWocheDone(d);
-  N.zeilen=Z.concat((a.tipp&&a.tipp!=='keine')?['🔒 Berater-Empfehlung: '+a.tipp]:[]);N.gespeichert=true;
+  N.zeilen=Z.concat((a.tipp&&a.tipp!=='keine')?['🔒 Berater-Empfehlung: '+a.tipp]:[]).concat((fertig&&a.notiz)?['📝 Notiz: '+(a.notiz.length>90?a.notiz.slice(0,88)+'…':a.notiz)]:[]);N.gespeichert=true;
   try{render();updateTodoBadge();}catch(e){}
   return true;
 }
