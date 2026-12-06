@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-T";
+const APP_VERSION="19.12-U";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -7630,7 +7630,22 @@ function nfZeit(s){ // Termin-Text → Date (ohne den „nächstes Jahr"-Sprung)
   const mo=parseInt(m[2],10)-1,da=parseInt(m[1],10);if(mo<0||mo>11||da<1||da>31)return null;
   return new Date(y,mo,da,m[4]!=null?parseInt(m[4],10):9,m[5]!=null?parseInt(m[5],10):0);
 }
-function nfSchon(d){const ag=(d.datumAG||'').trim();return !!(d.nachAG&&d.nachAG.fertig&&d.nachAG.ag===ag);}
+function nfAkteHtml(d){ // Kunden-Akte, ganz oben: wer hat die Fragen nach dem Termin wann beantwortet?
+  const wann=ts=>{const t=new Date(ts);return isNaN(t)?'':calPad(t.getDate())+'.'+calPad(t.getMonth()+1)+'.'+String(t.getFullYear()).slice(2)+' um '+calPad(t.getHours())+':'+calPad(t.getMinutes())+' Uhr';};
+  const WAS={AG:'Analyse',BG:'Beratung'},Z=[],ag=(d.datumAG||'').trim(),n=d.nachAG;
+  let L=Array.isArray(d.nachLog)?d.nachLog.slice():[];
+  if(n&&n.fertig&&!L.some(x=>x.ts===n.ts))L.push({art:'AG',ts:n.ts,von:n.von,termin:n.ag}); // vor v19.12-U beantwortet
+  L.sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||'')));
+  if(n&&!n.fertig&&nfGleich(n.ag,ag)&&nfFaellig(d))Z.push(`<div style="color:var(--warn)">📝 <b>Fragen nach der Analyse</b>${ag?' ('+esc(ag)+')':''}: begonnen von <b>${esc(n.von||'?')}</b> am ${esc(wann(n.ts))} – <b>noch nicht fertig</b></div>`);
+  else if(nfFaellig(d))Z.push(`<div style="color:var(--bad)">📝 <b>Fragen nach der Analyse</b>${ag?' ('+esc(ag)+')':''}: <b>noch nicht beantwortet</b>${(d.analyst||'').trim()?' – dran ist '+esc(d.analyst):''}</div>`);
+  L.forEach(x=>Z.push(`<div>📝 <b>Fragen nach der ${WAS[x.art]||'Analyse'}</b>${x.termin?' ('+esc(x.termin)+')':''}: beantwortet von <b style="color:var(--ink)">${esc(x.von||'?')}</b> am <b style="color:var(--ink)">${esc(wann(x.ts))}</b></div>`));
+  return Z.length?`<div id="m-aktenf" style="margin-top:8px;padding:8px 10px;border:1.5px solid var(--brand);border-radius:10px;background:var(--surface);font-size:12.5px;line-height:1.6;color:var(--ink-2)">${Z.join('')}</div>`:'';
+}
+function nfGleich(a,b){ // derselbe Termin? Auch wenn das Datum inzwischen anders geschrieben ist („6.12. 10:00" ↔ „06.12.2026 10:00")
+  a=String(a||'').trim();b=String(b||'').trim();if(a===b)return true;
+  const x=nfZeit(a),y=nfZeit(b);return !!(x&&y&&x.getTime()===y.getTime());
+}
+function nfSchon(d){return !!(d.nachAG&&d.nachAG.fertig&&nfGleich(d.nachAG.ag,d.datumAG));}
 const __nfSpaet={}; // „Termin läuft noch" angetippt → in den ersten 90 Min. nicht noch einmal von selbst aufgehen
 function nfAlter(d){const dt=nfZeit((d&&d.datumAG||'').trim());return dt?Date.now()-dt.getTime():-1;} // ms seit Terminbeginn
 function nfLaeuftEvtl(d){const a=nfAlter(d);return a>=0&&a<90*60000;}
@@ -7677,7 +7692,7 @@ function nachFragen(id,o){ // o: {statt:'ja'} (✔ kam schon aus dem Wochenplan)
   o=o||{};
   __nf={id:id,a:{},i:0,sub:'',err:'',fest:!!o.statt,zurueck:!!o.zurueck,geaendert:[],anSec:null};
   const alt=d.nachAG; // angefangen und geschlossen → dort weitermachen, wo man war
-  if(alt&&!alt.fertig&&alt.antw&&alt.ag===(d.datumAG||'').trim()){
+  if(alt&&!alt.fertig&&alt.antw&&nfGleich(alt.ag,d.datumAG)){
     try{__nf.a=JSON.parse(JSON.stringify(alt.antw));}catch(e){__nf.a={};}
     delete __nf.a.k;delete __nf.a.kontakt; // Kontaktdaten immer frisch aus dem Kunden zeigen
     if(__nf.a.upload==='spaeter')delete __nf.a.upload; // fehlt noch → wieder anbieten
@@ -7760,7 +7775,7 @@ function nfZeichnen(){
   if(k==='statt'){
     const lf=nfLaeuftEvtl(d); // Termin hat erst vor Kurzem begonnen → vielleicht sitzt man noch beim Kunden
     frage=lf?'Ist die Analyse schon vorbei?':'Hat die Analyse stattgefunden?';hinweis=ag?'Termin: '+esc(ag):'';
-    body=B('ja',lf?'✔ Ja, ist vorbei':'✔ Ja','gut')+(lf?B('laeuft','⏳ Läuft noch – nur den Kunden öffnen'):'')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen');
+    body=B('ja',lf?'✔ Ja, ist vorbei':'✔ Ja','gut')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen')+(lf?B('laeuft','⏳ Läuft noch – nur den Kunden öffnen'):'');
   }else if(k==='kontakt'){
     const R=nfKontakt(d,a);
     if(N.sub.indexOf('k:')===0){
@@ -7950,6 +7965,7 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
   const st=analyseStand(d);
   d.nachAG=JSON.parse(JSON.stringify({ts:jetzt,von:chatName()||(ME&&ME.name)||'',ag:ag,fertig:!!fertig,ort:a.ort||'',bg:a.bg||'',pag:a.pag||'',pbg:a.pbg||'',pdf:!!st.pdf,sprach:!!st.sprach}));
   if(!fertig)d.nachAG.antw=JSON.parse(JSON.stringify(a)); // angefangen → beim nächsten Öffnen dort weitermachen
+  else d.nachLog=(Array.isArray(d.nachLog)?d.nachLog:[]).concat([{art:'AG',ts:jetzt,von:d.nachAG.von,termin:ag}]).slice(-12); // v19.12-U: für die Kunden-Akte – wer hat wann beantwortet (später auch für die Beratung)
   const kurz=Z.filter(z=>!/hat stattgefunden$|sind aktuell$/.test(z));
   if(a.tipp&&a.tipp!=='keine')d.beraterTipp={name:a.tipp,notiz:a.tippNotiz||'',von:chatName()||(ME&&ME.name)||'',ts:jetzt}; // nur für die Geschäftsleitung – steht bewusst NICHT in Notiz und Verlauf
   else if(a.tipp==='keine'&&d.beraterTipp)delete d.beraterTipp;
@@ -7962,7 +7978,7 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
     if(!st.pdf||!st.sprach)K.push((st.pdf?'':'Analyse')+(!st.pdf&&!st.sprach?' + ':'')+(st.sprach?'':'Sprachnachricht')+' fehlt noch');
     if(K.length)noteAdd(d,'an','Nach der Analyse: '+K.join(' · '));
   }
-  if(fertig||!N.histDa){histAdd(d,'📝 Fragen nach der Analyse '+(fertig?'durchgeklickt':'begonnen')+(kurz.length?': '+kurz.join(' · '):''));N.histDa=true;}
+  if(fertig||!N.histDa){histAdd(d,'📝 Fragen nach der Analyse '+(fertig?'beantwortet':'begonnen')+(kurz.length?': '+kurz.join(' · '):''));N.histDa=true;}
   d.upd=jetzt;
   let gesp=false;
   if(bgNeu){ // terminSetzen speichert den ganzen Kunden gleich mit (und verschickt Einladung / Info)
@@ -8359,8 +8375,9 @@ function openModal(id,ganz){
     ${/* v19.11-I: Kunden-Akte steht in jedem Reiter ganz am Ende (auch beim Berater, nach dem EH-Rechner) */''}
     ${!isNew?`<details style="margin:2px 0 12px;padding:12px 13px;background:var(--surface-2);border:1.5px solid var(--line);border-radius:12px" id="m-akte">
       <summary style="font-weight:800;font-size:13.5px;cursor:pointer">📖 Kunden-Akte <span style="font-weight:500;color:var(--ink-2);font-size:12px">– ${(d.hist||[]).length+(d.calls||[]).length} Einträge, neueste zuerst</span></summary>
+      ${nfAkteHtml(d)}
       <div style="max-height:260px;overflow-y:auto;font-size:12px;line-height:1.75;color:var(--ink-2);margin-top:6px">${(()=>{
-        const ic=t=>t.indexOf('☎')===0?'':(/ausgewertet/.test(t)?'🧮 ':/fehlen|einholen/i.test(t)?'📩 ':/ANGENOMMEN/.test(t)?'✅ ':/ABGELEHNT|ABGESAGT/.test(t)?'🚫 ':/Analyse abgegeben/.test(t)?'📤 ':/Übergabe/.test(t)?'📋 ':/Termin|Wiedervorlage/.test(t)?'📅 ':/Phase|Status/.test(t)?'🔁 ':/Zuordnung|Dispo|Telefonist|Analyst|Berater|Zuteilung|Aufteilen/.test(t)?'👤 ':/Förderung/.test(t)?'🎯 ':/Buchung|Website|Gründer/.test(t)?'🌐 ':/E-Mail|Briefing/.test(t)?'✉️ ':/Duplikat/.test(t)?'🔗 ':'📝 ');
+        const ic=t=>(t.indexOf('☎')===0||t.indexOf('📝')===0)?'':(/ausgewertet/.test(t)?'🧮 ':/fehlen|einholen/i.test(t)?'📩 ':/ANGENOMMEN/.test(t)?'✅ ':/ABGELEHNT|ABGESAGT/.test(t)?'🚫 ':/Analyse abgegeben/.test(t)?'📤 ':/Übergabe/.test(t)?'📋 ':/Termin|Wiedervorlage/.test(t)?'📅 ':/Phase|Status/.test(t)?'🔁 ':/Zuordnung|Dispo|Telefonist|Analyst|Berater|Zuteilung|Aufteilen/.test(t)?'👤 ':/Förderung/.test(t)?'🎯 ':/Buchung|Website|Gründer/.test(t)?'🌐 ':/E-Mail|Briefing/.test(t)?'✉️ ':/Duplikat/.test(t)?'🔗 ':'📝 ');
         const ev=[...(d.hist||[]).map(h=>({ts:h.ts,von:h.von,txt:h.txt})),...(d.calls||[]).map(c=>({ts:c.ts,von:c.von||d.telefonist||'',txt:'☎ Anruf: '+(c.outcome||'')+(c.dur?' ('+c.dur+' Min.)':'')+(c.note?' – '+c.note:'')}))].sort((a,b)=>(b.ts||'').localeCompare(a.ts||''));
         return ev.length?ev.map(e2=>{const t=e2.ts?new Date(e2.ts):null;const z=t?(String(t.getDate()).padStart(2,'0')+'.'+String(t.getMonth()+1).padStart(2,'0')+'.'+String(t.getFullYear()).slice(2)+' '+t.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})):'';return '<div style="padding:2px 0;border-bottom:1px dashed var(--line)"><span class="tnum" style="color:var(--ink-3)">'+z+'</span> · <b>'+esc(e2.von||'?')+'</b> · '+ic(e2.txt)+esc(e2.txt)+'</div>';}).join(''):'Noch nichts dokumentiert – jeder Anruf, jeder Termin, jeder Statuswechsel und jede Abgabe landet ab sofort automatisch hier.';
       })()}</div>
