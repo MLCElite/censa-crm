@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-U";
+const APP_VERSION="19.12-V";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -7646,10 +7646,7 @@ function nfGleich(a,b){ // derselbe Termin? Auch wenn das Datum inzwischen ander
   const x=nfZeit(a),y=nfZeit(b);return !!(x&&y&&x.getTime()===y.getTime());
 }
 function nfSchon(d){return !!(d.nachAG&&d.nachAG.fertig&&nfGleich(d.nachAG.ag,d.datumAG));}
-const __nfSpaet={}; // „Termin läuft noch" angetippt → in den ersten 90 Min. nicht noch einmal von selbst aufgehen
-function nfAlter(d){const dt=nfZeit((d&&d.datumAG||'').trim());return dt?Date.now()-dt.getTime():-1;} // ms seit Terminbeginn
-function nfLaeuftEvtl(d){const a=nfAlter(d);return a>=0&&a<90*60000;}
-function nfAuto(d){return nfFaellig(d)&&nfMeins(d)&&!(__nfSpaet[d.id]&&nfLaeuftEvtl(d));} // geht beim Öffnen des Kunden von selbst auf
+function nfAuto(d){return nfFaellig(d)&&nfMeins(d);} // geht beim Öffnen des Kunden von selbst auf
 function nfFaellig(d){ // Analysetermin hat begonnen (v19.12-T: ab Beginn, nicht erst 1,5 Std. später), die Fragen sind noch nicht durchgeklickt
   if(!d||d.status!=='open'||d.geprueft===false||(d.gp&&!d.gpKunde))return false;
   const ag=(d.datumAG||'').trim();if(!ag||nfSchon(d))return false;
@@ -7660,7 +7657,7 @@ function nfFaellig(d){ // Analysetermin hat begonnen (v19.12-T: ab Beginn, nicht
 }
 function nfMeins(d){ // hatte die angemeldete Person diesen Termin? (Analyst oder MGT-Begleitung; ohne Analyst: jeder Analyst)
   const me=chatName(),pn=me?personNames(me):[],hit=x=>!!x&&pn.includes((x||'').trim().toLowerCase()),an=(d.analyst||'').trim();
-  if(!an)return hasRole(ME,'analyst');
+  if(!an)return hasRole(ME,'analyst')||hasRole(ME,'admin'); // ohne Analyst: jeder Analyst und die Führungskraft – die erste Frage klärt dann, wer es war
   return hit(an)||hit(mgtVon(d,'AG'));
 }
 function nfGeb(s){ // 12.3.85 · 12031985 · 12/03/1985 → 12.03.1985 ('' = nicht erkannt)
@@ -7685,7 +7682,7 @@ async function nfWocheDone(d){ // ✔ auch im Wochenplan setzen
     if(i>=0)L[i]=Object.assign({_id:E.ent._ovId},doc);else L.push(Object.assign({_id:E.ent._ovId},doc));
   }catch(e){}
 }
-const NF_FRAGEN=['kontakt','geb','padr','upload','ort','bg','pag','pbg','tipp']; // Schritte mit einer Antwort in a[…]
+const NF_FRAGEN=['wer','kontakt','geb','padr','upload','ort','bg','pag','pbg','tipp']; // Schritte mit einer Antwort in a[…]
 let __nf=null;
 function nachFragen(id,o){ // o: {statt:'ja'} (✔ kam schon aus dem Wochenplan) · {zurueck:true} (danach das Kunden-Fenster)
   const d=state.deals.find(x=>x.id===id);if(!d){toast('Kunde nicht gefunden');return;}
@@ -7706,6 +7703,7 @@ function nfSchritte(d,a){
   const S=[];
   if(!__nf.fest)S.push('statt');
   if(a.statt&&a.statt!=='ja')return S; // verschoben / abgesagt → weiter im bekannten Termin-Fenster
+  if(!(d.analyst||'').trim()||a.wer!==undefined)S.push('wer'); // v19.12-V: kein Analyst eingetragen → zuerst fragen, wer die Analyse gemacht hat
   S.push('kontakt');
   if(nfGmbh(d)){S.push('geb');if(adrTypVon(d)!=='privat')S.push('padr');} // Geburtsdatum + Privatadresse nur bei GmbH (Geschäftsführer)
   S.push('upload','ort','bg','pag');
@@ -7714,6 +7712,7 @@ function nfSchritte(d,a){
   S.push('check','fertig');
   return S;
 }
+function nfAnalystListe(){return TEAM.filter(m=>hasRole(m,'analyst')).map(m=>m.name).filter(Boolean).sort(COLL.compare);}
 function nfBeraterListe(){return TEAM.filter(m=>hasRole(m,'berater')).map(m=>m.name).filter(Boolean).sort(COLL.compare);}
 function nfAdrText(o){return o?[o.strasse,[o.plz,o.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '):'';}
 function nfKontakt(d,a){ // Kontaktdaten aus dem Kunden + was in den Fragen schon geändert wurde
@@ -7726,6 +7725,7 @@ function nfKontakt(d,a){ // Kontaktdaten aus dem Kunden + was in den Fragen scho
 }
 function nfUebersicht(d,a){ // Kontrolle vor dem Speichern: [Schritt, Bezeichnung, Wert]
   const st=analyseStand(d),J={ja:'Ja',nein:'Nein',offen:'noch offen',kein:'kein Partner'},Z=[],K=nfKontakt(d,a);
+  if(a.wer!==undefined)Z.push(['wer','Analyst',a.wer]);
   Z.push(['kontakt','Kontaktdaten',K.filter(r=>r[3]).map(r=>r[3]).join(' · ')||'—']);
   const fehlt=K.filter(r=>!r[3]).map(r=>r[2]);if(fehlt.length)Z.push(['kontakt','Fehlt noch',fehlt.join(', ')]);
   if(nfGmbh(d)){
@@ -7746,6 +7746,7 @@ function nfOrtText(d,wert){ // lesbarer Ort für eine Auswahl ('' = Hauptadresse
 }
 function nfStamm(d,a,N){ // Kontaktdaten, Geburtsdatum, Privatadresse sofort beim Kunden eintragen → true, wenn etwas geändert wurde
   let ch=false;const k=a.k||{},G=N.geaendert,merk=t=>{if(!G.includes(t))G.push(t);};
+  if(a.wer&&!nameEq(a.wer,d.analyst||'')){d.analyst=a.wer;ch=true;N.werNeu=a.wer;histAdd(d,'Analyst nachgetragen: '+a.wer+' (Fragen nach der Analyse)');}
   [['name','Name'],['org','Firma'],['telefon','Telefon'],['email','E-Mail']].forEach(x=>{
     if(k[x[0]]!==undefined&&k[x[0]]!==String(d[x[0]]||'').trim()){d[x[0]]=k[x[0]];ch=true;merk(x[1]+': '+k[x[0]]);}});
   if(k.strasse!==undefined||k.plz!==undefined||k.ort!==undefined){
@@ -7773,9 +7774,13 @@ function nfZeichnen(){
   const adrIn=o=>inp('nf-in','text',o.strasse,'Straße + Nr.')+`<div style="display:grid;grid-template-columns:1fr 2fr;gap:8px">${inp('nf-in2','text',o.plz,'PLZ','inputmode="numeric"')}${inp('nf-in3','text',o.ort,'Ort')}</div>`;
   let frage='',hinweis='',body='';
   if(k==='statt'){
-    const lf=nfLaeuftEvtl(d); // Termin hat erst vor Kurzem begonnen → vielleicht sitzt man noch beim Kunden
-    frage=lf?'Ist die Analyse schon vorbei?':'Hat die Analyse stattgefunden?';hinweis=ag?'Termin: '+esc(ag):'';
-    body=B('ja',lf?'✔ Ja, ist vorbei':'✔ Ja','gut')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen')+(lf?B('laeuft','⏳ Läuft noch – nur den Kunden öffnen'):'');
+    frage='Hat die Analyse stattgefunden?';hinweis=ag?'Termin: '+esc(ag):'';
+    body=B('ja','✔ Ja','gut')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen');
+  }else if(k==='wer'){
+    const me=chatName()||(ME&&ME.name)||'',L=nfAnalystListe().filter(n=>!nameEq(n,me));
+    frage='Wer hat die Analyse gemacht?';hinweis='Beim Kunden ist noch kein Analyst eingetragen.';
+    body=(me?`<button type="button" class="nfb gut${a.wer&&nameEq(a.wer,me)?' an':''}" data-nf="${esc(me)}">Ich – ${esc(me)}</button>`:'')
+      +(L.length?`<div class="nfgrid">${L.map(n=>`<button type="button" class="nfb klein${a.wer===n?' an':''}" data-nf="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:'');
   }else if(k==='kontakt'){
     const R=nfKontakt(d,a);
     if(N.sub.indexOf('k:')===0){
@@ -7859,7 +7864,8 @@ function nfZeichnen(){
     frage='Fertig – alles beim Kunden eingetragen ✔';
     hinweis=((N.zeilen||[]).length?`<span style="display:block;text-align:left;margin-top:8px;font-size:13.5px;line-height:1.6;color:var(--ink)">${N.zeilen.map(z=>'• '+esc(z)).join('<br>')}</span>`:'')
       +(fehlt?`<span style="display:block;margin-top:8px;color:var(--bad);font-weight:700">${st.pdf?'':'Analyse'}${!st.pdf&&!st.sprach?' und ':''}${st.sprach?'':'Sprachnachricht'} fehlt noch – bitte nachreichen.</span>`:'');
-    body=(fehlt?`<button type="button" class="nfb" data-nfx="hoch">📤 Jetzt hochladen</button>`:'')
+    body=`<label for="nf-notiz" style="display:block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 5px">📝 Allgemeine Notiz <span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink-3)">– optional, wird mitgespeichert</span></label><textarea id="nf-notiz" rows="2" maxlength="2000" placeholder="Was sonst noch wichtig ist – Eindruck, Bedarf, Besonderheiten …" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);resize:vertical;margin-bottom:10px">${esc(N.notiz||'')}</textarea>`
+      +(fehlt?`<button type="button" class="nfb" data-nfx="hoch">📤 Jetzt hochladen</button>`:'')
       +(pot?'':`<button type="button" class="nfb" data-nfx="pot">🎯 Noch kurz das Potenzial schätzen</button>`)
       +(N.zurueck?`<button type="button" class="nfb gut" data-nfx="lead">Weiter zum Kunden</button>`
         :`<button type="button" class="nfb" data-nfx="lead">📂 Kunden öffnen</button><button type="button" class="nfb gut" data-nfx="ende">Fertig</button>`);
@@ -7887,6 +7893,7 @@ function nfZeichnen(){
     if(!N.anSec){N.selbst=true;try{openModal(N.id,true);}catch(e){}N.selbst=false;N.anSec=document.querySelector('#modal #m-analysesec');}
     const h=w.querySelector('#nf-hoch');if(h&&N.anSec){N.anSec.classList.add('nfhoch');h.appendChild(N.anSec);}
   }
+  const nz=w.querySelector('#nf-notiz');if(nz)nz.addEventListener('input',()=>{N.notiz=nz.value;});
   const f=w.querySelector('#nf-in');
   if(f){w.querySelectorAll('input[id^="nf-in"]').forEach(x=>x.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();nfOk();}}));if(f.type!=='datetime-local')setTimeout(()=>{try{f.focus();}catch(e){}},60);}
 }
@@ -7938,6 +7945,15 @@ function nfOk(){ // Eingabefeld übernehmen
   if(k==='geb'){const g=nfGeb(v);if(!g)return fehler('Bitte so eintragen: 14.03.1985');a.geb='neu';a.gebNeu=g;return nfWeiter();}
   if(k==='tipp'){a.tippNotiz=v.slice(0,200);return nfWeiter();}
 }
+async function nfNotizSichern(){ // allgemeine Notiz von der Schluss-Seite als Analysten-Notiz beim Kunden ablegen (einmal)
+  const N=__nf;if(!N)return;
+  const el=document.getElementById('nf-notiz'),t=String((el?el.value:N.notiz)||'').trim();
+  if(!t||N.notizDa===t)return;
+  const d=state.deals.find(x=>x.id===N.id);if(!d)return;
+  const n=noteAdd(d,'an',t);if(!n)return;
+  N.notizDa=t;N.notiz='';
+  try{const ok=await notePersist(d,n);if(ok===false)await dbPersist(d);}catch(e){}
+}
 function nfZu(){const w=document.getElementById('nf');if(w)w.remove();__nf=null;}
 function nfSchluss(id,was,zur){ // Fragen-Fenster zu → Kunden-Fenster öffnen oder (wenn es nur für das Hochladen darunter offen war) schließen
   nfZu();
@@ -7951,7 +7967,7 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
   if(a.statt!=='ja')return false;
   if(STAGES.indexOf(d.stage)<3){d.stage='Analyse & Doku';histAdd(d,'Analyse durchgeführt (nach dem Termin bestätigt)');}
   nfStamm(d,a,N);
-  const Z=['Analyse hat stattgefunden'].concat(N.geaendert.length?N.geaendert:(a.kontakt==='ok'?['Kontaktdaten sind aktuell']:[]));
+  const Z=['Analyse hat stattgefunden'].concat(a.wer?['Analyst: '+a.wer]:[]).concat(N.geaendert.length?N.geaendert:(a.kontakt==='ok'?['Kontaktdaten sind aktuell']:[]));
   if(a.ort){
     const neu=a.ort==='gleich'?String(d.ortAG||''):a.ort;d.ortBG=neu;
     Z.push('Beratung: '+(a.ort==='gleich'?'selber Ort wie die Analyse':nfOrtText(d,neu)));
@@ -8030,6 +8046,7 @@ document.addEventListener('click',async e=>{
       else{try{render();updateTodoBadge();}catch(err){}}
       return nfSchluss(id,'',zur);
     }
+    await nfNotizSichern(); // Schluss-Seite: allgemeine Notiz mitnehmen, egal welcher Knopf
     return nfSchluss(id,was,false);
   }
   if(N.busy)return;
@@ -8039,7 +8056,6 @@ document.addEventListener('click',async e=>{
   const b=t.closest('[data-nf]');if(!b)return;
   const S=nfSchritte(d,N.a),k=S[N.i],v=b.dataset.nf,a=N.a;
   if(k==='statt'){
-    if(v==='laeuft'){const id=N.id;__nfSpaet[id]=1;nfZu();openModal(id,true);return;}
     a.statt=v;
     if(v==='ja'){N.fest=true;N.i=-1;return nfWeiter();}
     const E=nfEnt(d),zur=N.zurueck,id=N.id;nfZu(); // verschoben / ausgefallen → das bekannte Fenster „neuer Termin?" samt Wochenplan-Vermerk
