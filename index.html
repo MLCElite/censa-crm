@@ -623,8 +623,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ==== FIREBASE-KONFIGURATION: Werte aus der Firebase-Konsole hier einsetzen ==== */
 const FIREBASE_CONFIG={
@@ -637,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AB";
+const APP_VERSION="19.12-AC";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -791,6 +789,8 @@ async function aclAbgleich(force){ // läuft am Admin-Gerät: Zugriffslisten all
       const teil=todo.slice(i,i+400),b=fdb.batch();teil.forEach(x=>b.update(dealsCol.doc(x[0].id),{acl:x[1]}));
       try{await b.commit();teil.forEach(x=>{x[0].acl=x[1];});n+=teil.length;}catch(e){fehler++;}
     }
+    // v19.12-AC: Der Start wartet nicht mehr auf die Einstellungen – ist „aktiv seit" hier noch unbekannt, erst am Server nachsehen (nie ein bestehendes Datum überschreiben)
+    if(!fehler&&!ACL_STAND){try{const sv=await fdb.collection('meta').doc('settings').get({source:'server'}),sx=(sv.exists&&sv.data())||{};if(sx.aclStand)ACL_STAND=sx.aclStand;}catch(e){fehler++;}}
     if(!fehler){
       __aclHash=h;
       const st={aclStand:ACL_STAND||new Date().toISOString(),aclAbgleich:new Date().toISOString(),aclAnz:state.deals.filter(d=>(d.acl||[]).length).length};
@@ -3893,9 +3893,27 @@ const ANSTALTEN=[
  {n:'s-Wohnfinanz',m:'',vnr:'71076',rx:/s[- ]?wohnfinanz/i},
  {n:'Wiener Verein',m:'',vnr:'097005G5',rx:/wiener ?verein/i}
 ];
+/* v19.12-AC (Melanie 6.12.: „Punkt 1 und 2"): Die beiden PDF-Bausteine (lesen / erstellen) werden nicht mehr bei jedem Start
+   geladen, sondern erst, wenn jemand etwas hochlädt. Schon beim Antippen des Hochlade-Bereichs wird im Hintergrund vorgeladen. */
+const LIB_PDFLESEN='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',LIB_PDFBAUEN='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const __libP={};
+function libLaden(url,da){ // → Promise<true|false>; lädt einen Baustein einmal nach, bei Fehlschlag darf später erneut versucht werden
+  try{if(da())return Promise.resolve(true);}catch(e){}
+  if(__libP[url])return __libP[url];
+  return __libP[url]=new Promise(res=>{
+    let fertig=false;const ende=ok=>{if(fertig)return;fertig=true;clearTimeout(zeit);if(!ok){delete __libP[url];try{el.remove();}catch(e){}}res(ok);};
+    const el=document.createElement('script');el.src=url;el.async=true;
+    el.onload=()=>{let ok=false;try{ok=!!da();}catch(e){}ende(ok);};el.onerror=()=>ende(false);
+    const zeit=setTimeout(()=>ende(false),20000);
+    document.head.appendChild(el);
+  });
+}
+function pdfLibsVorladen(){libLaden(LIB_PDFLESEN,()=>window.pdfjsLib);libLaden(LIB_PDFBAUEN,()=>window.jspdf&&window.jspdf.jsPDF);}
+document.addEventListener('pointerdown',e=>{try{const t=e.target;if(!t||!t.closest)return;const l=t.closest('label[for]'),zi=l&&document.getElementById(l.htmlFor);
+  if(t.closest('#m-analysesec,#nf-hoch,input[type="file"]')||(zi&&zi.type==='file'))pdfLibsVorladen();}catch(err){}},{capture:true,passive:true});
 async function pdfText(file){ // PDF im Browser lesen (pdf.js); Foto-Scans haben keinen Text -> ''
   try{
-    if(!window.pdfjsLib)return '';
+    if(!(await libLaden(LIB_PDFLESEN,()=>window.pdfjsLib)))return '';
     pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let t='';
@@ -4047,7 +4065,9 @@ function bildZuCanvas(f,maxSeite){
     i.onerror=e=>{URL.revokeObjectURL(url);rej(e);};i.src=url;});
 }
 async function scansZuPdf(files){ // Scans/Fotos zu EINEM PDF bündeln; Scan-Seiten füllen das Blatt, Hoch-/Querformat je Seite
-  const lib=window.jspdf&&window.jspdf.jsPDF;if(!lib||!files.length)return null;
+  if(!files.length)return null;
+  if(!(await libLaden(LIB_PDFBAUEN,()=>window.jspdf&&window.jspdf.jsPDF))){toast('PDF-Baustein konnte nicht geladen werden – die Fotos werden einzeln hochgeladen');return null;}
+  const lib=window.jspdf.jsPDF;
   try{
     let pdf=null;
     for(const f of files){
@@ -9617,8 +9637,16 @@ lsLoad();render();
       matchMe();
       const istChef=TEAM.length===0||hasRole(ME,'admin');
       let aclAn=false;
-      try{const st0=await fs.collection('meta').doc('settings').get();const sd=(st0.exists&&st0.data())||{};ACL_STAND=sd.aclStand||'';ACL_ANZ=sd.aclAnz||0;aclAn=!!ACL_STAND;}catch(e){}
-      lz('Einstellungen geladen','vom Server');
+      /* v19.12-AC: Die Einstellungen kommen zuerst aus dem Gerätespeicher. Auf den Server gewartet wird nur noch, wenn ein
+         Geschäftspartner-Gerät dort (noch) nicht stehen hat, dass die Zugriffslisten aktiv sind – diese Auskunft entscheidet,
+         ob nur die eigenen Kunden geholt werden, und darf nicht geraten werden. Admins laden ohnehin alles und warten nie;
+         den frischen Stand liefert danach der Live-Abgleich der Einstellungen (weiter unten). */
+      const setRef=fs.collection('meta').doc('settings'),setLesen=sn=>{const sd=(sn&&sn.exists&&sn.data())||{};if(sd.aclStand){ACL_STAND=sd.aclStand;ACL_ANZ=sd.aclAnz||0;}aclAn=!!ACL_STAND;};
+      let setWoher='vom Gerät';ACL_STAND='';ACL_ANZ=0;
+      try{setLesen(await setRef.get({source:'cache'}));}catch(e){setWoher='';}
+      if(!aclAn&&!istChef){try{setLesen(await setRef.get());setWoher='vom Server';}catch(e){}}
+      else if(!setWoher)setWoher='nicht abgewartet – kommt mit dem Live-Abgleich';
+      lz('Einstellungen geladen',setWoher||'nicht erreichbar');
       const nurEigene=!istChef&&aclAn&&!!meMail; // v19.12-G: nur die eigenen Kunden aus der Datenbank holen
       const dealsQ=()=>nurEigene?dealsCol.where('acl','array-contains',meMail):dealsCol;
       window.__aclModus=nurEigene?meMail:'';
@@ -9694,7 +9722,7 @@ lsLoad();render();
       if(window.__setUnsub){try{window.__setUnsub();}catch(e){}}
       window.__setUnsub=fs.collection('meta').doc('settings').onSnapshot(s=>{
         try{const wn=s.exists?(s.data()||{}).wgNamen:undefined;if(wn!==undefined){wgNamenSetzen(wn);try{localStorage.setItem('censa_wg_namen',wn||'');}catch(e){}}}catch(e){}
-        try{const sd2=(s.exists&&s.data())||{};if(sd2.aclStand){ACL_STAND=sd2.aclStand;ACL_ANZ=sd2.aclAnz||0;}}catch(e){}
+        try{const sd2=(s.exists&&s.data())||{};if(sd2.aclStand){const neuA=ACL_STAND!==sd2.aclStand;ACL_STAND=sd2.aclStand;ACL_ANZ=sd2.aclAnz||0;if(neuA&&isAdmin())markDirty('steuerung');}}catch(e){}
         const v=(s.exists&&(s.data()||{}).vmMail)||'';
         if(v){VM_MAIL=v;try{localStorage.setItem('censa_vm_mail',v);}catch(e){}}
       },err=>{});
