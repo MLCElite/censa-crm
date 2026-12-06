@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-X";
+const APP_VERSION="19.12-Y";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -2695,7 +2695,7 @@ function tagesPanel(){
   const zeile=o=>{
     const s3=ST[o.status||''];
     const kn=o.ent?['done','moved','cancelled'].map(k=>`<button type="button" class="mini-btn" data-tt="${o._i}|${k}" title="${ST[k][0].slice(2)}" style="padding:2px 8px${o.status===k?';background:'+ST[k][1]+';color:#fff;border-color:'+ST[k][1]:''}">${ST[k][0].slice(0,1)}</button>`).join(''):'';
-    return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:6px 10px"><b class="tnum" style="min-width:42px">${esc(o.zeit||'—')}</b><span style="background:${WARTC[o.art]||'var(--ink-3)'};color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;min-width:34px;text-align:center">${esc(o.art)}</span><span class="gn" style="flex:2;min-width:150px">${esc(o.kunde)}${o.mgt?` <span style="font-weight:500;color:var(--ink-3)">· 🤝 mit ${esc(o.mgt)}</span>`:''}</span><span class="ph" style="font-weight:700;color:${s3[1]};white-space:nowrap">${s3[0]}</span><span class="ph" style="flex:3;min-width:190px;white-space:normal;color:${FC[o.folge.lvl]};font-weight:${o.folge.lvl==='bad'?700:500}">${esc(o.folge.txt)}</span><span style="display:inline-flex;gap:4px;margin-left:auto">${kn}${o.d?`<button type="button" class="mini-btn" data-ttl="${esc(o.d.id)}" style="padding:2px 8px">Kunde</button>`:((GP_ART[o.art]&&gpFuerName(o.kunde))?`<button type="button" class="mini-btn" data-gpkauf="${esc(gpFuerName(o.kunde).id)}" style="padding:2px 8px">👥 GP-Karte</button>`:'')}</span></div>`;
+    return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:6px 10px"><b class="tnum" style="min-width:42px">${esc(o.zeit||'—')}</b><span style="background:${WARTC[o.art]||'var(--ink-3)'};color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;min-width:34px;text-align:center">${esc(o.art)}</span><span class="gn"${o.d?` data-ttl="${esc(o.d.id)}" title="Antippen öffnet den Kunden"`:''} style="flex:2;min-width:150px${o.d?';cursor:pointer':''}">${esc(o.kunde)}${o.mgt?` <span style="font-weight:500;color:var(--ink-3)">· 🤝 mit ${esc(o.mgt)}</span>`:''}</span><span class="ph" style="font-weight:700;color:${s3[1]};white-space:nowrap">${s3[0]}</span><span class="ph" style="flex:3;min-width:190px;white-space:normal;color:${FC[o.folge.lvl]};font-weight:${o.folge.lvl==='bad'?700:500}">${esc(o.folge.txt)}</span><span style="display:inline-flex;gap:4px;margin-left:auto">${kn}${(()=>{let fr=false;try{fr=!!(o.d&&o.art==='AG'&&o.q!=='verlauf'&&nfDarf(o.d));}catch(x){}return fr?`<button type="button" class="mini-btn" data-nfs="${esc(o.d.id)}" title="Startet die Fragen nach der Analyse – auch wenn noch kein Analyst eingetragen ist" style="padding:2px 8px;border-color:var(--brand);background:var(--brand);color:#fff;font-weight:800">📝 Fragen</button>`:'';})()}${o.d?`<button type="button" class="mini-btn" data-ttl="${esc(o.d.id)}" style="padding:2px 8px">Kunde</button>`:((GP_ART[o.art]&&gpFuerName(o.kunde))?`<button type="button" class="mini-btn" data-gpkauf="${esc(gpFuerName(o.kunde).id)}" style="padding:2px 8px">👥 GP-Karte</button>`:'')}</span></div>`;
   };
   return `<div class="panel" style="border-color:var(--brand)" id="ttPanel"><h3>📆 Termine des Teams – ${titel}, ${WG_TAGE[T.ti]} ${fmtDM(T.tag)} <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— zum Durchgehen am Abend: Was hat stattgefunden, was wurde verschoben, was ist nachgetragen?</span></h3>
     <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 10px">
@@ -2849,6 +2849,7 @@ function renderSteuerung(){
   }));
   host.querySelectorAll('[data-ttnav]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.ttnav;__ttOff=v===0?0:__ttOff+v;renderSteuerung();const el=document.getElementById('ttPanel');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});}));
   host.querySelectorAll('[data-ttl]').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.ttl)));
+  host.querySelectorAll('#ttPanel [data-nfs]').forEach(b=>b.addEventListener('click',()=>nachFragen(b.dataset.nfs,{zurueck:true}))); // v19.12-Y: Fragen nach der Analyse direkt aus „Termine des Teams"
   host.querySelectorAll('[data-tt]').forEach(b=>b.addEventListener('click',async()=>{
     const p2=b.dataset.tt.split('|'),o=(window.__ttList||[])[+p2[0]];if(!o||!o.ent)return;
     if(MODE!=='db'||!wocheCol){toast('Nur online möglich');return;}
