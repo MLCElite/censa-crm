@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-S";
+const APP_VERSION="19.12-T";
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -3409,7 +3409,8 @@ function openTodo(force){
     ${isAdmin()?wgTodoHtml():''}
     ${(()=>{if(!hasRole(ME,'admin'))return '';const L=bogenOffen(),w=bogenWartend().length;if(!L.length&&!w)return '';
       return `<div class="ehgt" style="margin-top:14px">📝 Neue Bewerbungsbögen: <span style="color:var(--brand-ink)">${L.length+w}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— noch nicht von dir bearbeitet</span></div>${L.slice(0,12).map(d=>`<div class="ehrow"><b>${esc(fmtDM(new Date(d.bogen.ts)))}</b><span class="nm">${esc(d.name||'—')} ${bogenFarben(d.bogen.p||{}).map(x=>GPK_PUNKT[x]).join('')}</span><button class="mini-btn" data-gpkauf="${esc(d.id)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button></div>`).join('')}${w?`<div class="ehrow"><span class="nm">${w} ${w===1?'Bogen wartet':'Bögen warten'} noch auf das Einsortieren</span><button class="mini-btn" id="bogenJetzt">↻ Jetzt einsortieren</button></div>`:''}`;})()}
-    ${(()=>{const zeile=e=>`<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm">${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${e.dealId?`<button class="mini-btn" data-tdl="${esc(e.dealId)}">Lead</button>`:((e.gpId&&isAdmin())?`<button class="mini-btn" data-gpkauf="${esc(e.gpId)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button>`:'')}</div>`;
+    ${(()=>{const zeile=e=>{const kid=e.dealId||e.leadId||'',kd=kid?state.deals.find(x=>x.id===kid):null;let fr=false;try{fr=!!(kd&&e.art==='AG'&&nfAuto(kd));}catch(x){}
+        return `<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm"${kd?` data-tdl="${esc(kid)}" style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px" title="Antippen öffnet den Kunden"`:''}>${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${kd?(fr?`<button class="mini-btn" data-tdl="${esc(kid)}" style="border-color:var(--brand);background:var(--brand);color:#fff;font-weight:800">📝 Fragen</button>`:`<button class="mini-btn" data-tdl="${esc(kid)}">Kunde</button>`):((e.gpId&&isAdmin())?`<button class="mini-btn" data-gpkauf="${esc(e.gpId)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">👥 GP-Karte</button>`:'')}</div>`;};
       const morgen=termineAm(1);
       return (heute.length?`<div class="ehgt" style="margin-top:14px">📅 Deine Termine heute</div>${heute.map(zeile).join('')}`:'')
         +(morgen.length?`<div class="ehgt" style="margin-top:14px">📅 Morgen</div>${morgen.map(zeile).join('')}`:'');})()}
@@ -7630,13 +7631,17 @@ function nfZeit(s){ // Termin-Text → Date (ohne den „nächstes Jahr"-Sprung)
   return new Date(y,mo,da,m[4]!=null?parseInt(m[4],10):9,m[5]!=null?parseInt(m[5],10):0);
 }
 function nfSchon(d){const ag=(d.datumAG||'').trim();return !!(d.nachAG&&d.nachAG.fertig&&d.nachAG.ag===ag);}
-function nfFaellig(d){ // Analyse ist vorbei (Beginn + 1,5 Std.), die Fragen sind noch nicht durchgeklickt
+const __nfSpaet={}; // „Termin läuft noch" angetippt → in den ersten 90 Min. nicht noch einmal von selbst aufgehen
+function nfAlter(d){const dt=nfZeit((d&&d.datumAG||'').trim());return dt?Date.now()-dt.getTime():-1;} // ms seit Terminbeginn
+function nfLaeuftEvtl(d){const a=nfAlter(d);return a>=0&&a<90*60000;}
+function nfAuto(d){return nfFaellig(d)&&nfMeins(d)&&!(__nfSpaet[d.id]&&nfLaeuftEvtl(d));} // geht beim Öffnen des Kunden von selbst auf
+function nfFaellig(d){ // Analysetermin hat begonnen (v19.12-T: ab Beginn, nicht erst 1,5 Std. später), die Fragen sind noch nicht durchgeklickt
   if(!d||d.status!=='open'||d.geprueft===false||(d.gp&&!d.gpKunde))return false;
   const ag=(d.datumAG||'').trim();if(!ag||nfSchon(d))return false;
   if((d.bgDone||[]).length||STAGES.indexOf(d.stage)>=5)return false; // die Beratung läuft schon
   const dt=nfZeit(ag);if(!dt)return false;
   const alt=Date.now()-dt.getTime();
-  return dt.getTime()>=NF_START&&alt>=90*60000&&alt<NF_TAGE*86400000;
+  return dt.getTime()>=NF_START&&alt>=0&&alt<NF_TAGE*86400000;
 }
 function nfMeins(d){ // hatte die angemeldete Person diesen Termin? (Analyst oder MGT-Begleitung; ohne Analyst: jeder Analyst)
   const me=chatName(),pn=me?personNames(me):[],hit=x=>!!x&&pn.includes((x||'').trim().toLowerCase()),an=(d.analyst||'').trim();
@@ -7753,8 +7758,9 @@ function nfZeichnen(){
   const adrIn=o=>inp('nf-in','text',o.strasse,'Straße + Nr.')+`<div style="display:grid;grid-template-columns:1fr 2fr;gap:8px">${inp('nf-in2','text',o.plz,'PLZ','inputmode="numeric"')}${inp('nf-in3','text',o.ort,'Ort')}</div>`;
   let frage='',hinweis='',body='';
   if(k==='statt'){
-    frage='Hat die Analyse stattgefunden?';hinweis=ag?'Termin war: '+esc(ag):'';
-    body=B('ja','✔ Ja','gut')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen');
+    const lf=nfLaeuftEvtl(d); // Termin hat erst vor Kurzem begonnen → vielleicht sitzt man noch beim Kunden
+    frage=lf?'Ist die Analyse schon vorbei?':'Hat die Analyse stattgefunden?';hinweis=ag?'Termin: '+esc(ag):'';
+    body=B('ja',lf?'✔ Ja, ist vorbei':'✔ Ja','gut')+(lf?B('laeuft','⏳ Läuft noch – nur den Kunden öffnen'):'')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen');
   }else if(k==='kontakt'){
     const R=nfKontakt(d,a);
     if(N.sub.indexOf('k:')===0){
@@ -8017,6 +8023,7 @@ document.addEventListener('click',async e=>{
   const b=t.closest('[data-nf]');if(!b)return;
   const S=nfSchritte(d,N.a),k=S[N.i],v=b.dataset.nf,a=N.a;
   if(k==='statt'){
+    if(v==='laeuft'){const id=N.id;__nfSpaet[id]=1;nfZu();openModal(id,true);return;}
     a.statt=v;
     if(v==='ja'){N.fest=true;N.i=-1;return nfWeiter();}
     const E=nfEnt(d),zur=N.zurueck,id=N.id;nfZu(); // verschoben / ausgefallen → das bekannte Fenster „neuer Termin?" samt Wochenplan-Vermerk
@@ -8124,7 +8131,7 @@ function openModal(id,ganz){
   if(id&&!d){toast('Lead nicht gefunden oder für dich nicht sichtbar');return;}
   if(id&&__nf&&__nf.id===id){ // Fragen nach der Analyse laufen gerade (v19.12-Q): Fenster wurde z. B. nach „Abgeben" neu aufgebaut → Hochlade-Bereich wieder in die Fragen holen
     if(!__nf.selbst){const N0=__nf;setTimeout(()=>{if(__nf===N0){N0.anSec=document.querySelector('#modal #m-analysesec');nfZeichnen();}},0);}
-  }else if(id&&!ganz&&nfFaellig(d)&&nfMeins(d)){nachFragen(id,{zurueck:true});return;} // Termin ist vorbei → zuerst die Fragen, egal von wo der Kunde geöffnet wird
+  }else if(id&&!ganz&&nfAuto(d)){nachFragen(id,{zurueck:true});return;} // Termin ist vorbei → zuerst die Fragen, egal von wo der Kunde geöffnet wird
   editId=id;
   const isNew=!id;
   window.__modalDeal=d;window.__noteWeg={};
