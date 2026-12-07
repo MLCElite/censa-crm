@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AF";
+const APP_VERSION="19.12-AG";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -2761,7 +2761,7 @@ function tagesPanel(){
   const T=ttTag(__ttOff);
   if(MODE==='db'&&wocheCol&&!WCACHE[T.wk]&&WOCHE_WK!==T.wk&&!__ttGeladen[T.wk]){ // andere Woche (z. B. gestern am Montag): einmal nachladen
     __ttGeladen[T.wk]=1;
-    wocheCol.where('wk','==',T.wk).limit(600).get().then(s2=>{WCACHE[T.wk]=s2.docs.map(x=>{const o=Object.assign({},x.data());o._id=x.id;return o;});renderSteuerung();}).catch(()=>{});
+    wocheCol.where('wk','==',T.wk).limit(1500).get().then(s2=>{WCACHE[T.wk]=s2.docs.map(x=>{const o=Object.assign({},x.data());o._id=x.id;return o;});renderSteuerung();}).catch(()=>{});
   }
   const L=tagesTermine(__ttOff);window.__ttList=L;
   const z=k=>L.filter(o=>o.status===k).length;
@@ -2865,7 +2865,6 @@ function renderSteuerung(){
     ${(MODE==='db'&&hasRole(ME,'admin'))?aclPanel():''}
     ${isAdmin()?liPanel():''}
     ${buchPanel()}
-    ${adrPanel()}
     <div class="panel" style="border-color:var(--brand)"><h3>📋 Tages-Dispo – Termine zuordnen <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— am Tagesende neue Termine dem passenden Mitarbeiter zuweisen; die Person sieht es sofort in ihrer Liste und im Chat</span></h3>
       ${dispoA.length?`<div class="ehgt" style="margin:2px 0 6px">Analysen ohne Analyst (${dispoA.length})</div>${dispoBlock(dispoA,'analyst',anNames)}`:''}
       ${handover.length?`<div class="ehgt" style="margin:12px 0 6px">Beratungen – übergabereif, ohne Berater (${handover.length})</div>${dispoBlock(handover,'berater',beNames)}`:''}
@@ -2899,7 +2898,6 @@ function renderSteuerung(){
         ${names.map(n=>{const p=per[n]||{logins:0,days:{},last:''};const c=call[n]||{n:0,term:0,min:0};const mem=TEAM.find(x=>x.name===n);return `<tr style="cursor:default"><td><b>${esc(n)}</b></td><td>${esc(mem?mem.rolle:'—')}</td><td>${fmtLast(p.last)}</td><td class="tnum">${Object.keys(p.days).length}</td><td class="tnum">${p.logins}</td><td class="tnum">${c.n}</td><td class="tnum">${c.term}</td><td class="tnum">${Math.round(c.min)}</td></tr>`;}).join('')}
         </tbody></table></div></div>`;
     })()}
-    ${zvgPanel()}
     ${baumPanel()}
     ${unterlagenPanel()}
     ${teamPanel()}
@@ -2996,12 +2994,6 @@ function renderSteuerung(){
     const id=b.dataset.ehgbook;
     const dEl=host.querySelector('input[data-ehgd="'+id+'"]'),zEl=host.querySelector('select[data-ehgz="'+id+'"]');
     ehgBook(id,dEl?dEl.value:'',zEl?zEl.value:'');
-  }));
-  host.querySelectorAll('[data-zvgbook]').forEach(b=>b.addEventListener('click',()=>{
-    const id=b.dataset.zvgbook;
-    const dEl=host.querySelector('input[data-zvgd="'+id+'"]'),zEl=host.querySelector('select[data-zvgz="'+id+'"]');
-    const aEl=host.querySelector('input[data-zvga="'+id+'"]'),eEl=host.querySelector('input[data-zvge="'+id+'"]'),tEl=host.querySelector('input[data-zvgt="'+id+'"]');
-    zvgBook(id,dEl?dEl.value:'',zEl?zEl.value:'',aEl?aEl.value.trim():'',eEl?eEl.value.trim():'',tEl?tEl.value.trim():'');
   }));
   const sr=host.querySelector('#statReset');
   if(sr)sr.addEventListener('click',async()=>{
@@ -3137,6 +3129,8 @@ function wireTeamPanel(host){
     if(wgT!==''&&wgZ){mem.wgTag=+wgT;mem.wgZeit=wgZ;}
     const alt0=TM_EDIT?TEAM.find(x=>x.id===TM_EDIT):null;
     if(alt0&&alt0.tg)mem.tg=alt0.tg; // Telegram-Verknüpfung beim Bearbeiten behalten
+    const gk=((host.querySelector('#tmGkal')||{}).value||'').trim().toLowerCase();if(/^\S+@\S+\.\S+$/.test(gk)&&gk!==email)mem.gkal=gk;
+    if(alt0){const FORM=['id','name','rolle','email','tel','alias','wgTag','wgZeit','tg','wgSent','fk','gkal'];Object.keys(alt0).forEach(k=>{if(!FORM.includes(k)&&!(k in mem)&&k.charAt(0)!=='_'&&alt0[k]!==undefined)mem[k]=alt0[k];});} // Ziele, Gesprächstermine usw. bleiben erhalten
     if(alt0&&alt0.wgSent&&mem.wgTag===alt0.wgTag&&mem.wgZeit===alt0.wgZeit)mem.wgSent=alt0.wgSent;
     const fkEl=host.querySelector('#tmFk');mem.fk=fkEl?((fkEl.value||'').trim()===name?'':(fkEl.value||'').trim()):''; // direkte Führungskraft (nie sich selbst)
     const war=!!TM_EDIT;
@@ -3558,7 +3552,7 @@ async function loadWoche(wk){
   WOCHE_WK=wk;
   if(MODE!=='db'||!wocheCol){WOCHE=[];return;}
   try{
-    const s=await wocheCol.where('wk','==',wk).limit(600).get();
+    const s=await wocheCol.where('wk','==',wk).limit(1500).get();
     WOCHE=s.docs.map(x=>{const o=Object.assign({},x.data());o._id=x.id;return o;});
   }catch(e){WOCHE=[];toast('Wochenplan konnte nicht geladen werden'+(e&&e.code?' ('+e.code+')':''));}
   if(!WLIVE[wk])WCACHE[wk]=WOCHE;
@@ -3577,7 +3571,7 @@ function wochePreload(){ // beim Anmelden: diese + nächste Woche mitlesen (live
         if(h&&/Deine offenen Aufgaben/.test(h.textContent)&&document.getElementById('ov').classList.contains('show')&&termineSig()!==vorher)openTodo(true);}catch(e){}
     };
     try{
-      const q=wocheCol.where('wk','==',wk).limit(600);
+      const q=wocheCol.where('wk','==',wk).limit(1500);
       if(q.onSnapshot){WLIVE[wk]=q.onSnapshot(neu,()=>{WLIVE[wk]=null;});}
       else q.get().then(neu).catch(()=>{});
     }catch(e){}
@@ -3756,23 +3750,29 @@ function gisLoad(){
   });
   return __gisReady;
 }
+function gKey(n){return 'censa_'+n+'_'+((ME&&ME.id)||'x');}
+function gHint(){try{const h=localStorage.getItem(gKey('gcal_hint'))||'';return /^\S+@\S+\.\S+$/.test(h)?{login_hint:h}:{};}catch(e){return {};}} // Google weiß dann gleich, welches Konto – keine Konto-Auswahl mehr
+function gcalWar(){try{return localStorage.getItem(gKey('gcal_war'))==='1';}catch(e){return false;}}
+function gcalTokWeg(){__gcalTok=null;__gcalExp=0;try{localStorage.removeItem('censa_tok_gcal');}catch(e){}try{updateTodoBadge();}catch(e){}}
 function gcalToken(){
   return new Promise((res,rej)=>{
     if(__gcalTok&&Date.now()<__gcalExp-60000)return res(__gcalTok);
-    gisLoad().then(()=>{
+    const los=()=>{
       try{
-        const tc=google.accounts.oauth2.initTokenClient({
+        const tc=google.accounts.oauth2.initTokenClient(Object.assign({
           client_id:GCAL_CLIENT_ID,
           scope:'https://www.googleapis.com/auth/calendar.events',
           callback:r=>{
-            if(r&&r.access_token){__gcalTok=r.access_token;__gcalExp=Date.now()+((r.expires_in||3300)*1000);tokSave('gcal',__gcalTok,__gcalExp);res(__gcalTok);}
+            if(r&&r.access_token){__gcalTok=r.access_token;__gcalExp=Date.now()+((r.expires_in||3300)*1000);tokSave('gcal',__gcalTok,__gcalExp);try{localStorage.setItem(gKey('gcal_war'),'1');}catch(_){}res(__gcalTok);}
             else rej(new Error('Keine Freigabe erhalten'));
           },
           error_callback:e=>rej(new Error(e&&(e.type==='popup_closed'||e.type==='popup_failed_to_open')?'Google-Fenster geschlossen oder blockiert – bitte Popups für diese Seite erlauben und einfach NOCH EINMAL drücken':'Google-Anmeldung fehlgeschlagen'))
-        });
+        },gHint()));
         tc.requestAccessToken({prompt:''});
       }catch(e){rej(e);}
-    },rej);
+    };
+    if(window.google&&google.accounts&&google.accounts.oauth2)los(); // sofort – das Google-Fenster muss noch im selben Tipp aufgehen
+    else gisLoad().then(los,rej);
   });
 }
 /* ---------- Google Drive (Analyse-Abgabe): eigener Scope, eigenes Token ---------- */
@@ -3783,7 +3783,7 @@ function driveToken(){
     gisLoad().then(()=>{
       try{
         const tc=google.accounts.oauth2.initTokenClient({
-          client_id:GCAL_CLIENT_ID,
+          ...gHint(),client_id:GCAL_CLIENT_ID,
           scope:'https://www.googleapis.com/auth/drive.file',
           callback:r=>{
             if(r&&r.access_token){__drvTok=r.access_token;__drvExp=Date.now()+((r.expires_in||3300)*1000);tokSave('drive',__drvTok,__drvExp);res(__drvTok);}
@@ -4240,7 +4240,7 @@ function gmailToken(){ // eigene Freigabe nur für „Entwürfe anlegen" (gmail.
     gisLoad().then(()=>{
       try{
         const tc=google.accounts.oauth2.initTokenClient({
-          client_id:GCAL_CLIENT_ID,
+          ...gHint(),client_id:GCAL_CLIENT_ID,
           scope:'https://www.googleapis.com/auth/gmail.compose',
           callback:r=>{
             if(r&&r.access_token){__gmTok=r.access_token;__gmExp=Date.now()+((r.expires_in||3300)*1000);tokSave('gmail',__gmTok,__gmExp);res(__gmTok);}
@@ -4713,24 +4713,43 @@ async function wLeadAusKalender(ent,start,wk){
   toast('✅ Lead „'+kunde+'" angelegt – bitte Telefon, E-Mail und Adresse ergänzen');
   openModal(d.id);
 }
-async function gcalSync(start,wk,person){
-  if(!GCAL_CLIENT_ID){toast('Google-Kalender-Sync ist noch nicht eingerichtet');return;}
-  if(MODE!=='db'||!wocheCol){toast('Nur online möglich');return;}
-  let tok;
-  try{tok=await gcalToken();}catch(e){toast(e&&e.message?e.message:'Google-Verbindung fehlgeschlagen');return;}
-  __gcalLast[wk]=Date.now();
-  const end=new Date(start.getTime()+7*86400000);
-  let items=[];
+let __gkalVersucht=false;
+function gcalHintLernen(j){ // eigene Google-Adresse aus dem eigenen Kalender ablesen: für die stille Verlängerung und für die Freigabe-Anleitung
   try{
-    const u='https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250'+
-      '&timeMin='+encodeURIComponent(start.toISOString())+'&timeMax='+encodeURIComponent(end.toISOString());
-    const r=await fetch(u,{headers:{Authorization:'Bearer '+tok}});
-    if(r.status===401||r.status===403){__gcalTok=null;toast('Google-Zugriff abgelaufen – bitte noch einmal auf 📅 Google-Sync klicken');return;}
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    items=(await r.json()).items||[];
-  }catch(e){toast('Kalender konnte nicht gelesen werden'+(e&&e.message?' ('+e.message+')':''));return;}
-  const batch=firebase.firestore().batch();
-  const seen=new Set();let n=0;
+    let a='';
+    for(const ev of (j.items||[])){const c=[ev.creator,ev.organizer].concat(ev.attendees||[]).find(p=>p&&p.self&&/^\S+@\S+\.\S+$/.test(p.email||'')&&!/calendar\.google\.com$/i.test(p.email));if(c){a=c.email;break;}}
+    if(!a&&/^\S+@\S+\.\S+$/.test(j.summary||''))a=j.summary;
+    if(!a)return;a=a.toLowerCase();
+    if(localStorage.getItem(gKey('gcal_hint'))!==a)localStorage.setItem(gKey('gcal_hint'),a);
+    if(ME&&teamCol&&!__gkalVersucht&&(ME.email||'').toLowerCase()!==a&&(ME.gkal||'').toLowerCase()!==a){__gkalVersucht=true;ME.gkal=a;teamCol.doc(ME.id).update({gkal:a}).catch(()=>{});}
+  }catch(e){}
+}
+async function wocheListe(wk){ // was für diese Woche schon im Wochenplan steht (für den Abgleich – möglichst ohne neu zu laden)
+  if(WLIVE[wk]&&WCACHE[wk])return WCACHE[wk];
+  if(WOCHE_WK===wk)return WOCHE;
+  const s=await wocheCol.where('wk','==',wk).limit(1500).get();
+  return s.docs.map(x=>{const o=Object.assign({},x.data());o._id=x.id;return o;});
+}
+/* Eine Woche aus einem Google-Kalender in den Wochenplan abgleichen. calId 'primary' = der eigene Kalender,
+   sonst die Adresse eines Teammitglieds, das seinen Kalender freigegeben hat (fremd=true).
+   Geschrieben wird nur, was sich wirklich geändert hat – so kann der Abgleich still im Hintergrund laufen. */
+async function gcalWoche(tok,calId,start,wk,person,fremd){
+  const end=new Date(start.getTime()+7*86400000);
+  const u='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(calId)+'/events?singleEvents=true&orderBy=startTime&maxResults=250'+
+    '&timeMin='+encodeURIComponent(start.toISOString())+'&timeMax='+encodeURIComponent(end.toISOString());
+  const r=await fetch(u,{headers:{Authorization:'Bearer '+tok}});
+  if(r.status===401)return {ok:false,grund:'token'};
+  if(r.status===403||r.status===404){
+    if(!fremd)return {ok:false,grund:'token'};
+    let txt='';try{txt=JSON.stringify(await r.json());}catch(e){}
+    return {ok:false,grund:/rateLimit|quota/i.test(txt)?'spaeter':'keine'};
+  }
+  if(!r.ok)return {ok:false,grund:'HTTP '+r.status};
+  const j=await r.json(),items=j.items||[];
+  if(fremd&&j.accessRole==='freeBusyReader')return {ok:false,grund:'nurfrei'};
+  if(!fremd)gcalHintLernen(j);
+  const vorh=await wocheListe(wk),alt={};vorh.forEach(x=>{alt[x._id]=x;});
+  const setzen=[],weg=[],seen=new Set();let n=0;
   items.forEach(ev=>{
     if(!ev||ev.status==='cancelled')return;
     const t=(ev.summary||'').trim();
@@ -4742,24 +4761,198 @@ async function gcalSync(start,wk,person){
     const tag=Math.round((day-start)/86400000);
     if(tag<0||tag>6)return;
     const id=('g'+wk+'_'+(ev.id||'')+'_'+person).replace(/[^0-9A-Za-z_-]/g,'').slice(0,140);
-    seen.add(id);
-    const pa=gcalArt(t);
-    const doc={wk,name:person,tag,zeit:hasTime?(calPad(dt.getHours())+':'+calPad(dt.getMinutes())):'',art:pa.art,kunde:pa.rest||t||'Termin',ort:ev.location||'',status:'',gcal:true,ts:new Date().toISOString()};
-    const old=WOCHE.find(x=>x._id===id);
-    if(old)doc.status=old.status||'';
-    batch.set(wocheCol.doc(id),doc);
-    const i=WOCHE.findIndex(x=>x._id===id);
-    if(i>=0)WOCHE[i]=Object.assign({_id:id},doc);else WOCHE.push(Object.assign({_id:id},doc));
-    n++;
+    seen.add(id);n++;
+    const old=alt[id],zeit=hasTime?(calPad(dt.getHours())+':'+calPad(dt.getMinutes())):'';
+    let doc;
+    if(fremd&&!t){ // als „privat" markierter Termin: über die Freigabe kommt kein Titel – einen vorhandenen Eintrag nicht überschreiben
+      if(old){if(old.tag===tag&&(old.zeit||'')===zeit)return;doc=Object.assign({},old,{tag,zeit,ts:new Date().toISOString()});delete doc._id;}
+      else doc={wk,name:person,tag,zeit,art:'PRIVAT',kunde:'Termin (privat)',ort:'',status:'',gcal:true,ts:new Date().toISOString()};
+    }else{
+      const pa=gcalArt(t);
+      doc={wk,name:person,tag,zeit,art:pa.art,kunde:pa.rest||t||'Termin',ort:ev.location||'',status:old?(old.status||''):'',gcal:true,ts:new Date().toISOString()};
+      if(old&&old.gcal&&old.tag===tag&&(old.zeit||'')===zeit&&old.art===doc.art&&old.kunde===doc.kunde&&(old.ort||'')===doc.ort)return; // unverändert → nichts schreiben
+    }
+    setzen.push([id,doc]);
   });
   // im Google Kalender gelöschte/verschobene Termine auch hier entfernen
-  WOCHE.filter(e=>e.gcal&&e.wk===wk&&nameEq(e.name,person)&&!seen.has(e._id)).forEach(e=>batch.delete(wocheCol.doc(e._id)));
-  WOCHE=WOCHE.filter(e=>!(e.gcal&&e.wk===wk&&nameEq(e.name,person)&&!seen.has(e._id)));
-  try{await batch.commit();}catch(e){toast('Speichern fehlgeschlagen');return;}
-  let nl=0;try{nl=await gcalLeadImport(tok,person);}catch(e){}
-  toast('Google Kalender: '+n+' Termin'+(n===1?'':'e')+' übernommen'+(nl?(' · '+(nl===1?'1 neuer Lead':nl+' neue Leads')+' angelegt'):''));
-  renderWoche();
+  vorh.forEach(e=>{if(e.gcal&&e.wk===wk&&nameEq(e.name,person)&&!seen.has(e._id))weg.push(e._id);});
+  const ops=setzen.map(x=>['s',x[0],x[1]]).concat(weg.map(x=>['d',x]));
+  try{
+    for(let i=0;i<ops.length;i+=400){
+      const batch=firebase.firestore().batch();
+      ops.slice(i,i+400).forEach(o=>{if(o[0]==='s')batch.set(wocheCol.doc(o[1]),o[2]);else batch.delete(wocheCol.doc(o[1]));});
+      await batch.commit();
+    }
+  }catch(e){return {ok:false,grund:'speichern'};}
+  const nach=L=>{setzen.forEach(x=>{const o=Object.assign({_id:x[0]},x[1]),i=L.findIndex(y=>y._id===x[0]);if(i>=0)L[i]=o;else L.push(o);});
+    weg.forEach(id=>{const i=L.findIndex(y=>y._id===id);if(i>=0)L.splice(i,1);});};
+  if(ops.length){if(WOCHE_WK===wk)nach(WOCHE);if(!WLIVE[wk]&&WCACHE[wk]&&WCACHE[wk]!==WOCHE)nach(WCACHE[wk]);}
+  return {ok:true,n,ge:ops.length};
 }
+async function gcalSync(start,wk,person){ // der Knopf „📅 Google-Sync" im Wochenplan
+  if(!GCAL_CLIENT_ID){toast('Google-Kalender-Sync ist noch nicht eingerichtet');return;}
+  if(MODE!=='db'||!wocheCol){toast('Nur online möglich');return;}
+  let tok;
+  try{tok=await gcalToken();}catch(e){toast(e&&e.message?e.message:'Google-Verbindung fehlgeschlagen');return;}
+  __gcalLast[wk]=Date.now();
+  let r;
+  try{r=await gcalWoche(tok,'primary',start,wk,person,false);}catch(e){toast('Kalender konnte nicht gelesen werden'+(e&&e.message?' ('+e.message+')':''));return;}
+  if(!r.ok){
+    if(r.grund==='token'){gcalTokWeg();toast('Google-Zugriff abgelaufen – bitte noch einmal auf 📅 Google-Sync klicken');}
+    else toast(r.grund==='speichern'?'Speichern fehlgeschlagen':'Kalender konnte nicht gelesen werden ('+r.grund+')');
+    return;
+  }
+  let nl=0;try{nl=await gcalLeadImport(tok,person);}catch(e){}
+  toast('Google Kalender: '+r.n+' Termin'+(r.n===1?'':'e')+' übernommen'+(nl?(' · '+(nl===1?'1 neuer Lead':nl+' neue Leads')+' angelegt'):''));
+  renderWoche();
+  setTimeout(()=>gcalAuto(true),1500); // nächste Woche und die freigegebenen Team-Kalender gleich mit
+}
+
+/* ---------- v19.12-AG: Google bleibt verbunden + Kalender des Teams automatisch ----------
+   Ohne eigenen Server gibt Google einer Web-App nur Zugänge für ~1 Stunde. Deshalb:
+   A) Still verlängern: War das Gerät schon einmal verbunden, holt der nächste Tipp im CRM den Zugang neu
+      (Google-Fenster blitzt kurz auf und schließt sich selbst) – kein Knopf, kein „neu anmelden".
+   B) Automatik: Solange das CRM offen ist, wird der eigene Kalender (diese + nächste Woche) alle 10 Min abgeglichen.
+   C) Kalender des Teams: Gibt ein Teammitglied seinen Google-Kalender für die Führungskraft frei, liest deren CRM
+      ihn direkt mit – unabhängig davon, ob das Teammitglied sein CRM öffnet oder „Google-Sync" drückt. */
+let GCAL_FREMD={};try{GCAL_FREMD=JSON.parse(localStorage.getItem('censa_gcal_fremd')||'{}')||{};}catch(e){GCAL_FREMD={};}
+function gcalFremdMerken(){try{localStorage.setItem('censa_gcal_fremd',JSON.stringify(GCAL_FREMD));}catch(e){}}
+function gcalAdr(m){const a=((m&&(m.gkal||m.email))||'').trim().toLowerCase();return /^\S+@\S+\.\S+$/.test(a)?a:'';}
+function gcalFremdListe(){const ich=chatName();return TEAM.filter(m=>(m.name||'').trim()&&!nameEq(m.name,ich)&&gcalAdr(m));}
+async function gcalFremdEiner(tok,m,wochen,sofort){
+  const adr=gcalAdr(m),st=GCAL_FREMD[m.id]||{};
+  if(!sofort&&st.ok===false&&st.adr===adr&&Date.now()-(st.ts||0)<3600000)return st; // ohne Freigabe nur 1× pro Stunde nachfragen
+  let n=0,ge=0,r=null;
+  for(const w of wochen){
+    try{r=await gcalWoche(tok,adr,w[0],w[1],m.name,true);}catch(e){r={ok:false,grund:'netz'};}
+    if(!r.ok)break;n+=r.n;ge+=r.ge;
+  }
+  if(!r)return st;
+  if(r.grund==='token')return r;
+  if((r.grund==='netz'||r.grund==='spaeter'||r.grund==='speichern')&&st.adr===adr)return Object.assign({ge},st); // kurzer Aussetzer: alten Stand behalten
+  GCAL_FREMD[m.id]={ok:!!r.ok,grund:r.ok?'':r.grund,ts:Date.now(),n,adr};
+  return Object.assign({ge},GCAL_FREMD[m.id]);
+}
+let __gcalAutoT=0,__gcalAutoLauf=false;
+async function gcalAuto(sofort){
+  if(!GCAL_CLIENT_ID||MODE!=='db'||!wocheCol||!ME||__gcalAutoLauf)return;
+  if(!gcalVerbunden())return; // abgelaufen → der nächste Tipp verlängert still (siehe unten)
+  if(!sofort&&(document.hidden||Date.now()-__gcalAutoT<9*60000))return;
+  __gcalAutoLauf=true;__gcalAutoT=Date.now();
+  let ge=0;
+  try{
+    const tok=__gcalTok,ich=chatName(),W=[0,1].map(o=>{const s=wkStart(o);return [s,wkKeyOf(s)];});
+    let ok=true;
+    for(const w of W){
+      let r;try{r=await gcalWoche(tok,'primary',w[0],w[1],ich,false);}catch(e){r={ok:false,grund:'netz'};}
+      if(!r.ok){ok=false;if(r.grund==='token')gcalTokWeg();break;}
+      __gcalLast[w[1]]=Date.now();ge+=r.ge;
+    }
+    if(ok){try{if(await gcalLeadImport(tok,ich))ge++;}catch(e){}}
+    if(ok&&isAdmin()){
+      for(const m of gcalFremdListe()){
+        if(!gcalVerbunden())break;
+        const r=await gcalFremdEiner(tok,m,W,!!sofort&&sofort==='alle');
+        if(r&&r.grund==='token'){gcalTokWeg();break;}
+        ge+=(r&&r.ge)||0;
+      }
+      gcalFremdMerken();
+    }
+  }catch(e){}
+  __gcalAutoLauf=false;
+  if(ge){try{updateTodoBadge();markDirty('woche');markDirty('steuerung');}catch(e){}}
+  try{if(document.getElementById('gfOv'))gcalFreigabeZeigen(true);}catch(e){}
+}
+async function gcalFremdWoche(start,wk,nurName){ // Führungskraft blättert im Wochenplan in eine andere Woche oder zu einer Person → deren freigegebenen Kalender für genau diese Woche holen
+  if(!GCAL_CLIENT_ID||MODE!=='db'||!wocheCol||!isAdmin()||!gcalVerbunden())return;
+  const key='f'+wk+'|'+(nurName||'*');
+  if(__gcalLast[key]&&Date.now()-__gcalLast[key]<600000)return;
+  __gcalLast[key]=Date.now();
+  let ge=0;
+  for(const m of gcalFremdListe()){
+    if(nurName&&!nameEq(m.name,nurName))continue;
+    const st=GCAL_FREMD[m.id];if(st&&st.ok===false&&st.adr===gcalAdr(m))continue; // keine Freigabe bekannt → hier nicht nochmal fragen
+    if(!gcalVerbunden())break;
+    let r;try{r=await gcalWoche(__gcalTok,gcalAdr(m),start,wk,m.name,true);}catch(e){r=null;}
+    if(r&&r.grund==='token'){gcalTokWeg();break;}
+    if(r&&r.ok)ge+=r.ge;
+  }
+  if(ge&&WOCHE_WK===wk)markDirty('woche');
+}
+/* A) stille Verlängerung beim nächsten Tipp – nur bei Tipps, die selbst kein Fenster öffnen (Reiter, Karten, freie Fläche) */
+let __gcalStillT=0,__gcalStillFehl=0;
+document.addEventListener('click',e=>{
+  try{
+    if(!GCAL_CLIENT_ID||MODE!=='db'||!ME||gcalVerbunden()||!gcalWar()||__gcalStillFehl>=2)return;
+    if(!(window.google&&google.accounts&&google.accounts.oauth2))return;
+    const t=e.target;if(!t||!t.closest)return;
+    if(t.closest('#gcalBadge,#w-gcal,#gfOv'))return; // diese Knöpfe verbinden ohnehin selbst
+    if(!t.closest('.tabs button')&&t.closest('button,a,input,select,textarea,label,[contenteditable]'))return;
+    if(Date.now()-__gcalStillT<(__gcalStillFehl?600000:20000))return;
+    __gcalStillT=Date.now();
+    gcalToken().then(()=>{__gcalStillFehl=0;updateTodoBadge();gcalAuto(true);},()=>{__gcalStillFehl++;updateTodoBadge();});
+  }catch(x){}
+});
+setInterval(()=>{try{gcalAuto();}catch(e){}},120000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{try{gcalAuto();}catch(e){}},800);});
+/* C) Übersicht + Anleitung */
+function gcalFreigabeText(){
+  let adr='';try{adr=localStorage.getItem(gKey('gcal_hint'))||'';}catch(e){}
+  return '📅 Bitte gib deinen Google-Kalender einmal für mich frei – dann sehe ich deine Termine im CRM immer aktuell, auch wenn du nicht auf „Google-Sync" drückst.\n\n'
+    +'So geht es (am Computer, 1 Minute):\n'
+    +'1. calendar.google.com öffnen\n'
+    +'2. Links unter „Meine Kalender" mit der Maus auf deinen Namen → die drei Punkte → „Einstellungen und Freigabe"\n'
+    +'3. Bei „Für bestimmte Personen oder Gruppen freigeben" auf „Personen und Gruppen hinzufügen"\n'
+    +'4. Diese Adresse eintragen: '+(adr||'(meine Google-Adresse – schicke ich dir)')+'\n'
+    +'5. Berechtigung „Alle Termindetails anzeigen" wählen → Senden\n\n'
+    +'Am Handy geht das nur im Browser (calendar.google.com in der Desktop-Ansicht), nicht in der Kalender-App. Danke!';
+}
+function gcalFreigabeZeigen(neu){
+  const alt=document.getElementById('gfOv');if(alt){alt.remove();if(!neu)return;}
+  const L=gcalFremdListe(),ohneAdr=TEAM.filter(m=>(m.name||'').trim()&&!nameEq(m.name,chatName())&&!gcalAdr(m));
+  const G={keine:'✖ noch nicht freigegeben',nurfrei:'⚠ nur „frei/gebucht" freigegeben – bitte „Alle Termindetails" wählen',spaeter:'… Google bremst gerade – gleich nochmal',netz:'… keine Verbindung',speichern:'⚠ gelesen, aber Speichern im CRM abgelehnt'};
+  const zeile=m=>{const st=GCAL_FREMD[m.id],gilt=st&&st.adr===gcalAdr(m);
+    const chip=!gilt?'<span style="color:var(--ink-3)">noch nicht geprüft</span>':st.ok?`<b style="color:var(--good)">✔ wird automatisch gelesen</b> <span style="color:var(--ink-3)">· ${st.n} Termine · zuletzt ${esc(new Date(st.ts).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'}))}</span>`:`<b style="color:${st.grund==='keine'?'var(--bad)':'var(--warn)'}">${esc(G[st.grund]||('⚠ '+st.grund))}</b>`;
+    return `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(m.name)}</b> <span style="color:var(--ink-3);font-size:12px">${esc(gcalAdr(m))}</span><br><span style="font-size:12.5px">${chip}</span></div>`;};
+  const okN=L.filter(m=>{const st=GCAL_FREMD[m.id];return st&&st.ok&&st.adr===gcalAdr(m);}).length;
+  const w=document.createElement('div');w.id='gfOv';
+  w.style.cssText='position:fixed;inset:0;z-index:10040;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:10px';
+  w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:600px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)"><div style="font-size:18px;font-weight:800">📅 Google-Kalender des Teams <span style="font-weight:600;color:var(--ink-3);font-size:14px">${okN} von ${L.length}</span></div>
+      <div style="font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.45">Gibt jemand seinen Google-Kalender einmal für dich frei, liest dein CRM die Termine automatisch mit (beim Öffnen und dann alle 10 Minuten) – egal, ob die Person selbst auf „Google-Sync" drückt.</div></div>
+    <div style="padding:8px 18px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;font-size:13.5px;line-height:1.4">
+      ${gcalVerbunden()?'':`<div style="background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:9px 12px;margin:6px 0;font-weight:700">Google ist auf diesem Gerät gerade nicht verbunden. <button type="button" class="mini-btn" data-gfx="verb" style="margin-left:6px">Jetzt verbinden</button></div>`}
+      ${L.map(zeile).join('')||'<div style="padding:10px 0;color:var(--ink-3)">Noch keine Teammitglieder mit E-Mail-Adresse.</div>'}
+      ${ohneAdr.length?`<div style="padding:8px 0;font-size:12.5px;color:var(--ink-3)">Ohne Adresse: ${esc(ohneAdr.map(m=>m.name).join(', '))}</div>`:''}
+      <div style="font-size:12px;color:var(--ink-3);padding:8px 0 2px;line-height:1.5">Läuft der Google-Kalender einer Person unter einer anderen Adresse als ihre Anmelde-E-Mail, trägst du sie bei „Team &amp; Zugänge" ein. Als „privat" markierte Termine zeigt Google über die Freigabe nur als belegte Zeit.</div>
+    </div>
+    <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-gfx="pruef">🔄 Jetzt prüfen</button><button type="button" class="btn" data-gfx="kop">📋 Anleitung kopieren</button><button type="button" class="btn" data-gfx="send" title="Schickt die Anleitung im CRM-Chat an alle, deren Kalender noch nicht freigegeben ist">📨 Anleitung an alle ohne Freigabe</button><button type="button" class="btn pri" data-gfx="zu" style="margin-left:auto">Schließen</button></div></div>`;
+  document.body.appendChild(w);
+}
+document.addEventListener('click',async e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  if(t.closest('[data-gfrei]')){e.preventDefault();gcalFreigabeZeigen();if(gcalVerbunden())gcalAuto('alle');return;}
+  const x=t.closest('[data-gfx]');if(!x)return;
+  const was=x.dataset.gfx;
+  if(was==='zu'){const o=document.getElementById('gfOv');if(o)o.remove();}
+  else if(was==='verb'){x.disabled=true;const ok=await gcalConnectHere();if(ok)gcalAuto('alle');else gcalFreigabeZeigen(true);}
+  else if(was==='pruef'){
+    if(!gcalVerbunden()){try{await gcalToken();}catch(err){toast(err&&err.message?err.message:'Google-Verbindung fehlgeschlagen');return;}}
+    x.disabled=true;x.textContent='prüfe …';
+    if(__gcalAutoLauf){toast('Der Abgleich läuft gerade – einen Moment');return;}
+    await gcalAuto('alle');
+  }
+  else if(was==='kop')copyText(gcalFreigabeText(),x,'📋 Anleitung kopiert');
+  else if(was==='send'){
+    const offen=gcalFremdListe().filter(m=>{const st=GCAL_FREMD[m.id];return !(st&&st.ok&&st.adr===gcalAdr(m));});
+    if(!offen.length){toast('Alle Kalender sind schon freigegeben 👍');return;}
+    let hint='';try{hint=localStorage.getItem(gKey('gcal_hint'))||'';}catch(err){}
+    if(!hint){toast('Bitte zuerst hier Google verbinden – dann steht deine Google-Adresse in der Anleitung');return;}
+    if(!confirm('Anleitung im CRM-Chat an '+offen.length+' Person'+(offen.length===1?'':'en')+' schicken?\n\n'+offen.map(m=>m.name).join(', ')))return;
+    const txt=gcalFreigabeText();offen.forEach(m=>{try{chatSys(txt,null,m.name);}catch(err){}});
+    toast('📨 Anleitung verschickt an '+offen.length+' Person'+(offen.length===1?'':'en'));
+  }
+});
 /* NORM (29.10.): Trägt ein Mitarbeiter einen Termin im Google-Kalender ein (Name, Uhrzeit, Ort),
    legt der Google-Sync automatisch einen Lead an. Kürzel steuert die Art: "AG: Firma" -> Analysetermin,
    "BG: Firma" -> Beratungstermin. OHNE Kürzel zählt ein Termin nur dann, wenn ein Ort eingetragen ist
@@ -5554,7 +5747,7 @@ function gsRegelText(){const em=(AUTH_USER&&AUTH_USER.email)||'DEINE-E-MAIL';
 /* ---------- C) Vorbereitung ---------- */
 async function wocheHolen(wk){ // Wochenplan-Daten einer anderen Woche einmal nachladen (für „alte Woche")
   if(WCACHE[wk]||WOCHE_WK===wk||MODE!=='db'||!wocheCol)return;
-  try{const s=await wocheCol.where('wk','==',wk).limit(600).get();WCACHE[wk]=s.docs.map(x=>{const o=Object.assign({},x.data());o._id=x.id;return o;});}catch(e){}
+  try{const s=await wocheCol.where('wk','==',wk).limit(1500).get();WCACHE[wk]=s.docs.map(x=>{const o=Object.assign({},x.data());o._id=x.id;return o;});}catch(e){}
 }
 function gpWochen(mm){
   const h0=new Date();h0.setHours(0,0,0,0);
@@ -5674,6 +5867,12 @@ function wgTodoHtml(){ // Aufgaben-Fenster der Führungskraft
   const L=wgBald(36);if(!L.length)return '';
   return `<div class="ehgt" style="margin-top:14px">🗣 Wochengespräche</div>${L.map(x=>`<div class="ehrow"><b>${esc(wgWann(x.M))}</b><span class="nm">${esc(x.mm.name)}</span><button class="mini-btn" data-gsm="${esc(x.mm.id)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">📂 Vorbereitung öffnen</button></div>`).join('')}`;
 }
+function zielChip(m){ // Monatsziel (= Zielvereinbarung) des laufenden Monats – fehlt es, führt der Knopf direkt in den Monatsplan
+  if(hasRole(m,'admin'))return '';
+  const z=zielVon(m,zielJetztMonat());
+  return z?`<span class="tg" title="Monatsziel aus dem Monatsplan (Zielvereinbarung)">🎯 ${esc(z.agt||0)} AG/Wo · ${esc(z.ehE||0)} EH</span>`
+    :`<button class="mini-btn" data-gsm="${esc(m.id)}" data-gsmtab="plan" title="Öffnet den Monatsplan – dort Ziele eintragen und das Monatsgespräch einbuchen" style="color:var(--warn);border-color:var(--warn)">🎯 Monatsziel fehlt</button>`;
+}
 function wgPanel(){ // CEO-Seite
   if(!window.__gsVor)setTimeout(gsVorladen,60);
   const ich=chatName(),cn=x=>canonName(x||''),h0=new Date();h0.setHours(0,0,0,0);
@@ -5683,9 +5882,9 @@ function wgPanel(){ // CEO-Seite
     const bald=x.M&&(x.M.getTime()-Date.now()<=36*3600000);
     return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:6px 10px${bald?';border-color:var(--brand)':''}"><span class="gn" style="flex:1 1 150px">${esc(x.mm.name)}${x.direkt?'':' <span style="color:var(--ink-3);font-weight:500">· indirekt</span>'}</span>
       <span style="font-size:12.5px;${bald?'font-weight:800;color:var(--brand-ink)':'color:var(--ink-2)'}">${x.M?'🗓 '+esc(wgWann(x.M)):'<span style="color:var(--ink-3)">kein Gesprächstermin hinterlegt</span>'}</span>
-      ${off?`<span class="kpi">${off} To-do${off===1?'':'s'} offen</span>`:''}${lz?`<span style="font-size:11.5px;color:var(--ink-3)">letztes Gespräch ${esc(fmtDM(new Date(lz.ts)))}</span>`:''}
+      ${off?`<span class="kpi">${off} To-do${off===1?'':'s'} offen</span>`:''}${zielChip(x.mm)}${lz?`<span style="font-size:11.5px;color:var(--ink-3)">letztes Gespräch ${esc(fmtDM(new Date(lz.ts)))}</span>`:''}
       <button class="mini-btn" data-gsm="${esc(x.mm.id)}" style="margin-left:auto;border-color:var(--brand);color:var(--brand-ink);font-weight:800">📂 Mappe</button></div>`;};
-  return `<div class="panel" id="wgPanel"><h3>🗣 Wochengespräche <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— je Geschäftspartner: Vorbereitung, To-dos, Monatsplan und Blätter zum Zeichnen</span></h3>
+  return `<div class="panel" id="wgPanel"><h3>🗣 Wochengespräche <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— je Geschäftspartner: Vorbereitung, To-dos, Monatsplan mit Zielvereinbarung und Blätter zum Zeichnen</span></h3>
     <div class="st-list">${L.length?L.map(zeile).join(''):'<div class="empty-col">Noch keine Geschäftspartner im Team angelegt.</div>'}</div>
     <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px;line-height:1.5">Tag und Uhrzeit des Wochengesprächs stellst du im Team-Bereich bei der Person ein. Einen Tag vorher bekommst du die Vorbereitung als Aufgabe. Kalender-Einträge wie „Wochengespräch Amir" zählen als Gespräch (WG) und werden nie zu einem Lead.</div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px"><span style="font-size:12px;color:var(--ink-2)">Weitere Gesprächspartner, die keine Kunden sind (z. B. deine eigenen Führungskräfte):</span>
@@ -5795,14 +5994,30 @@ function gsGesprHtml(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 24px"><button class="btn pri" data-gsx="fertig">✅ Gespräch abschließen</button><button class="btn" data-gsx="senden">📨 Vereinbarungen an ${esc(vor)} schicken</button><button class="btn" data-gsx="neublatt">🖊 Leeres Blatt</button></div>`;
 }
 function gsPlanHtml(){
-  const G=GSM.G,k=GSM.monat,P=(G.plan||{})[k]||{};
+  const G=GSM.G,k=GSM.monat,mm=GSM.mm,vor=(mm.name||'').split(' ')[0];G.plan=G.plan||{};
+  const Z=(mm.ziele&&mm.ziele.monat===k)?mm.ziele:null;
+  if(Z){ // Ziele aus der früheren Zielvereinbarungs-Liste einmal in den Monatsplan übernehmen
+    const P0=(G.plan[k]=G.plan[k]||{});let neu=false;
+    [['agW','agt'],['eh','ehE'],['ehT','ehT']].forEach(x=>{if((P0[x[0]]==null||P0[x[0]]==='')&&Z[x[1]]){P0[x[0]]=String(Z[x[1]]);neu=true;}});
+    if(neu)gpSpeichern(G);
+  }
+  const P=G.plan[k]||{};
   const f=(key,lab,ph,typ)=>`<div style="flex:1 1 150px"><label style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)">${lab}</label><input data-gsp="${key}" ${typ?'type="'+typ+'" inputmode="decimal"':''} value="${esc(P[key]!=null?P[key]:'')}" placeholder="${esc(ph||'')}" style="width:100%;font-size:15px;margin-top:3px"></div>`;
   const ist=(G.log||[]).filter(l=>l.monat===k);
-  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button class="btn" data-gsmon="-1">‹</button><div style="font-size:16px;font-weight:800;flex:1;text-align:center">🎯 Monatsplan ${esc(gpMonatName(k))}</div><button class="btn" data-gsmon="1">›</button></div>
-    <div style="${GS_BOX}"><div style="${GS_H}">Ziele – im Monatsgespräch festgelegt</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${f('agW','AG-Ziel pro Woche','z. B. 5','number')}${f('bgW','BG-Ziel pro Woche','z. B. 3','number')}${f('eh','EH-Ziel im Monat','z. B. 120','number')}</div>
+  const neunte=new Date(+k.slice(0,4),+k.slice(5)-1,9),wS=new Date(neunte.getTime()-((neunte.getDay()+6)%7)*86400000),morgen=new Date(Date.now()+86400000);
+  const defD=P.zvgDatum||isoLokal(wS.getTime()>morgen.getTime()?wS:morgen);
+  const dmy=x=>String(x||'').split('-').reverse().join('.');
+  const zopts=(()=>{let o='<option value="">Uhrzeit …</option>';for(let h=7;h<=21;h++)for(let q=0;q<60;q+=15){const v=calPad(h)+':'+calPad(q);o+=`<option${v===P.zvgZeit?' selected':''}>${v}</option>`;}return o;})();
+  const buch=MODE==='db'?`<div style="${GS_BOX}"><div style="${GS_H}">📅 Monatsgespräch (Zielvereinbarung) einbuchen</div>
+      ${P.zvgDatum?`<div id="gsz-ok" style="font-size:13px;font-weight:700;color:var(--good);margin-bottom:8px">✓ Eingebucht für ${esc(dmy(P.zvgDatum))}${P.zvgZeit?' um '+esc(P.zvgZeit):''} – steht bei euch beiden im Wochenplan</div>`:`<div style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px">Üblich in der Woche des Produktionsschlusses (ab ${esc(dmy(isoLokal(wS)))}).</div>`}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="gsz-d" value="${esc(defD)}" style="width:auto;font-size:15px"><select id="gsz-z" style="width:auto;font-size:15px">${zopts}</select><button class="btn${P.zvgDatum?'':' pri'}" data-gsx="zvgbuch">📅 ${P.zvgDatum?'Anderen Termin einbuchen':'Termin einbuchen'}</button></div>
+      <div style="font-size:12px;color:var(--ink-3);margin-top:6px">Der Termin landet bei dir und bei ${esc(vor)} im Wochenplan. ${esc(vor)} bekommt eine Nachricht – mit den Zielen von oben, wenn sie schon eingetragen sind.</div></div>`:'';
+  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button class="btn" data-gsmon="-1">‹</button><div style="font-size:16px;font-weight:800;flex:1;text-align:center">🎯 Monatsplan · Zielvereinbarung ${esc(gpMonatName(k))}</div><button class="btn" data-gsmon="1">›</button></div>
+    <div style="${GS_BOX}"><div style="${GS_H}">Ziele – im Monatsgespräch (Zielvereinbarung) festgelegt</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${f('agW','AG-Ziel pro Woche','z. B. 5','number')}${f('bgW','BG-Ziel pro Woche','z. B. 3','number')}${f('eh','EH eigen im Monat','z. B. 120','number')}${f('ehT','EH Team im Monat','z. B. 300','number')}</div>
       <div style="margin-top:10px">${f('termZeit','Wann wird terminiert?','z. B. Mo + Mi 9–11 Uhr')}</div>
       <div style="margin-top:10px"><label style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)">Schwerpunkt und Notizen</label><textarea data-gsp="notiz" rows="4" placeholder="Woran arbeiten wir diesen Monat? Was wurde vereinbart?" style="width:100%;font-size:14px;line-height:1.45;margin-top:3px">${esc(P.notiz||'')}</textarea></div></div>
+    ${buch}
     <div style="${GS_BOX}"><div style="${GS_H}">🖊 Monatsplan-Blatt – zeichnen und schreiben</div><div id="gsm-planblatt" style="font-size:12.5px;color:var(--ink-3)">wird geladen …</div></div>
     ${ist.length?`<div style="${GS_BOX}"><div style="${GS_H}">Bisher in diesem Monat</div>${ist.map(l=>`<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--line-2,var(--line))">${esc(l.wk||'')} · AG ${l.zahlen?l.zahlen.agDone:'–'}${l.zahlen&&l.zahlen.agZiel?' / '+l.zahlen.agZiel:''} · BG ${l.zahlen?l.zahlen.bgDone:'–'}</div>`).join('')}</div>`:''}`;
 }
@@ -5868,7 +6083,7 @@ async function gsBlattNeu(monat){
 }
 document.addEventListener('click',async e=>{
   const t=e.target;if(!t||!t.closest)return;
-  const op=t.closest('[data-gsm]');if(op){e.preventDefault();try{closeModal();}catch(x){}gsOeffnen(op.dataset.gsm);return;}
+  const op=t.closest('[data-gsm]');if(op){e.preventDefault();try{closeModal();}catch(x){}gsOeffnen(op.dataset.gsm,op.dataset.gsmtab||'');return;}
   if(t.id==='wgNamenSave'){const v=(document.getElementById('wgNamenIn')||{}).value||'';wgNamenSetzen(v);
     try{await firebase.firestore().collection('meta').doc('settings').set({wgNamen:v},{merge:true});toast('Gespeichert ✓');}catch(x){toast('Speichern fehlgeschlagen – gilt vorerst nur auf diesem Gerät');}
     try{localStorage.setItem('censa_wg_namen',v);}catch(x){}return;}
@@ -5889,6 +6104,12 @@ document.addEventListener('click',async e=>{
   else if(was==='kal')kalCheckZeigen(GSM.mm.name,GSM.V.W.alt);
   else if(was==='neublatt')gsBlattNeu('');
   else if(was==='planblatt')gsBlattNeu(GSM.monat);
+  else if(was==='zvgbuch'){
+    const k=GSM.monat,P=(G.plan[k]=G.plan[k]||{}),dv=(document.getElementById('gsz-d')||{}).value||'',zv=(document.getElementById('gsz-z')||{}).value||'';
+    x.disabled=true;
+    const ok=await zvgBook(GSM.mm.id,dv,zv,P.agW,P.eh,P.ehT,k);
+    if(ok&&GSM){P.zvgDatum=dv;P.zvgZeit=zv;P.upd=new Date().toISOString();gpSpeichern(G,true);gsZeichnen();}else x.disabled=false;
+  }
   else if(was==='todo'){
     const inp=document.getElementById('gstd-txt'),v=((inp||{}).value||'').trim();if(!v){toast('Bitte das To-do eintippen');if(inp)inp.focus();return;}
     G.todos.push({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:v.slice(0,300),wer:(document.getElementById('gstd-wer')||{}).value||'gp',faellig:(document.getElementById('gstd-bis')||{}).value||'',done:false,ts:new Date().toISOString()});
@@ -5918,7 +6139,7 @@ document.addEventListener('input',e=>{
   const G=GSM.G;
   if(t.dataset.gsa){G.akt[t.dataset.gsa]=t.value;gpSpeichern(G);}
   else if(t.dataset.gsin){(G.akt.items[t.dataset.gsin]=G.akt.items[t.dataset.gsin]||{}).n=t.value;gpSpeichern(G);}
-  else if(t.dataset.gsp){const P=(G.plan[GSM.monat]=G.plan[GSM.monat]||{});P[t.dataset.gsp]=t.value;P.upd=new Date().toISOString();gpSpeichern(G);}
+  else if(t.dataset.gsp){const P=(G.plan[GSM.monat]=G.plan[GSM.monat]||{});P[t.dataset.gsp]=t.value;P.upd=new Date().toISOString();gpSpeichern(G);if(/^(agW|eh|ehT)$/.test(t.dataset.gsp))zielSync();}
 });
 document.addEventListener('change',e=>{
   const t=e.target;if(!GSM||!t||!t.dataset||!t.closest||!t.closest('#gsm'))return;
@@ -6224,6 +6445,7 @@ async function renderWoche(){
       ${admin?`<select id="w-person" style="width:auto"${__wTeam?' disabled':''}>${persons.map(p=>`<option${p===me?' selected':''}>${esc(p)}</option>`).join('')}</select>
       <button class="btn${__wTeam?' pri':''}" id="w-team">👥 Teamwochenplan</button>`:''}
       ${(!__wTeam&&GCAL_CLIENT_ID&&nameEq(me,chatName()))?`<button class="btn" id="w-gcal" title="Holt deine Google-Kalender-Termine dieser Woche in den Wochenplan">📅 Google-Sync</button>`:''}
+      ${(admin&&GCAL_CLIENT_ID)?`<button class="btn" data-gfrei="1" title="Zeigt, wessen Google-Kalender automatisch mitgelesen wird – und wie die Freigabe geht">📅 Kalender des Teams</button>`:''}
       ${!__wTeam?`<button class="btn" id="w-kchk" title="Prüft die Google-Kalender-Einträge von ${esc(me)}: fehlende Kürzel, unbekannte Kunden, abweichende Termine – mit Erklärung, wie es richtig geht">🔎 Kalender-Check</button>`:''}
       <button class="btn" id="w-print" style="margin-left:auto">🖨 Drucken / PDF</button>
     </div>
@@ -6256,6 +6478,7 @@ async function renderWoche(){
   if(wkc)wkc.addEventListener('click',()=>kalCheckZeigen(me,start));
   // Auto-Sync: wenn Google bereits verbunden ist, Woche alle 10 Min still aktualisieren
   if(!__wTeam&&GCAL_CLIENT_ID&&nameEq(me,chatName())&&__gcalTok&&Date.now()<__gcalExp-60000&&(!__gcalLast[wk]||Date.now()-__gcalLast[wk]>600000)){__gcalLast[wk]=Date.now();gcalSync(start,wk,me);}
+  if(admin&&GCAL_CLIENT_ID&&(__wTeam||!nameEq(me,chatName())))gcalFremdWoche(start,wk,__wTeam?'':me); // v19.12-AG: freigegebene Kalender des Teams für die angezeigte Woche
   const wp=host.querySelector('#w-person');
   if(wp)wp.addEventListener('change',e=>{__wPerson=e.target.value;renderWoche();});
   const wt=host.querySelector('#w-team');
@@ -6467,6 +6690,7 @@ function teamPanel(){
       <input id="tmName" placeholder="Name" style="width:150px" value="${esc(ed?ed.name:'')}">
       <span style="display:inline-flex;gap:6px;flex-wrap:wrap">${rChk}</span>
       <input id="tmEmail" type="email" placeholder="E-Mail (für Anmeldung)" style="width:200px" value="${esc(ed?(ed.email||''):'')}">
+      <input id="tmGkal" type="email" placeholder="Google-Kalender-Adresse (nur falls anders)" title="Nur ausfüllen, wenn der Google-Kalender unter einer anderen Adresse läuft als die Anmelde-E-Mail" style="width:250px" value="${esc(ed?(ed.gkal||''):'')}">
       <input id="tmTel" placeholder="Handy (für WhatsApp-Info)" style="width:170px" value="${esc(ed?(ed.tel||''):'')}">
       <input id="tmAlias" placeholder="Auch bekannt als … (z. B. CEVIK M., kommagetrennt)" style="width:280px" title="Weitere Schreibweisen des Namens in den Lead-Daten" value="${esc(ed?(ed.alias||''):'')}">
       <select id="tmFk" style="width:230px" title="Direkte Führungskraft (Upline) – daraus ergibt sich, wer direkter und wer indirekter GP ist">${(()=>{const cur=ed?(ed.fk||''):'';let o=`<option value=""${!cur?' selected':''}>— direkte Führungskraft —</option>`;TEAM.filter(x=>!ed||x.id!==ed.id).map(x=>x.name).sort(COLL.compare).forEach(n=>o+=`<option${n===cur?' selected':''}>${esc(n)}</option>`);if(cur&&!TEAM.some(x=>x.name===cur))o+=`<option selected>${esc(cur)}</option>`;return o;})()}</select>
@@ -6479,6 +6703,7 @@ function teamPanel(){
       <button class="btn" id="tmMerge" title="Vereinheitlicht in ALLEN Kunden die Schreibweisen von Telefonist/Analyst/Berater auf die Team-Namen (nutzt Name + Aliase)">🧹 Schreibweisen zusammenführen</button>
       <a class="btn pri" href="https://console.firebase.google.com/project/censa-crm/authentication/users" target="_blank" rel="noopener" title="Hier legst du für neue Mitarbeiter E-Mail + Passwort an (Add user) und setzt Passwörter zurück">🔑 Mitarbeiter-Konten anlegen (Firebase)</a>
       <a class="btn" href="https://console.cloud.google.com/auth/audience?project=censa-crm" target="_blank" rel="noopener" title="PFLICHT für Kalender/Drive/Gmail: neue Mitarbeiter hier unter „Testnutzer" mit ihrer Gmail-Adresse eintragen – sonst kommt „Zugriff blockiert"">📅 Google-Testnutzer eintragen (Kalender/Drive/Gmail)</a>
+      <button class="btn" data-gfrei="1" title="Zeigt, wessen Google-Kalender automatisch mitgelesen wird – und wie die Freigabe geht">📅 Kalender des Teams</button>
       <button class="btn" id="tmTg" title="Für den automatischen Abend-Verteilungs-Versand: In Telegram @BotFather öffnen → /newbot → Namen vergeben → den Token hier einfügen (bleibt nur auf diesem Gerät)">🤖 Telegram-Bot ${tgToken()?'✓ (Token ändern)':'verbinden'}</button>
       ${tgToken()?'<button class="btn" id="tmWgNow" title="Schickt JETZT allen mit Telegram ihre Termine der kommenden Woche (unabhängig vom Wochengespräch)">🗓 Wochen-Erinnerungen jetzt senden</button>':''}
       ${tgToken()?'<button class="btn" id="tmTgPull" title="Jedes Teammitglied schreibt dem Bot einmal /start – dann hier abholen und der Person zuordnen">🤖 Anmeldungen abholen &amp; zuordnen</button>':''}
@@ -6497,19 +6722,6 @@ function dayDiff(isoA,isoB){const a=new Date(isoA),b=new Date(isoB);if(isNaN(a)|
 function ehgSlots(){
   const base=wkStart(1);
   return [[1,'10:00'],[2,'14:00'],[3,'16:00']].map(([off,z])=>{const d=new Date(base.getTime()+off*86400000);return fmtDM(d)+' '+z;});
-}
-function adrPanel(){ // 📍 Adress-Abdeckung (Melanies Regel 31.10.: Lead ohne Adresse ist fatal)
-  if(!state.deals.length)return '';
-  const gps=state.deals.filter(d=>d.gp||(d.quelle||'')==='Recruiting');
-  const kunden=state.deals.filter(d=>!gps.includes(d));
-  const untern=kunden.filter(d=>d.kundentyp!=='Privat');
-  const privat=kunden.filter(d=>d.kundentyp==='Privat');
-  const z=l=>({g:l.length,ohne:l.filter(adrFehlt).length});
-  const pct=o=>o.g?Math.round((o.g-o.ohne)*100/o.g):0;
-  const row=(label,o)=>`<div class="gl" style="cursor:default;flex-wrap:wrap"><span class="gn">${label}</span><span class="ph tnum">${o.g} gesamt</span><span class="tg" style="background:var(--good);color:#fff">✓ ${o.g-o.ohne} mit Adresse (${pct(o)} %)</span>${o.ohne?`<span class="tg od">📍 ${o.ohne} ohne Adresse</span>`:'<span class="tg" style="background:var(--good);color:#fff">komplett ✔</span>'}</div>`;
-  return `<div class="panel"><h3>📍 Adress-Abdeckung <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— „Ein Lead ohne Adresse ist fatal": hier siehst du den Fortschritt live</span></h3>
-    <div class="st-list">${row('Unternehmer (GmbH & Firmen)',z(untern))}${row('Privatkunden',z(privat))}${row('GP / Recruiting',z(gps))}${row('GESAMT',z(state.deals))}</div>
-    <div style="font-size:11px;color:var(--ink-3);margin-top:6px">Automatischer Nachschub: Der tägliche FirmenABC-Lauf ergänzt ~20 Unternehmer-Adressen/Tag (Kapitalgesellschaften); das rote 📍-Badge in Liste, Telefon und Dispo erinnert ans händische Nachtragen beim nächsten Kontakt.</div></div>`;
 }
 function buchPanel(){
   const offen=BUCH.filter(b=>!b.done&&!bogenIst(b));
@@ -6816,36 +7028,29 @@ function dispoPanel(){
    AGT-Ziel pro Woche + EH-Ziel im Monat (eigen + Team) festlegen und den
    Termin wie beim EHG für beide einbuchen. EHG-Panel ist vorerst raus. */
 function isoLokal(d){return d.getFullYear()+'-'+calPad(d.getMonth()+1)+'-'+calPad(d.getDate());}
-function zvgPanel(){
-  if(!isMelanie())return '';
-  if(MODE!=='db'||!TEAM.length)return '';
-  const gps=TEAM.filter(m=>!hasRole(m,'admin'));
-  if(!gps.length)return '';
-  const now=new Date();
-  const monKey=now.getFullYear()+'-'+calPad(now.getMonth()+1);
-  const neunte=new Date(now.getFullYear(),now.getMonth(),9);
-  const wStart=new Date(neunte.getTime()-((neunte.getDay()+6)%7)*86400000); // Montag der Produktionsschluss-Woche
-  const defDate=isoLokal(new Date(Math.max(wStart.getTime(),now.getTime()+86400000)));
-  const zopts=(()=>{let o='<option value="">Uhrzeit…</option>';for(let h=7;h<=21;h++)for(let q=0;q<60;q+=15)o+=`<option>${calPad(h)}:${calPad(q)}</option>`;return o;})();
-  const rows=gps.map(m=>{
-    const z=(m.ziele&&m.ziele.monat===monKey)?m.ziele:null;
-    const st=z?`<span class="tg" style="background:var(--good);color:#fff">✓ vereinbart: ${esc(z.agt||0)} AGT/Wo · ${esc(z.ehE||0)} EH eigen · ${esc(z.ehT||0)} EH Team</span>`:'<span class="tg od">fällig – Produktionsschluss-Woche ab '+esc(isoLokal(wStart).split('-').reverse().join('.'))+'</span>';
-    return `<div class="gl" style="cursor:default;flex-wrap:wrap"><span class="gn">${esc(m.name)}</span>${st}
-      <input type="number" min="0" data-zvga="${esc(m.id)}" placeholder="AGT/Woche" title="Ziel: Analysetermine pro Woche" style="width:100px" value="${z?esc(z.agt):''}">
-      <input type="number" min="0" data-zvge="${esc(m.id)}" placeholder="EH eigen/Monat" title="Ziel: eigene Einheiten im Monat" style="width:125px" value="${z?esc(z.ehE):''}">
-      <input type="number" min="0" data-zvgt="${esc(m.id)}" placeholder="EH Team/Monat" title="Ziel: Einheiten der eigenen Linie im Monat" style="width:125px" value="${z?esc(z.ehT):''}">
-      <input type="date" data-zvgd="${esc(m.id)}" style="width:140px" value="${defDate}"><select data-zvgz="${esc(m.id)}" style="width:auto">${zopts}</select>
-      <button class="mini-btn" data-zvgbook="${esc(m.id)}">📅 ZVG einbuchen + Ziele speichern</button></div>`;
-  }).join('');
-  return `<div class="panel"><h3>🎯 Zielvereinbarungsgespräche <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— jeden Monat je GP, in der Woche des Produktionsschlusses (9./10.): AGT-Ziel pro Woche + EH im Monat (eigen + Team) festlegen · der Termin landet bei euch beiden im Wochenplan</span></h3><div class="st-list">${rows}</div></div>`;
+function zielJetztMonat(){const n=new Date();return n.getFullYear()+'-'+calPad(n.getMonth()+1);}
+function zielZahl(v){return parseFloat(String(v==null?'':v).replace(',','.'))||0;}
+function zielVon(m,k){ // Monatsziel einer Person: zuerst aus dem Monatsplan ihrer Mappe, sonst (ältere Einträge) vom Zugang
+  const G=GS_CACHE[m.id],P=G&&G.plan&&G.plan[k];
+  if(P&&(zielZahl(P.agW)||zielZahl(P.eh)||zielZahl(P.ehT)))return {monat:k,agt:zielZahl(P.agW),ehE:zielZahl(P.eh),ehT:zielZahl(P.ehT)};
+  return (m.ziele&&m.ziele.monat===k)?m.ziele:null;
 }
-async function zvgBook(id,dateStr,zeit,agt,ehE,ehT){
-  const mm=TEAM.find(x=>x.id===id);if(!mm)return;
-  if(!dateStr){toast('Bitte zuerst ein Datum wählen');return;}
-  if(!zeit){toast('Bitte eine Uhrzeit wählen');return;}
-  if(agt===''&&ehE===''&&ehT===''){toast('Bitte mindestens ein Ziel eintragen (AGT/Woche oder EH)');return;}
-  if(MODE!=='db'||!wocheCol||!teamCol){toast('Nur online möglich');return;}
-  const ziele={monat:dateStr.slice(0,7),agt:parseFloat(agt)||0,ehE:parseFloat(ehE)||0,ehT:parseFloat(ehT)||0};
+let __zielT=null;
+function zielSync(){ // Ziele des laufenden Monats auch beim Zugang ablegen – die Team-Linien lesen sie von dort, auch ohne geöffnete Mappe
+  if(!GSM||MODE!=='db'||!teamCol)return;
+  const mm=GSM.mm,k=GSM.monat;if(k!==zielJetztMonat())return;
+  clearTimeout(__zielT);
+  __zielT=setTimeout(()=>{const z=zielVon(mm,k);if(!z)return;
+    if(mm.ziele&&mm.ziele.monat===k&&mm.ziele.agt===z.agt&&mm.ziele.ehE===z.ehE&&mm.ziele.ehT===z.ehT)return;
+    mm.ziele=z;try{teamCol.doc(mm.id).update({ziele:z}).catch(()=>{});}catch(e){}},900);
+}
+async function zvgBook(id,dateStr,zeit,agt,ehE,ehT,monat){ // Monatsgespräch (Zielvereinbarung) bei beiden in den Wochenplan – aufgerufen aus dem Monatsplan der Mappe
+  const mm=TEAM.find(x=>x.id===id);if(!mm)return false;
+  if(!dateStr){toast('Bitte zuerst ein Datum wählen');return false;}
+  if(!zeit){toast('Bitte eine Uhrzeit wählen');return false;}
+  if(MODE!=='db'||!wocheCol||!teamCol){toast('Nur online möglich');return false;}
+  const mitZiel=!!(zielZahl(agt)||zielZahl(ehE)||zielZahl(ehT));
+  const ziele={monat:monat||dateStr.slice(0,7),agt:zielZahl(agt),ehE:zielZahl(ehE),ehT:zielZahl(ehT)};
   const dt=new Date(dateStr+'T00:00:00');
   const wk=wkKeyOf(dt);
   const tag=(dt.getDay()+6)%7;
@@ -6855,14 +7060,16 @@ async function zvgBook(id,dateStr,zeit,agt,ehE,ehT){
     const i1='w'+Date.now().toString(36)+'za',i2='w'+Date.now().toString(36)+'zb';
     b.set(wocheCol.doc(i1),mk(mm.name));
     b.set(wocheCol.doc(i2),mk(chatName()));
-    b.update(teamCol.doc(mm.id),{zvg:dateStr,ziele:ziele});
+    const up={zvg:dateStr};if(mitZiel&&ziele.monat===zielJetztMonat())up.ziele=ziele;
+    b.update(teamCol.doc(mm.id),up);
     await b.commit();
-    mm.zvg=dateStr;mm.ziele=ziele;
+    mm.zvg=dateStr;if(up.ziele)mm.ziele=ziele;
     if(wk===WOCHE_WK){WOCHE.push(Object.assign({_id:i1},mk(mm.name)));WOCHE.push(Object.assign({_id:i2},mk(chatName())));}
-    chatSys('🎯 Zielvereinbarung eingebucht: '+mm.name+' & '+chatName()+' am '+dateStr.split('-').reverse().join('.')+' um '+zeit+' – Monatsziel: '+ziele.agt+' AGT/Woche · '+ziele.ehE+' EH eigen · '+ziele.ehT+' EH Team. Bitte bestätigen!',null,mm.name);
-    toast('🎯 Eingebucht + Ziele gespeichert – steht bei euch beiden im Wochenplan, '+mm.name+' wurde informiert');
-    renderSteuerung();
-  }catch(e){toast('Einbuchen fehlgeschlagen'+(e&&e.code?' ('+e.code+')':''));}
+    chatSys('🎯 Monatsgespräch (Zielvereinbarung) eingebucht: '+mm.name+' & '+chatName()+' am '+dateStr.split('-').reverse().join('.')+' um '+zeit+(mitZiel?' – Monatsziel: '+ziele.agt+' AG/Woche · '+ziele.ehE+' EH eigen · '+ziele.ehT+' EH Team':' – die Ziele legen wir im Gespräch fest')+'. Bitte bestätigen!',null,mm.name);
+    toast('🎯 Eingebucht – steht bei euch beiden im Wochenplan, '+mm.name+' wurde informiert');
+    if(!document.getElementById('gsm'))renderSteuerung();
+    return true;
+  }catch(e){toast('Einbuchen fehlgeschlagen'+(e&&e.code?' ('+e.code+')':''));return false;}
 }
 function ehMonat(monKey){ // EH-Ist je Teammitglied im Monat – nur Abschluss-Posten MIT Zeitstempel; Split wie im Modal (Berater 50 %, Analyst 50/25 %, Telefonist 25 %)
   const out={};TEAM.forEach(m=>out[m.name]=0);
@@ -6905,7 +7112,7 @@ function baumPanel(){ // 🌳 Team-Linien: Hierarchie aus „direkte Führungskr
     if(seen.has(m.id))return '';
     seen.add(m.id);
     const i=ist[m.name]||{ag:0,bg:0,eh:0};
-    const z=(m.ziele&&m.ziele.monat===monKey)?m.ziele:null;
+    const z=zielVon(m,monKey);
     const ln=linie(m,new Set());
     const lAg=ln.reduce((s,x)=>s+((ist[x.name]||{}).ag||0),0),lBg=ln.reduce((s,x)=>s+((ist[x.name]||{}).bg||0),0),lEh=ln.reduce((s,x)=>s+((ist[x.name]||{}).eh||0),0);
     const ehChip=(istW,ziel)=>{const er=ziel&&istW>=ziel;return `<span class="tg"${er?' style="background:var(--good);color:#fff"':''}>EH ${fmtEH(istW)}${ziel?' / Ziel '+esc(ziel):''}${er?' ✔':''}</span>`;};
@@ -6914,7 +7121,7 @@ function baumPanel(){ // 🌳 Team-Linien: Hierarchie aus „direkte Führungskr
   };
   const seen=new Set();
   const body=roots.map(r=>row(r,0,seen)).join('');
-  return `<div class="panel"><h3>🌳 Team-Linien <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— direkte und indirekte GPs (aus „Führungskraft" in Team &amp; Zugänge) · je Person Monatsziel (ZVG), Termine und EH diesen Monat, je Linie die Summe · EH-Aufteilung wie im Kunden-Fenster: Berater 50 %, Analyst 50/25 %, Telefonist 25 %</span></h3><div class="st-list">${body||'<div class="empty-col">In Team &amp; Zugänge bei jedem Mitglied die direkte Führungskraft wählen – dann baut sich der Baum automatisch.</div>'}</div>
+  return `<div class="panel"><h3>🌳 Team-Linien <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— direkte und indirekte GPs (aus „Führungskraft" in Team &amp; Zugänge) · je Person Monatsziel (aus dem Monatsplan), Termine und EH diesen Monat, je Linie die Summe · EH-Aufteilung wie im Kunden-Fenster: Berater 50 %, Analyst 50/25 %, Telefonist 25 %</span></h3><div class="st-list">${body||'<div class="empty-col">In Team &amp; Zugänge bei jedem Mitglied die direkte Führungskraft wählen – dann baut sich der Baum automatisch.</div>'}</div>
     <div style="font-size:11px;color:var(--ink-3);margin-top:6px">EH-Monatszahlen zählen ab jetzt: Abschluss-Einträge bekommen seit heute automatisch ein Datum – ältere Einträge ohne Datum fließen bewusst nicht ein (keine erfundenen Zahlen).</div></div>`;
 }
 function ehgPanel(){
@@ -7815,7 +8022,7 @@ async function nfWocheDone(d){ // ✔ auch im Wochenplan setzen
    Erste Stufe: „Analysetermin vereinbart". Die anderen Stufen folgen, wenn das hier passt. */
 const DG_STUFEN=['Analysetermin vereinbart'];
 let __dg=null;
-function dgDarf(){return !!ME&&hasRole(ME,'admin');}
+function dgDarf(){return isMelanie();}
 function dgSkipLesen(){try{const o=JSON.parse(localStorage.getItem('censa_dg_skip')||'null');if(o&&o.tag===todayStr()&&Array.isArray(o.ids))return o.ids;}catch(e){}return [];}
 function dgSkipSetzen(ids){try{localStorage.setItem('censa_dg_skip',JSON.stringify({tag:todayStr(),ids:ids.slice(-500)}));}catch(e){}}
 function dgPasst(d,stufe){ // gehört der Kunde (noch) in die Liste? – offen, in der Stufe, Termin vorbei
@@ -9821,7 +10028,7 @@ lsLoad();render();
         if(!__todoShown&&!__todoTimer)todoAutoStart();
       },err=>{});
       wocheCol=fs.collection('woche');WOCHE_WK='';
-      setTimeout(wochePreload,1500);
+      setTimeout(wochePreload,1500);setTimeout(()=>{try{gcalAuto();}catch(e){}},7000);
       actCol=fs.collection('activity');
       logActivity();
       actUnsub=actCol.orderBy('ts','desc').limit(1500).onSnapshot(snap=>{
