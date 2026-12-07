@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AE";
+const APP_VERSION="19.12-AF";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -3481,6 +3481,7 @@ function openTodo(force){
   const m=document.getElementById('modal');m.classList.remove('wide');
   m.innerHTML=`<h2>📌 Deine offenen Aufgaben</h2>
     <div class="sub">${acks.length?(acks.length+' Bestätigung'+(acks.length>1?'en':'')+' offen – bitte kurz abarbeiten'):'Alles bestätigt 👍'}</div>
+    ${dgTodoHtml()}
     ${(GCAL_CLIENT_ID&&!(__gcalTok&&Date.now()<__gcalExp-60000))?`<div style="background:var(--surface-2);border:1.5px solid var(--brand);border-radius:10px;padding:10px 13px;margin:4px 0 10px;font-size:12.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>📅 Google-Kalender verbinden</b><span style="color:var(--ink-2)">– einmal klicken, dann landet jeder bestätigte Termin automatisch in deinem Kalender und der Kunde bekommt sofort die Einladung.</span><button class="btn pri" id="td-gcal" style="padding:6px 14px;font-size:12.5px">Jetzt verbinden</button></div>`:''}
     ${acks.map(a=>{const t=a.ts?new Date(a.ts):null;const zeit=t?(String(t.getDate()).padStart(2,'0')+'.'+String(t.getMonth()+1).padStart(2,'0')+'.'):'';
       const canDec=(a.art==='beratung-zuord'||a.art==='analyse-zuord')&&personNames(me).includes((a.ackWer||'').trim().toLowerCase());
@@ -7805,12 +7806,84 @@ async function nfWocheDone(d){ // ✔ auch im Wochenplan setzen
     if(i>=0)L[i]=Object.assign({_id:E.ent._ovId},doc);else L.push(Object.assign({_id:E.ent._ovId},doc));
   }catch(e){}
 }
+/* ========== v19.12-AF (Melanie 7.12.: „alle offenen Kunden kurz mit Fragen durchgehen … Vorschlag 1 mit der Möglichkeit
+   aufzuhören und später weiterzumachen") – TEST, nur für Admins ==========
+   „Deine offenen Aufgaben" → Stufe wählen → „Durchgehen": ein Kunde nach dem anderen, je EINE Frage mit großen Knöpfen
+   (dieselbe Karte wie die Fragen nach der Analyse). Jede Antwort wird sofort beim Kunden eingetragen, dann kommt der nächste.
+   Die Liste ergibt sich immer frisch aus den Kunden (Stufe + Termin vorbei, älteste zuerst) – deshalb kann man jederzeit
+   aufhören: was beantwortet ist, fällt von selbst heraus. Übersprungene merkt sich das Gerät für den Tag.
+   Erste Stufe: „Analysetermin vereinbart". Die anderen Stufen folgen, wenn das hier passt. */
+const DG_STUFEN=['Analysetermin vereinbart'];
+let __dg=null;
+function dgDarf(){return !!ME&&hasRole(ME,'admin');}
+function dgSkipLesen(){try{const o=JSON.parse(localStorage.getItem('censa_dg_skip')||'null');if(o&&o.tag===todayStr()&&Array.isArray(o.ids))return o.ids;}catch(e){}return [];}
+function dgSkipSetzen(ids){try{localStorage.setItem('censa_dg_skip',JSON.stringify({tag:todayStr(),ids:ids.slice(-500)}));}catch(e){}}
+function dgPasst(d,stufe){ // gehört der Kunde (noch) in die Liste? – offen, in der Stufe, Termin vorbei
+  if(!d||d.status!=='open'||d.geprueft===false||(d.gp&&!d.gpKunde)||(d.quelle||'')==='Recruiting'||d.stage!==stufe)return false;
+  const dt=nfZeit((d.datumAG||'').trim());return !!dt&&dt.getTime()<=Date.now();
+}
+function dgListe(stufe,mitSkip){
+  const skip=mitSkip?[]:dgSkipLesen();
+  return state.deals.filter(d=>dgPasst(d,stufe)&&!skip.includes(d.id)).sort((a,b)=>nfZeit(a.datumAG)-nfZeit(b.datumAG));
+}
+function dgTodoHtml(){ // Kasten oben in „Deine offenen Aufgaben"
+  if(!dgDarf())return '';
+  const zahl=st=>DG_STUFEN.includes(st)?dgListe(st,true).length:null;
+  const st0=DG_STUFEN[0],alle=dgListe(st0,true).length,offen=dgListe(st0).length,skip=alle-offen;
+  return `<div id="dgBox" style="margin:10px 0 4px;padding:10px 12px;border:1.5px solid var(--brand);border-radius:12px;background:var(--surface)">
+    <div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink)">▶ Offene Kunden durchgehen <span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink-3)">· Test, nur für dich</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px">
+      <select id="dgStufe" style="flex:1;min-width:190px;padding:10px;font-size:15px;border-radius:10px">${STAGES.map(st=>{const n=zahl(st);return `<option value="${esc(st)}"${n===null?' disabled':''}${st===st0?' selected':''}>${esc(st)}${n===null?' – folgt':' ('+n+')'}</option>`;}).join('')}</select>
+      <button type="button" class="btn pri" data-dgstart="1" style="padding:11px 16px;font-size:15px${alle?'':';opacity:.5'}"${alle?'':' disabled'}>${offen||!skip?'▶ Durchgehen':'▶ Übersprungene durchgehen'}</button>
+    </div>
+    <div style="font-size:12.5px;color:var(--ink-2);margin-top:6px">${alle?(offen+' Kunde'+(offen===1?'':'n')+' mit vergangenem Termin'+(skip?' · '+skip+' heute übersprungen':'')+' · ein Kunde nach dem anderen, aufhören geht jederzeit'):'Kein Kunde mit vergangenem Termin in dieser Stufe 👍'}</div>
+  </div>`;
+}
+function dgStart(stufe){
+  if(!dgDarf())return;
+  if(!DG_STUFEN.includes(stufe)){toast('Diese Stufe folgt noch');return;}
+  let L=dgListe(stufe);
+  if(!L.length&&dgListe(stufe,true).length){dgSkipSetzen([]);L=dgListe(stufe);} // nur noch Übersprungene da → die jetzt
+  if(!L.length){toast('Kein Kunde mit vergangenem Termin in dieser Stufe 👍');return;}
+  __dg={stufe:stufe,n:L.length,k:0,erl:0};
+  try{closeModal();}catch(e){}
+  dgZeig();
+}
+function dgZeig(){ // nächsten Kunden der Liste zeigen (immer frisch gerechnet)
+  const G=__dg;if(!G)return;
+  const L=dgListe(G.stufe);
+  if(!L.length){const erl=G.erl,ue=dgListe(G.stufe,true).length;__dg=null;try{render();updateTodoBadge();}catch(e){}
+    toast(ue?('Durch ✔ – '+erl+' erledigt, '+ue+' übersprungen (kommen beim nächsten Mal wieder)'):('Alle durch ✔ – '+erl+' erledigt'));return;}
+  G.k++;if(G.k>G.n)G.n=G.k;
+  nachFragen(L[0].id,{dg:true});
+}
+function dgEnde(){ // aufhören – später über „Deine offenen Aufgaben" weitermachen
+  const G=__dg;if(!G)return;__dg=null;
+  const rest=dgListe(G.stufe,true).length;
+  try{render();updateTodoBadge();}catch(e){}
+  toast('Pausiert – '+G.erl+' erledigt, '+rest+' noch offen. Weiter über „Aufgaben" → Durchgehen.');
+}
+async function dgAktion(was){ // Knöpfe der Karte im Durchgehen: 'next' · 'skip' · 'stop'
+  const N=__nf,G=__dg;if(!G){if(N)nfZu();return;}
+  const id=N?N.id:null;
+  if(N){ // angefangene Antworten nicht verlieren
+    const hat=N.a.statt==='ja'&&Object.keys(N.a).length>1&&!N.gespeichert;
+    if(hat&&was!=='next'){try{await nfAnwenden(false);}catch(e){}}
+    nfSchluss(id,'',false);
+  }
+  if(was==='skip'&&id){const S=dgSkipLesen();if(!S.includes(id))S.push(id);dgSkipSetzen(S);}
+  if(was==='next')G.erl++;
+  if(was==='stop')return dgEnde();
+  dgZeig();
+}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-dgstart]');if(!b)return;e.preventDefault();
+  const sel=document.getElementById('dgStufe');dgStart(sel?sel.value:DG_STUFEN[0]);});
 const NF_FRAGEN=['wer','kontakt','geb','padr','upload','ort','bg','pag','pbg','tipp','notiz']; // Schritte mit einer Antwort in a[…]
 let __nf=null;
 function nachFragen(id,o){ // o: {statt:'ja'} (✔ kam schon aus dem Wochenplan) · {zurueck:true} (danach das Kunden-Fenster)
   const d=state.deals.find(x=>x.id===id);if(!d){toast('Kunde nicht gefunden');return;}
   o=o||{};
-  __nf={id:id,a:{},i:0,sub:'',err:'',fest:!!o.statt,zurueck:!!o.zurueck,geaendert:[],anSec:null};
+  __nf={id:id,a:{},i:0,sub:'',err:'',fest:!!o.statt,zurueck:!!o.zurueck,geaendert:[],anSec:null,dg:!!(o.dg&&__dg)};
   const alt=d.nachAG; // angefangen und geschlossen → dort weitermachen, wo man war
   if(nfNotizOffen(d)){ // alles beantwortet, nur die Pflicht-Notiz fehlt → gleich auf die Schluss-Seite
     __nf.a={statt:'ja'};__nf.fest=true;__nf.nurNotiz=true;__nf.i=nfSchritte(d,__nf.a).indexOf('fertig');
@@ -7907,6 +7980,13 @@ function nfZeichnen(){
   let frage='',hinweis='',body='';
   if(k==='statt'){
     frage='Hat die Analyse stattgefunden?';hinweis=ag?'Termin: '+esc(ag):'';
+    if(N.dg){ // Durchgehen: Status klären – die ausführlichen Fragen bleiben beim Analysten, außer man beantwortet sie gleich selbst
+      const an=(d.analyst||'').trim(),tage=(()=>{const dt=nfZeit(ag);return dt?Math.floor((Date.now()-dt.getTime())/86400000):0;})();
+      hinweis=(ag?'Termin: <b>'+esc(ag)+'</b>'+(tage>0?' · vor '+tage+(tage===1?' Tag':' Tagen'):''):'')+'<br>Analyst: <b>'+esc(an||'noch keiner eingetragen')+'</b>'+((d.telefon||'').trim()?' · ☎ '+esc(d.telefon):'');
+      body=`<button type="button" class="nfb gut" data-nf="janur">✔ Ja<small>nur vermerken – die Fragen dazu beantwortet ${esc(an||'der Analyst')}</small></button>`
+        +`<button type="button" class="nfb" data-nf="ja">✔ Ja – ich beantworte die Fragen gleich</button>`
+        +B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen');
+    }else
     body=B('ja','✔ Ja','gut')+B('moved','↪ Wurde verschoben')+B('cancelled','✖ Nein, ausgefallen')+B('nurkunde','📂 Nur den Kunden öffnen');
   }else if(k==='wer'){
     const me=chatName()||(ME&&ME.name)||'',L=nfAnalystListe().filter(n=>!nameEq(n,me));
@@ -8005,11 +8085,12 @@ function nfZeichnen(){
       +(pot?'':`<button type="button" class="nfb" data-nfx="pot">🎯 Noch kurz das Potenzial schätzen</button>`)
       +(N.zurueck?`<button type="button" class="nfb gut" data-nfx="lead">Weiter zum Kunden</button>`
         :`<button type="button" class="nfb" data-nfx="lead">📂 Kunden öffnen</button><button type="button" class="nfb gut" data-nfx="ende">Fertig</button>`);
+    if(N.dg&&!N.nurNotiz)body=`<button type="button" class="nfb gut" data-nfx="dgnext">▶ Nächster Kunde</button><button type="button" class="nfb" data-nfx="dgstop">⏸ Aufhören – später weitermachen</button>`;
   }
   const fertig=k==='fertig',check=k==='check';
   w.innerHTML=`<div class="nfkarte${k==='upload'?' breit':''}">
     <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)">
-      <div style="display:flex;justify-content:space-between;gap:10px;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink)"><span>📝 Nach der Analyse</span><span>${fertig?'erledigt':(check?'Kontrolle':'Frage '+nr+' von '+fragen)}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink)"><span>${N.dg&&__dg?'▶ Durchgehen · Kunde '+__dg.k+' von '+__dg.n:'📝 Nach der Analyse'}</span><span>${fertig?'erledigt':(check?'Kontrolle':(N.dg&&k==='statt'?'':'Frage '+nr+' von '+fragen))}</span></div>
       <div style="font-size:18px;font-weight:800;line-height:1.25;margin-top:2px">${esc(nm)}${d.org&&d.name&&d.org!==d.name?` <span style="font-size:13.5px;font-weight:600;color:var(--ink-2)">· ${esc(d.org)}</span>`:''}</div>
       <div style="height:5px;border-radius:99px;background:var(--surface-3);margin-top:9px;overflow:hidden"><div style="height:100%;width:${(fertig||check)?100:Math.round(N.i/Math.max(1,fragen)*100)}%;background:var(--brand);border-radius:99px"></div></div>
     </div>
@@ -8022,7 +8103,8 @@ function nfZeichnen(){
     <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center">
       ${fertig?'<span style="font-size:12.5px;color:var(--good);font-weight:700">gespeichert ✓</span>':`<button type="button" class="btn" data-nfx="zurueck"${(N.i===0&&!N.sub)?' disabled style="opacity:.4"':''}>← Zurück</button>
       ${check?`<button type="button" class="btn pri" data-nfx="speichern" style="margin-left:auto;padding:12px 20px;font-size:15px">✔ Stimmt – speichern</button>`
-        :`<button type="button" class="btn" data-nfx="zu" style="margin-left:auto">${Object.keys(a).length>(N.fest?1:0)&&a.statt==='ja'?'Schließen – Antworten bleiben':'Später'}</button>`}`}
+        :(N.dg?`<button type="button" class="btn" data-nfx="dgskip" style="margin-left:auto">⏭ Überspringen</button><button type="button" class="btn" data-nfx="dgstop">⏸ Aufhören</button>`
+        :`<button type="button" class="btn" data-nfx="zu" style="margin-left:auto">${Object.keys(a).length>(N.fest?1:0)&&a.statt==='ja'?'Schließen – Antworten bleiben':'Später'}</button>`)}`}
     </div></div>`;
   N.err='';
   if(k==='upload'){ // der Hochlade-Bereich des Kunden-Fensters wird hierher geholt (dieselben Knöpfe, derselbe Ablauf – nichts doppelt gebaut)
@@ -8202,6 +8284,8 @@ document.addEventListener('click',async e=>{
     const was=x.dataset.nfx,id=N.id;
     if(was==='ok')return nfOk();
     if(was==='speichern')return nfSpeichern();
+    if(was==='dgskip')return dgAktion('skip');
+    if(was==='dgstop'&&!N.gespeichert)return dgAktion('stop');
     if(was==='zurueck'){N.zurCheck=false;if(N.sub){N.sub='';}else if(N.i>0)N.i--;return nfZeichnen();}
     if(was==='zu'){ // mittendrin schließen: was schon beantwortet ist, bleibt beim Kunden – beim nächsten Öffnen geht es dort weiter
       const hat=N.a.statt==='ja'&&Object.keys(N.a).length>(N.fest?1:0),zur=N.zurueck;
@@ -8214,6 +8298,8 @@ document.addEventListener('click',async e=>{
       const z=document.getElementById('nf-notiz');if(z){try{z.focus();}catch(err){}}
       return;
     }
+    if(was==='dgnext')return dgAktion('next');
+    if(was==='dgstop'){__dg&&__dg.erl++;return dgAktion('stop');}
     return nfSchluss(id,was,false);
   }
   if(N.busy)return;
@@ -8224,11 +8310,18 @@ document.addEventListener('click',async e=>{
   const S=nfSchritte(d,N.a),k=S[N.i],v=b.dataset.nf,a=N.a;
   if(k==='statt'){
     if(v==='nurkunde'){const id=N.id;nfZu();openModal(id,true);return;} // ohne Antwort ins normale Kunden-Fenster – beim nächsten Öffnen kommen die Fragen wieder
+    if(v==='janur'&&N.dg){ // Durchgehen: nur den Status nachziehen – die ausführlichen Fragen bleiben offen (beim Analysten kommen sie beim Öffnen des Kunden)
+      if(STAGES.indexOf(d.stage)<3){d.stage='Analyse & Doku';histAdd(d,'Analyse durchgeführt (beim Durchgehen bestätigt)');}
+      d.upd=new Date().toISOString();try{await dbPersist(d);}catch(err){}
+      try{nfWocheDone(d);}catch(err){}
+      return dgAktion('next');
+    }
     a.statt=v;
     if(v==='ja'){N.fest=true;N.i=-1;return nfWeiter();}
-    const E=nfEnt(d),zur=N.zurueck,id=N.id;nfZu(); // verschoben / ausgefallen → das bekannte Fenster „neuer Termin?" samt Wochenplan-Vermerk
+    const E=nfEnt(d),zur=N.zurueck,id=N.id,imDg=N.dg&&!!__dg;nfZu(); // verschoben / ausgefallen → das bekannte Fenster „neuer Termin?" samt Wochenplan-Vermerk
     if(E){if(MODE==='db'&&wocheCol)await wSetStatus(E.ent,E.wk,v);else await wTerminNachfrage(E.ent,E.wk,v);}
     try{render();updateTodoBadge();}catch(err){}
+    if(imDg&&__dg){__dg.erl++;return dgZeig();}
     if(zur)openModal(id,true);
     return;
   }
