@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AI";
+const APP_VERSION="19.12-AJ";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -3793,16 +3793,27 @@ function gKey(n){return 'censa_'+n+'_'+((ME&&ME.id)||'x');}
 function gHint(){try{const h=localStorage.getItem(gKey('gcal_hint'))||'';return /^\S+@\S+\.\S+$/.test(h)?{login_hint:h}:{};}catch(e){return {};}} // Google weiß dann gleich, welches Konto – keine Konto-Auswahl mehr
 function gcalWar(){try{return localStorage.getItem(gKey('gcal_war'))==='1';}catch(e){return false;}}
 function gcalTokWeg(){__gcalTok=null;__gcalExp=0;try{localStorage.removeItem('censa_tok_gcal');}catch(e){}try{updateTodoBadge();}catch(e){}}
-function gcalToken(){
+/* v19.12-AJ: Für die Kalender des Teams braucht die Führungskraft bei Google zusätzlich „Kalender ansehen" (calendar.readonly):
+   damit findet das CRM die für sie freigegebenen Kalender von selbst (Liste aus ihrem Google-Konto) und darf sie lesen. */
+const GCAL_EV='https://www.googleapis.com/auth/calendar.events',GCAL_RO='https://www.googleapis.com/auth/calendar.readonly';
+function gcalTeamAn(){try{return localStorage.getItem(gKey('gcal_ro'))==='1';}catch(e){return false;}} // bei Google schon einmal erlaubt
+function gcalHatTeam(){try{return gcalVerbunden()&&localStorage.getItem('censa_tok_gcal_ro')===String(__gcalExp);}catch(e){return false;}} // der aktuelle Zugang deckt es ab
+function gcalToken(opt){
+  const team=!!(opt&&opt.team);
   return new Promise((res,rej)=>{
-    if(__gcalTok&&Date.now()<__gcalExp-60000)return res(__gcalTok);
+    if(__gcalTok&&Date.now()<__gcalExp-60000&&(!team||gcalHatTeam()))return res(__gcalTok);
+    let mitRO=team;try{if(!mitRO)mitRO=isAdmin()&&gcalTeamAn();}catch(e){}
     const los=()=>{
       try{
         const tc=google.accounts.oauth2.initTokenClient(Object.assign({
           client_id:GCAL_CLIENT_ID,
-          scope:'https://www.googleapis.com/auth/calendar.events',
+          scope:GCAL_EV+(mitRO?' '+GCAL_RO:''),
           callback:r=>{
-            if(r&&r.access_token){__gcalTok=r.access_token;__gcalExp=Date.now()+((r.expires_in||3300)*1000);tokSave('gcal',__gcalTok,__gcalExp);try{localStorage.setItem(gKey('gcal_war'),'1');}catch(_){}res(__gcalTok);}
+            if(r&&r.access_token){__gcalTok=r.access_token;__gcalExp=Date.now()+((r.expires_in||3300)*1000);tokSave('gcal',__gcalTok,__gcalExp);
+              try{localStorage.setItem(gKey('gcal_war'),'1');const sc=' '+(r.scope||'')+' ';
+                if(sc.indexOf(' '+GCAL_RO+' ')>=0||sc.indexOf(' https://www.googleapis.com/auth/calendar ')>=0){localStorage.setItem('censa_tok_gcal_ro',String(__gcalExp));localStorage.setItem(gKey('gcal_ro'),'1');}
+                else localStorage.removeItem('censa_tok_gcal_ro');}catch(_){}
+              res(__gcalTok);}
             else rej(new Error('Keine Freigabe erhalten'));
           },
           error_callback:e=>rej(new Error(e&&(e.type==='popup_closed'||e.type==='popup_failed_to_open')?'Google-Fenster geschlossen oder blockiert – bitte Popups für diese Seite erlauben und einfach NOCH EINMAL drücken':'Google-Anmeldung fehlgeschlagen'))
@@ -4780,8 +4791,8 @@ async function gcalWoche(tok,calId,start,wk,person,fremd){
   if(r.status===401)return {ok:false,grund:'token'};
   if(r.status===403||r.status===404){
     if(!fremd)return {ok:false,grund:'token'};
-    let txt='';try{txt=JSON.stringify(await r.json());}catch(e){}
-    return {ok:false,grund:/rateLimit|quota/i.test(txt)?'spaeter':'keine'};
+    let txt='',msg='';try{const ej=await r.json();txt=JSON.stringify(ej);msg=(ej&&ej.error&&ej.error.message)||'';}catch(e){}
+    return {ok:false,grund:/rateLimit|quota/i.test(txt)?'spaeter':(/insufficient|scope/i.test(txt)?'scope':'keine'),det:r.status+(msg?' '+String(msg).slice(0,90):'')};
   }
   if(!r.ok)return {ok:false,grund:'HTTP '+r.status};
   const j=await r.json(),items=j.items||[];
@@ -4869,8 +4880,38 @@ async function gcalFremdEiner(tok,m,wochen,sofort){
   if(!r)return st;
   if(r.grund==='token')return r;
   if((r.grund==='netz'||r.grund==='spaeter'||r.grund==='speichern')&&st.adr===adr)return Object.assign({ge},st); // kurzer Aussetzer: alten Stand behalten
-  GCAL_FREMD[m.id]={ok:!!r.ok,grund:r.ok?'':r.grund,ts:Date.now(),n,adr};
+  GCAL_FREMD[m.id]={ok:!!r.ok,grund:r.ok?'':r.grund,det:r.ok?'':(r.det||''),ts:Date.now(),n,adr};
   return Object.assign({ge},GCAL_FREMD[m.id]);
+}
+let __gcalKal=null,__gcalKalT=0;
+async function gcalKalListe(tok,frisch){ // alle Kalender, die andere für mich freigegeben haben (aus meinem Google-Konto)
+  if(!frisch&&__gcalKal&&Date.now()-__gcalKalT<300000)return __gcalKal;
+  try{
+    const r=await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&minAccessRole=freeBusyReader',{headers:{Authorization:'Bearer '+tok}});
+    if(!r.ok)return null;
+    const j=await r.json();
+    __gcalKal=(j.items||[]).filter(k=>k&&k.id&&!k.primary&&k.accessRole!=='owner'&&String(k.id).indexOf('#')<0).map(k=>({id:String(k.id),name:k.summaryOverride||k.summary||String(k.id),rolle:k.accessRole||''}));
+    __gcalKalT=Date.now();return __gcalKal;
+  }catch(e){return null;}
+}
+function gcalNorm(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss');}
+function gcalPasst(m,k){const tok=gcalNorm(m.name).split(/[^a-z0-9]+/).filter(t=>t.length>=3);if(!tok.length)return 0;const heu=gcalNorm(k.name+' '+k.id.split('@')[0]);return tok.filter(t=>heu.indexOf(t)>=0).length/tok.length;}
+function gcalSetzen(m,id){ // Kalender-Adresse bei der Person merken (leer = wieder die Anmelde-E-Mail nehmen)
+  m.gkal=String(id||'').toLowerCase();delete GCAL_FREMD[m.id];gcalFremdMerken();
+  try{teamCol.doc(m.id).update({gkal:m.gkal}).catch(()=>{});}catch(e){}
+}
+function gcalZuordnen(L){ // freigegebene Kalender den Teammitgliedern zuordnen: über die Adresse – sonst über den Namen, aber nur wenn eindeutig
+  const ich=chatName(),M=TEAM.filter(m=>(m.name||'').trim()&&!nameEq(m.name,ich));
+  const hat=m=>{const a=gcalAdr(m);return !!a&&L.some(k=>k.id.toLowerCase()===a);};
+  const frei=L.filter(k=>!M.some(m=>gcalAdr(m)===k.id.toLowerCase()));
+  let n=0;
+  M.filter(m=>!hat(m)&&!(m.gkal||'').trim()).forEach(m=>{
+    const kand=frei.filter(k=>gcalPasst(m,k)===1);
+    if(kand.length!==1)return;
+    if(M.filter(x=>!hat(x)&&gcalPasst(x,kand[0])===1).length!==1)return;
+    gcalSetzen(m,kand[0].id);n++;
+  });
+  return n;
 }
 let __gcalAutoT=0,__gcalAutoLauf=false;
 async function gcalAuto(sofort){
@@ -4889,6 +4930,7 @@ async function gcalAuto(sofort){
     }
     if(ok){try{if(await gcalLeadImport(tok,ich))ge++;}catch(e){}}
     if(ok&&isAdmin()){
+      if(gcalHatTeam()){const KL=await gcalKalListe(tok,sofort==='alle');if(KL)gcalZuordnen(KL);}
       for(const m of gcalFremdListe()){
         if(!gcalVerbunden())break;
         const r=await gcalFremdEiner(tok,m,W,!!sofort&&sofort==='alle');
@@ -4947,36 +4989,58 @@ function gcalFreigabeText(){
     +'Am Handy geht das nur im Browser (calendar.google.com in der Desktop-Ansicht), nicht in der Kalender-App. Danke!';
 }
 function gcalFreigabeZeigen(neu){
-  const alt=document.getElementById('gfOv');if(alt){alt.remove();if(!neu)return;}
-  const L=gcalFremdListe(),ohneAdr=TEAM.filter(m=>(m.name||'').trim()&&!nameEq(m.name,chatName())&&!gcalAdr(m));
-  const G={keine:'✖ noch nicht freigegeben',nurfrei:'⚠ nur „frei/gebucht" freigegeben – bitte „Alle Termindetails" wählen',spaeter:'… Google bremst gerade – gleich nochmal',netz:'… keine Verbindung',speichern:'⚠ gelesen, aber Speichern im CRM abgelehnt'};
-  const zeile=m=>{const st=GCAL_FREMD[m.id],gilt=st&&st.adr===gcalAdr(m);
-    const chip=!gilt?'<span style="color:var(--ink-3)">noch nicht geprüft</span>':st.ok?`<b style="color:var(--good)">✔ wird automatisch gelesen</b> <span style="color:var(--ink-3)">· ${st.n} Termine · zuletzt ${esc(new Date(st.ts).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'}))}</span>`:`<b style="color:${st.grund==='keine'?'var(--bad)':'var(--warn)'}">${esc(G[st.grund]||('⚠ '+st.grund))}</b>`;
-    return `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(m.name)}</b> <span style="color:var(--ink-3);font-size:12px">${esc(gcalAdr(m))}</span><br><span style="font-size:12.5px">${chip}</span></div>`;};
-  const okN=L.filter(m=>{const st=GCAL_FREMD[m.id];return st&&st.ok&&st.adr===gcalAdr(m);}).length;
+  const alt=document.getElementById('gfOv'),scAlt=alt?((alt.querySelector('[data-gfsc]')||{}).scrollTop||0):0;if(alt){alt.remove();if(!neu)return;}
+  const ich=chatName(),M=TEAM.filter(m=>(m.name||'').trim()&&!nameEq(m.name,ich)),KL=gcalHatTeam()?__gcalKal:null;
+  const G={keine:'✖ für dieses Google-Konto nicht freigegeben',nurfrei:'⚠ nur „frei/gebucht" freigegeben – bitte „Alle Termindetails" wählen',scope:'⚠ Google-Erlaubnis fehlt – oben auf „Bei Google erlauben" tippen',spaeter:'… Google bremst gerade – gleich nochmal',netz:'… keine Verbindung',speichern:'⚠ gelesen, aber Speichern im CRM abgelehnt'};
+  const istOk=m=>{const st=GCAL_FREMD[m.id];return !!(st&&st.ok&&st.adr===gcalAdr(m));};
+  const zeile=m=>{const adr=gcalAdr(m),st=GCAL_FREMD[m.id],gilt=st&&st.adr===adr;
+    const chip=!adr?'<span style="color:var(--ink-3)">keine Kalender-Adresse bekannt</span>':!gilt?'<span style="color:var(--ink-3)">noch nicht geprüft</span>':st.ok?`<b style="color:var(--good)">✔ wird automatisch gelesen</b> <span style="color:var(--ink-3)">· ${st.n} Termine · zuletzt ${esc(new Date(st.ts).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'}))}</span>`:`<b style="color:${st.grund==='keine'?'var(--bad)':'var(--warn)'}">${esc(G[st.grund]||('⚠ '+st.grund))}</b>${st.det?` <span style="color:var(--ink-3);font-size:11.5px">(Google: ${esc(st.det)})</span>`:''}`;
+    const wahl=KL?`<select data-gfsel="${esc(m.id)}" style="width:100%;margin-top:5px;font-size:13px"><option value="">— Kalender wählen (${KL.length} für dich freigegeben) —</option>${KL.map(k=>`<option value="${esc(k.id)}"${k.id.toLowerCase()===adr?' selected':''}>${esc(k.name)}${k.name.toLowerCase()===k.id.toLowerCase()?'':' · '+esc(k.id)}</option>`).join('')}</select>`:'';
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(m.name)}</b> <span style="color:var(--ink-3);font-size:12px">${esc(adr)}</span><br><span style="font-size:12.5px">${chip}</span>${wahl}</div>`;};
+  const okN=M.filter(istOk).length;
   const w=document.createElement('div');w.id='gfOv';
   w.style.cssText='position:fixed;inset:0;z-index:10040;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:10px';
   w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:600px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">
-    <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)"><div style="font-size:18px;font-weight:800">📅 Google-Kalender des Teams <span style="font-weight:600;color:var(--ink-3);font-size:14px">${okN} von ${L.length}</span></div>
+    <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)"><div style="font-size:18px;font-weight:800">📅 Google-Kalender des Teams <span style="font-weight:600;color:var(--ink-3);font-size:14px">${okN} von ${M.length}</span></div>
       <div style="font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.45">Gibt jemand seinen Google-Kalender einmal für dich frei, liest dein CRM die Termine automatisch mit (beim Öffnen und dann alle 10 Minuten) – egal, ob die Person selbst auf „Google-Sync" drückt.</div></div>
-    <div style="padding:8px 18px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;font-size:13.5px;line-height:1.4">
-      ${gcalVerbunden()?'':`<div style="background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:9px 12px;margin:6px 0;font-weight:700">Google ist auf diesem Gerät gerade nicht verbunden. <button type="button" class="mini-btn" data-gfx="verb" style="margin-left:6px">Jetzt verbinden</button></div>`}
-      ${L.map(zeile).join('')||'<div style="padding:10px 0;color:var(--ink-3)">Noch keine Teammitglieder mit E-Mail-Adresse.</div>'}
-      ${ohneAdr.length?`<div style="padding:8px 0;font-size:12.5px;color:var(--ink-3)">Ohne Adresse: ${esc(ohneAdr.map(m=>m.name).join(', '))}</div>`:''}
-      <div style="font-size:12px;color:var(--ink-3);padding:8px 0 2px;line-height:1.5">Läuft der Google-Kalender einer Person unter einer anderen Adresse als ihre Anmelde-E-Mail, trägst du sie bei „Team &amp; Zugänge" ein. Als „privat" markierte Termine zeigt Google über die Freigabe nur als belegte Zeit.</div>
+    <div data-gfsc="1" style="padding:8px 18px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;font-size:13.5px;line-height:1.4">
+      ${!gcalVerbunden()&&!gcalTeamAn()?'':(gcalVerbunden()?'':`<div style="background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:9px 12px;margin:6px 0;font-weight:700">Google ist auf diesem Gerät gerade nicht verbunden. <button type="button" class="mini-btn" data-gfx="team" style="margin-left:6px">Jetzt verbinden</button></div>`)}
+      ${gcalHatTeam()?(KL?`<div style="font-size:12.5px;color:var(--ink-2);padding:6px 0">In deinem Google-Konto sind <b>${KL.length}</b> Kalender für dich freigegeben. Passt Name oder Adresse, ordnet das CRM sie von selbst zu – sonst hier bei der Person auswählen.</div>`:'')
+        :(gcalTeamAn()&&!gcalVerbunden()?'':`<div style="background:var(--brand-bg);border:1.5px solid var(--brand);border-radius:12px;padding:11px 13px;margin:6px 0"><div style="font-weight:800;margin-bottom:4px">Einmal bei Google erlauben</div><div style="font-size:12.5px;color:var(--ink-2);line-height:1.45;margin-bottom:8px">Damit dein CRM die für dich freigegebenen Kalender findet und lesen darf, fragt Google einmal nach der Erlaubnis „Kalender ansehen". Bitte dort das Häkchen setzen und bestätigen.</div><button type="button" class="btn pri" data-gfx="team">📅 Bei Google erlauben</button></div>`)}
+      ${M.map(zeile).join('')||'<div style="padding:10px 0;color:var(--ink-3)">Noch keine Teammitglieder angelegt.</div>'}
+      <div style="font-size:12px;color:var(--ink-3);padding:8px 0 2px;line-height:1.5">Als „privat" markierte Termine zeigt Google über die Freigabe nur als belegte Zeit.</div>
     </div>
     <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-gfx="pruef">🔄 Jetzt prüfen</button><button type="button" class="btn" data-gfx="kop">📋 Anleitung kopieren</button><button type="button" class="btn" data-gfx="send" title="Schickt die Anleitung im CRM-Chat an alle, deren Kalender noch nicht freigegeben ist">📨 Anleitung an alle ohne Freigabe</button><button type="button" class="btn pri" data-gfx="zu" style="margin-left:auto">Schließen</button></div></div>`;
   document.body.appendChild(w);
+  if(scAlt){const sc=w.querySelector('[data-gfsc]');if(sc)sc.scrollTop=scAlt;}
 }
+document.addEventListener('change',e=>{ // Kalender von Hand zuordnen
+  const t=e.target;if(!t||!t.dataset||!t.dataset.gfsel)return;
+  const m=TEAM.find(x=>x.id===t.dataset.gfsel);if(!m)return;
+  gcalSetzen(m,t.value);
+  toast(t.value?'Kalender zugeordnet – wird gleich gelesen':'Zuordnung entfernt');
+  if(gcalVerbunden()){if(__gcalAutoLauf)setTimeout(()=>gcalAuto('alle'),2500);else gcalAuto('alle');}else gcalFreigabeZeigen(true);
+});
 document.addEventListener('click',async e=>{
   const t=e.target;if(!t||!t.closest)return;
-  if(t.closest('[data-gfrei]')){e.preventDefault();gcalFreigabeZeigen();if(gcalVerbunden())gcalAuto('alle');return;}
+  if(t.closest('[data-gfrei]')){e.preventDefault();gcalFreigabeZeigen();
+    if(isAdmin()&&gcalTeamAn()&&!gcalHatTeam())gcalToken({team:true}).then(()=>gcalAuto('alle'),()=>{}); // schon einmal erlaubt → Zugang still erneuern
+    else if(gcalVerbunden())gcalAuto('alle');
+    return;}
   const x=t.closest('[data-gfx]');if(!x)return;
   const was=x.dataset.gfx;
   if(was==='zu'){const o=document.getElementById('gfOv');if(o)o.remove();}
-  else if(was==='verb'){x.disabled=true;const ok=await gcalConnectHere();if(ok)gcalAuto('alle');else gcalFreigabeZeigen(true);}
+  else if(was==='team'){
+    x.disabled=true;
+    try{await gcalToken({team:true});}catch(err){toast(err&&err.message?err.message:'Google-Verbindung fehlgeschlagen');gcalFreigabeZeigen(true);return;}
+    try{updateTodoBadge();}catch(err){}
+    if(!gcalHatTeam()){toast('Google hat „Kalender ansehen" nicht freigegeben – bitte im Google-Fenster das Häkchen setzen und nochmal versuchen');gcalFreigabeZeigen(true);return;}
+    gcalFreigabeZeigen(true);
+    if(__gcalAutoLauf){toast('Der Abgleich läuft gerade – einen Moment');return;}
+    await gcalAuto('alle');
+  }
   else if(was==='pruef'){
-    if(!gcalVerbunden()){try{await gcalToken();}catch(err){toast(err&&err.message?err.message:'Google-Verbindung fehlgeschlagen');return;}}
+    try{await gcalToken({team:isAdmin()&&gcalTeamAn()});}catch(err){toast(err&&err.message?err.message:'Google-Verbindung fehlgeschlagen');return;}
     x.disabled=true;x.textContent='prüfe …';
     if(__gcalAutoLauf){toast('Der Abgleich läuft gerade – einen Moment');return;}
     await gcalAuto('alle');
