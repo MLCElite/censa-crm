@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AJ";
+const APP_VERSION="19.12-AK";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -5751,7 +5751,7 @@ document.addEventListener('click',e=>{
    D) Mappe: Vorbereitung · Gespräch & To-dos · Monatsplan · Blätter (zeichnen/schreiben) · Verlauf */
 
 /* ---------- A) Kalender ---------- */
-const KAL_WG=new RegExp("(^|[^a-zäöüß0-9])(wochengespr(?:ä|ae)ch[a-zäöüß]*|monatsgespr(?:ä|ae)ch[a-zäöüß]*|zielgespr(?:ä|ae)ch[a-zäöüß]*|zielvereinbarung[a-zäöüß]*|erwartungshaltungsgespr(?:ä|ae)ch[a-zäöüß]*|mitarbeitergespr(?:ä|ae)ch[a-zäöüß]*|gp[\\s-]?gespr(?:ä|ae)ch[a-zäöüß]*|jour\\s?fixe|wg)(?![a-zäöüß0-9])","i");
+const KAL_WG=new RegExp("(^|[^a-zäöüß0-9])(wochengespr(?:ä|ae)ch[a-zäöüß]*|monatsgespr(?:ä|ae)ch[a-zäöüß]*|jahresgespr(?:ä|ae)ch[a-zäöüß]*|zielgespr(?:ä|ae)ch[a-zäöüß]*|zielvereinbarung[a-zäöüß]*|erwartungshaltungsgespr(?:ä|ae)ch[a-zäöüß]*|mitarbeitergespr(?:ä|ae)ch[a-zäöüß]*|gp[\\s-]?gespr(?:ä|ae)ch[a-zäöüß]*|jour\\s?fixe|wg)(?![a-zäöüß0-9])","i");
 let WG_NAMEN=[]; // weitere Gesprächspartner (z. B. eigene Führungskräfte) – aus meta/settings.wgNamen
 function wgNamenSetzen(v){WG_NAMEN=String(v||'').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);__kalWgC={t:0,m:new Map()};}
 let __kalWgC={t:0,m:new Map()};
@@ -5970,6 +5970,99 @@ function wgTodoHtml(){ // Aufgaben-Fenster der Führungskraft
   const L=wgBald(36);if(!L.length)return '';
   return `<div class="ehgt" style="margin-top:14px">🗣 Wochengespräche</div>${L.map(x=>`<div class="ehrow"><b>${esc(wgWann(x.M))}</b><span class="nm">${esc(x.mm.name)}</span><button class="mini-btn" data-gsm="${esc(x.mm.id)}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">📂 Vorbereitung öffnen</button></div>`).join('')}`;
 }
+/* ---------- v19.12-AK (Melanie 7.12.): Jahresgespräch mit jedem GP – jedes Jahr zwischen 10.12. und 04.01. ----------
+   Liegt in der Mappe der Person (Reiter „🎆 Jahresgespräch"): Termin einbuchen, Rückblick, Ziele fürs neue Jahr, Vereinbarungen.
+   Im Dezember und Jänner zeigt die Liste der Wochengespräche je GP, ob das Gespräch offen, eingebucht oder geführt ist. */
+function jgJahr(){const n=new Date();return n.getMonth()===0?n.getFullYear()-1:n.getFullYear();} // im Jänner gehört das Gespräch noch zum alten Jahr
+function jgFenster(j){return {von:new Date(j,11,10),bis:new Date(j+1,0,4,23,59,59)};}
+function jgSaison(){const m=new Date().getMonth();return m===11||m===0;}
+function jgHol(G,j){G.jahr=G.jahr||{};return (G.jahr[j]=G.jahr[j]||{});}
+function jgStand(m){ // '' (Mappe noch nicht geladen) | 'offen' | 'gebucht' | 'fertig'
+  const G=GS_CACHE[m.id];if(!G)return '';
+  const J=(G.jahr||{})[jgJahr()]||{};return J.fertig?'fertig':(J.datum?'gebucht':'offen');
+}
+function jgChip(m){
+  if(hasRole(m,'admin')||!jgSaison())return '';
+  const st=jgStand(m);if(!st)return '';
+  if(st==='fertig')return '<span class="tg" style="background:var(--good);color:#fff">🎆 Jahresgespräch ✓</span>';
+  const J=((GS_CACHE[m.id]||{}).jahr||{})[jgJahr()]||{};
+  return st==='gebucht'?`<button class="mini-btn" data-gsm="${esc(m.id)}" data-gsmtab="jahr" title="Öffnet das Jahresgespräch">🎆 Jahresgespräch ${esc(String(J.datum).split('-').reverse().slice(0,2).join('.'))}. ${esc(J.zeit||'')}</button>`
+    :`<button class="mini-btn" data-gsm="${esc(m.id)}" data-gsmtab="jahr" title="Öffnet das Jahresgespräch – dort den Termin einbuchen" style="color:var(--warn);border-color:var(--warn)">🎆 Jahresgespräch offen</button>`;
+}
+function jgKopf(M){ // Überblick über der Liste – nur im Dezember und Jänner
+  if(!jgSaison())return '';
+  const gp=M.filter(m=>!hasRole(m,'admin')),S=gp.map(jgStand);if(!gp.length||S.some(x=>!x))return '';
+  const z=k=>S.filter(x=>x===k).length,j=jgJahr();
+  return `<div id="jgKopf" style="background:var(--brand-bg);border:1.5px solid var(--brand);border-radius:12px;padding:9px 13px;margin:0 0 10px;font-size:13px;line-height:1.45"><b>🎆 Jahresgespräche ${j}</b> <span style="color:var(--ink-2)">– zwischen 10.12.${j} und 04.01.${j+1} mit jedem Geschäftspartner</span><br><b style="color:var(--good)">${z('fertig')} geführt</b> · ${z('gebucht')} eingebucht · <b${z('offen')?' style="color:var(--warn)"':''}>${z('offen')} offen</b></div>`;
+}
+function jgZahlen(mm,j){ // was das CRM für dieses Jahr zur Person kennt (Termine laut Kunden-Daten, EH nur aus Abschlüssen mit Datum)
+  let ag=0,bg=0,eh=0;const nm=mm.name;
+  const inJ=ds=>{const dt=terminZeit(ds);return !!(dt&&dt.getFullYear()===j);};
+  state.deals.forEach(d=>{if((d.quelle||'')==='Recruiting')return;
+    if(canonName(d.analyst||'')===nm&&inJ(d.datumAG))ag++;
+    if(canonName(d.berater||'')===nm&&inJ(d.datumBG))bg++;});
+  for(let m=1;m<=12;m++)eh+=(ehMonat(j+'-'+calPad(m))[nm]||0);
+  return {ag:ag,bg:bg,eh:eh};
+}
+const JG_TEXT=[['gut','Was ist gut gelaufen? Worauf bist du stolz?'],['schwer','Was war schwierig? Was hat gefehlt?']];
+const JG_ZIEL=[['ehE','EH eigen im Jahr','z. B. 1500','number'],['ehT','EH Team im Jahr','z. B. 4000','number'],['agW','AG pro Woche','z. B. 5','number'],['gpNeu','Neue Geschäftspartner','z. B. 3','number']];
+const JG_ZIELTXT=[['karriere','Karriereziel – welche Stufe bis wann?'],['wofuer','Persönliches Ziel – wofür machst du das?']];
+const JG_ZUS=[['brauch','Was brauchst du von mir?'],['verein','Das vereinbaren wir']];
+function gsJahrHtml(){
+  const G=GSM.G,mm=GSM.mm,vor=(mm.name||'').split(' ')[0],j=GSM.jahr||(GSM.jahr=jgJahr()),J=(G.jahr||{})[j]||{},F=jgFenster(j),Z=jgZahlen(mm,j);
+  const dmy=x=>String(x||'').split('-').reverse().join('.');
+  const lab='font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)';
+  const ta=x=>`<div style="margin-top:10px"><label style="${lab}">${esc(x[1])}</label><textarea data-gsj="${x[0]}" rows="3" style="width:100%;font-size:14px;line-height:1.45;margin-top:3px">${esc(J[x[0]]||'')}</textarea></div>`;
+  const inp=x=>`<div style="flex:1 1 150px"><label style="${lab}">${esc(x[1])}</label><input data-gsj="${x[0]}" type="${x[3]}" inputmode="decimal" value="${esc(J[x[0]]!=null?J[x[0]]:'')}" placeholder="${esc(x[2])}" style="width:100%;font-size:15px;margin-top:3px"></div>`;
+  const heute=new Date(),defD=J.datum||isoLokal(heute<F.von?F.von:(heute>F.bis?F.bis:new Date(heute.getTime()+86400000>F.bis.getTime()?F.bis.getTime():heute.getTime()+86400000)));
+  const zopts=(()=>{let o='<option value="">Uhrzeit …</option>';for(let h=7;h<=21;h++)for(let q=0;q<60;q+=15){const v=calPad(h)+':'+calPad(q);o+=`<option${v===J.zeit?' selected':''}>${v}</option>`;}return o;})();
+  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button class="btn" data-gsjahr="-1">‹</button><div style="font-size:16px;font-weight:800;flex:1;text-align:center">🎆 Jahresgespräch ${j} <span style="font-weight:600;color:var(--ink-3);font-size:13px">· Rückblick ${j}, Ziele ${j+1}</span></div><button class="btn" data-gsjahr="1">›</button></div>
+    ${J.fertig?`<div id="gsj-fertig" style="${GS_BOX};border-color:var(--good);background:var(--good-bg);color:var(--good);font-weight:800">✓ Jahresgespräch geführt am ${esc(fmtDM(new Date(J.fertig)))}${J.fertigVon?' · '+esc(J.fertigVon):''} <button class="mini-btn" data-gsx="jgoffen" style="margin-left:8px">wieder öffnen</button></div>`:''}
+    ${MODE==='db'?`<div style="${GS_BOX}"><div style="${GS_H}">📅 Termin – zwischen ${esc(dmy(isoLokal(F.von)))} und ${esc(dmy(isoLokal(F.bis)))}</div>
+      ${J.datum?`<div id="gsj-ok" style="font-size:13px;font-weight:700;color:var(--good);margin-bottom:8px">✓ Eingebucht für ${esc(dmy(J.datum))}${J.zeit?' um '+esc(J.zeit):''} – steht bei euch beiden im Wochenplan</div>`:''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="gsj-d" min="${isoLokal(F.von)}" max="${isoLokal(F.bis)}" value="${esc(defD)}" style="width:auto;font-size:15px"><select id="gsj-z" style="width:auto;font-size:15px">${zopts}</select><button class="btn${J.datum?'':' pri'}" data-gsx="jgbuch">📅 ${J.datum?'Anderen Termin einbuchen':'Termin einbuchen'}</button></div>
+      <div style="font-size:12px;color:var(--ink-3);margin-top:6px">Der Termin landet bei dir und bei ${esc(vor)} im Wochenplan. ${esc(vor)} bekommt eine Nachricht mit den Fragen zur Vorbereitung.</div></div>`:''}
+    <div style="${GS_BOX}"><div style="${GS_H}">Rückblick ${j}</div>
+      <div style="font-size:12.5px;color:var(--ink-2);background:var(--surface-2);border-radius:9px;padding:8px 11px">Im CRM stehen für ${j}: <b>${Z.ag}</b> Analysetermine · <b>${Z.bg}</b> Beratungstermine · <b>${fmtEH(Z.eh)}</b> EH <span style="color:var(--ink-3)">(Termine laut Kunden-Daten; EH nur aus Abschlüssen, die mit Datum erfasst sind)</span></div>
+      ${JG_TEXT.map(ta).join('')}</div>
+    <div style="${GS_BOX}"><div style="${GS_H}">Ziele ${j+1}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${JG_ZIEL.map(inp).join('')}</div>${JG_ZIELTXT.map(ta).join('')}</div>
+    <div style="${GS_BOX}"><div style="${GS_H}">Zusammenarbeit</div>${JG_ZUS.map(ta).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 24px">${J.fertig?'':'<button class="btn pri" data-gsx="jgfertig">✅ Jahresgespräch abschließen</button>'}<button class="btn" data-gsx="jgsenden">📨 Zusammenfassung an ${esc(vor)} schicken</button></div>`;
+}
+function jgText(){ // Zusammenfassung als Nachricht an den GP
+  const j=GSM.jahr||jgJahr(),J=(GSM.G.jahr||{})[j]||{},vor=GSM.mm.name.split(' ')[0],v=k=>String(J[k]==null?'':J[k]).trim();
+  const zl=JG_ZIEL.filter(x=>v(x[0])).map(x=>x[1]+': '+v(x[0]));
+  const bl=[];
+  if(v('gut'))bl.push('👍 Gut gelaufen: '+v('gut'));
+  if(v('schwer'))bl.push('🧗 Schwierig war: '+v('schwer'));
+  if(zl.length)bl.push('🎯 Ziele '+(j+1)+': '+zl.join(' · '));
+  if(v('karriere'))bl.push('🚀 Karriereziel: '+v('karriere'));
+  if(v('wofuer'))bl.push('❤️ Wofür: '+v('wofuer'));
+  if(v('brauch'))bl.push('🤝 Das brauchst du von mir: '+v('brauch'));
+  if(v('verein'))bl.push('✍️ Vereinbart: '+v('verein'));
+  return bl.length?('🎆 Jahresgespräch '+j+' – das haben wir besprochen, '+vor+':\n\n'+bl.join('\n\n')):'';
+}
+async function jgBook(id,dateStr,zeit,j){
+  const mm=TEAM.find(x=>x.id===id);if(!mm)return false;
+  if(!dateStr){toast('Bitte zuerst ein Datum wählen');return false;}
+  if(!zeit){toast('Bitte eine Uhrzeit wählen');return false;}
+  const F=jgFenster(j),dt=new Date(dateStr+'T12:00:00');
+  if(dt<F.von||dt>F.bis){toast('Das Jahresgespräch liegt zwischen 10.12. und 04.01. – bitte ein Datum in diesem Zeitraum wählen');return false;}
+  if(MODE!=='db'||!wocheCol){toast('Nur online möglich');return false;}
+  const d0=new Date(dateStr+'T00:00:00'),wk=wkKeyOf(d0),tag=(d0.getDay()+6)%7;
+  const mk=name=>({wk,name,tag,zeit,art:'MGT',kunde:'Jahresgespräch '+(name===mm.name?'mit '+chatName():'mit '+mm.name),ort:'',status:'',ts:new Date().toISOString()});
+  try{
+    const b=firebase.firestore().batch();
+    const i1='w'+Date.now().toString(36)+'ja',i2='w'+Date.now().toString(36)+'jb';
+    b.set(wocheCol.doc(i1),mk(mm.name));b.set(wocheCol.doc(i2),mk(chatName()));
+    await b.commit();
+    if(wk===WOCHE_WK){WOCHE.push(Object.assign({_id:i1},mk(mm.name)));WOCHE.push(Object.assign({_id:i2},mk(chatName())));}
+    chatSys('🎆 Jahresgespräch eingebucht: '+mm.name+' & '+chatName()+' am '+dateStr.split('-').reverse().join('.')+' um '+zeit+'. Bitte bestätigen – und überleg dir vorher kurz: Was ist '+j+' gut gelaufen? Was war schwierig? Was sind deine Ziele für '+(j+1)+'? Was brauchst du von mir?',null,mm.name);
+    toast('🎆 Eingebucht – steht bei euch beiden im Wochenplan, '+mm.name+' wurde informiert');
+    return true;
+  }catch(e){toast('Einbuchen fehlgeschlagen'+(e&&e.code?' ('+e.code+')':''));return false;}
+}
 function zielChip(m){ // Monatsziel (= Zielvereinbarung) des laufenden Monats – fehlt es, führt der Knopf direkt in den Monatsplan
   if(hasRole(m,'admin'))return '';
   const z=zielVon(m,zielJetztMonat());
@@ -5985,9 +6078,10 @@ function wgPanel(){ // CEO-Seite
     const bald=x.M&&(x.M.getTime()-Date.now()<=36*3600000);
     return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:6px 10px${bald?';border-color:var(--brand)':''}"><span class="gn" style="flex:1 1 150px">${esc(x.mm.name)}${x.direkt?'':' <span style="color:var(--ink-3);font-weight:500">· indirekt</span>'}</span>
       <span style="font-size:12.5px;${bald?'font-weight:800;color:var(--brand-ink)':'color:var(--ink-2)'}">${x.M?'🗓 '+esc(wgWann(x.M)):'<span style="color:var(--ink-3)">kein Gesprächstermin hinterlegt</span>'}</span>
-      ${off?`<span class="kpi">${off} To-do${off===1?'':'s'} offen</span>`:''}${zielChip(x.mm)}${lz?`<span style="font-size:11.5px;color:var(--ink-3)">letztes Gespräch ${esc(fmtDM(new Date(lz.ts)))}</span>`:''}
+      ${off?`<span class="kpi">${off} To-do${off===1?'':'s'} offen</span>`:''}${zielChip(x.mm)}${jgChip(x.mm)}${lz?`<span style="font-size:11.5px;color:var(--ink-3)">letztes Gespräch ${esc(fmtDM(new Date(lz.ts)))}</span>`:''}
       <button class="mini-btn" data-gsm="${esc(x.mm.id)}" style="margin-left:auto;border-color:var(--brand);color:var(--brand-ink);font-weight:800">📂 Mappe</button></div>`;};
   return `<div class="panel" id="wgPanel"><h3>🗣 Wochengespräche <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— je Geschäftspartner: Vorbereitung, To-dos, Monatsplan mit Zielvereinbarung und Blätter zum Zeichnen</span></h3>
+    ${jgKopf(L.map(x=>x.mm))}
     <div class="st-list">${L.length?L.map(zeile).join(''):'<div class="empty-col">Noch keine Geschäftspartner im Team angelegt.</div>'}</div>
     <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px;line-height:1.5">Tag und Uhrzeit des Wochengesprächs stellst du im Team-Bereich bei der Person ein. Einen Tag vorher bekommst du die Vorbereitung als Aufgabe. Kalender-Einträge wie „Wochengespräch Amir" zählen als Gespräch (WG) und werden nie zu einem Lead.</div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px"><span style="font-size:12px;color:var(--ink-2)">Weitere Gesprächspartner, die keine Kunden sind (z. B. deine eigenen Führungskräfte):</span>
@@ -6019,7 +6113,7 @@ function gsZeichnen(){
   const w=document.getElementById('gsm');if(!w||!GSM)return;
   const bAlt=document.getElementById('gsm-body'),scAlt=(bAlt&&w.dataset.tab===GSM.tab)?bAlt.scrollTop:0;w.dataset.tab=GSM.tab;
   const mm=GSM.mm,V=GSM.V,G=GSM.G,off=(G.todos||[]).filter(t=>!t.done).length;
-  const tabs=[['vorb','📋 Vorbereitung'],['gespr','🗣 Gespräch & To-dos'+(off?' ('+off+')':'')],['plan','🎯 Monatsplan'],['blatt','🖊 Blätter'],['verl','🕘 Verlauf'+((G.log||[]).length?' ('+G.log.length+')':'')]];
+  const tabs=[['vorb','📋 Vorbereitung'],['gespr','🗣 Gespräch & To-dos'+(off?' ('+off+')':'')],['plan','🎯 Monatsplan'],['jahr','🎆 Jahresgespräch'],['blatt','🖊 Blätter'],['verl','🕘 Verlauf'+((G.log||[]).length?' ('+G.log.length+')':'')]];
   w.innerHTML=`<div style="background:var(--surface);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <button class="btn" data-gsx="zu">‹ Zurück</button>
       <div style="flex:1 1 200px;min-width:0"><div style="font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🗣 ${esc(mm.name)}</div>
@@ -6030,7 +6124,7 @@ function gsZeichnen(){
       <b>⚠ Im Moment wird nur auf diesem Gerät gespeichert.</b> Damit die Mappe auf allen deinen Geräten liegt, einmalig in der Firebase-Konsole → Firestore → Regeln diesen Block einfügen und veröffentlichen. Danach lädt das CRM alles von selbst hoch.
       <button class="mini-btn" data-gsx="regel" style="margin-left:6px">📋 Regel kopieren</button><button class="mini-btn" data-gsx="retry" style="margin-left:6px">↻ Regel ist drin – jetzt hochladen</button></div>
     <div style="background:var(--surface);border-bottom:1px solid var(--line);padding:8px 14px;display:flex;gap:6px;overflow-x:auto">${tabs.map(t=>`<button class="btn${GSM.tab===t[0]?' pri':''}" data-gst="${t[0]}" style="padding:7px 12px;font-size:12.5px;white-space:nowrap">${esc(t[1])}</button>`).join('')}</div>
-    <div id="gsm-body" style="flex:1;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch"><div style="max-width:980px;margin:0 auto">${GSM.tab==='vorb'?gsVorbHtml():GSM.tab==='gespr'?gsGesprHtml():GSM.tab==='plan'?gsPlanHtml():GSM.tab==='blatt'?'<div id="gsm-blaetter">Blätter werden geladen …</div>':gsVerlHtml()}</div></div>`;
+    <div id="gsm-body" style="flex:1;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch"><div style="max-width:980px;margin:0 auto">${GSM.tab==='vorb'?gsVorbHtml():GSM.tab==='gespr'?gsGesprHtml():GSM.tab==='plan'?gsPlanHtml():GSM.tab==='jahr'?gsJahrHtml():GSM.tab==='blatt'?'<div id="gsm-blaetter">Blätter werden geladen …</div>':gsVerlHtml()}</div></div>`;
   gsStatus(G._pend?'lokal':'db');
   if(scAlt){const bn=document.getElementById('gsm-body');if(bn)bn.scrollTop=scAlt;}
   if(GSM.tab==='blatt')gsBlattListe();
@@ -6196,6 +6290,7 @@ document.addEventListener('click',async e=>{
   const G=GSM.G;
   const stim=t.closest('[data-gsstim]');if(stim){G.akt.stimmung=+stim.dataset.gsstim;gpSpeichern(G);gsZeichnen();return;}
   const tx=t.closest('[data-gstx]');if(tx){if(!confirm('Dieses To-do löschen?'))return;G.todos=G.todos.filter(x=>x.id!==tx.dataset.gstx);gpSpeichern(G,true);gsZeichnen();return;}
+  const jw=t.closest('[data-gsjahr]');if(jw){GSM.jahr=(GSM.jahr||jgJahr())+(+jw.dataset.gsjahr);gsZeichnen();return;}
   const mon=t.closest('[data-gsmon]');if(mon){const p=GSM.monat.split('-').map(Number),d=new Date(p[0],p[1]-1+(+mon.dataset.gsmon),1);GSM.monat=d.getFullYear()+'-'+calPad(d.getMonth()+1);gsZeichnen();return;}
   const bl=t.closest('[data-gsbl]');if(bl){const b=(window.__gsBl||{})[bl.dataset.gsbl];if(b)blattEdit(b);return;}
   const x=t.closest('[data-gsx]');if(!x)return;
@@ -6207,6 +6302,19 @@ document.addEventListener('click',async e=>{
   else if(was==='kal')kalCheckZeigen(GSM.mm.name,GSM.V.W.alt);
   else if(was==='neublatt')gsBlattNeu('');
   else if(was==='planblatt')gsBlattNeu(GSM.monat);
+  else if(was==='jgbuch'){
+    const j=GSM.jahr||jgJahr(),J=jgHol(G,j),dv=(document.getElementById('gsj-d')||{}).value||'',zv=(document.getElementById('gsj-z')||{}).value||'';
+    x.disabled=true;
+    const ok=await jgBook(GSM.mm.id,dv,zv,j);
+    if(ok&&GSM){J.datum=dv;J.zeit=zv;J.upd=new Date().toISOString();gpSpeichern(G,true);gsZeichnen();}else x.disabled=false;
+  }
+  else if(was==='jgfertig'){const J=jgHol(G,GSM.jahr||jgJahr());J.fertig=new Date().toISOString();J.fertigVon=chatName();gpSpeichern(G,true);gsZeichnen();toast('🎆 Jahresgespräch abgeschlossen ✓');}
+  else if(was==='jgoffen'){const J=jgHol(G,GSM.jahr||jgJahr());delete J.fertig;delete J.fertigVon;gpSpeichern(G,true);gsZeichnen();}
+  else if(was==='jgsenden'){
+    const txt=jgText();if(!txt){toast('Noch nichts eingetragen');return;}
+    x.disabled=true;try{chatSys(txt,null,GSM.mm.name);}catch(err){}
+    toast('📨 Zusammenfassung an '+GSM.mm.name.split(' ')[0]+' geschickt');
+  }
   else if(was==='zvgbuch'){
     const k=GSM.monat,P=(G.plan[k]=G.plan[k]||{}),dv=(document.getElementById('gsz-d')||{}).value||'',zv=(document.getElementById('gsz-z')||{}).value||'';
     x.disabled=true;
@@ -6243,6 +6351,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.gsa){G.akt[t.dataset.gsa]=t.value;gpSpeichern(G);}
   else if(t.dataset.gsin){(G.akt.items[t.dataset.gsin]=G.akt.items[t.dataset.gsin]||{}).n=t.value;gpSpeichern(G);}
   else if(t.dataset.gsp){const P=(G.plan[GSM.monat]=G.plan[GSM.monat]||{});P[t.dataset.gsp]=t.value;P.upd=new Date().toISOString();gpSpeichern(G);if(/^(agW|eh|ehT)$/.test(t.dataset.gsp))zielSync();}
+  else if(t.dataset.gsj){const J=jgHol(G,GSM.jahr||jgJahr());J[t.dataset.gsj]=t.value;J.upd=new Date().toISOString();gpSpeichern(G);}
 });
 document.addEventListener('change',e=>{
   const t=e.target;if(!GSM||!t||!t.dataset||!t.closest||!t.closest('#gsm'))return;
