@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AK";
+const APP_VERSION="19.12-AL";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -5973,7 +5973,7 @@ function wgTodoHtml(){ // Aufgaben-Fenster der Führungskraft
 /* ---------- v19.12-AK (Melanie 7.12.): Jahresgespräch mit jedem GP – jedes Jahr zwischen 10.12. und 04.01. ----------
    Liegt in der Mappe der Person (Reiter „🎆 Jahresgespräch"): Termin einbuchen, Rückblick, Ziele fürs neue Jahr, Vereinbarungen.
    Im Dezember und Jänner zeigt die Liste der Wochengespräche je GP, ob das Gespräch offen, eingebucht oder geführt ist. */
-function jgJahr(){const n=new Date();return n.getMonth()===0?n.getFullYear()-1:n.getFullYear();} // im Jänner gehört das Gespräch noch zum alten Jahr
+function jgJahr(){const n=new Date();return n.getMonth()===0?n.getFullYear()-1:n.getFullYear();} // Jahr, in dem das Gespräch geführt wird (im Jänner noch das alte) – es heißt nach dem Jahr, das geplant wird: „Jahresgespräch <Jahr+1>"
 function jgFenster(j){return {von:new Date(j,11,10),bis:new Date(j+1,0,4,23,59,59)};}
 function jgSaison(){const m=new Date().getMonth();return m===11||m===0;}
 function jgHol(G,j){G.jahr=G.jahr||{};return (G.jahr[j]=G.jahr[j]||{});}
@@ -5989,59 +5989,174 @@ function jgChip(m){
   return st==='gebucht'?`<button class="mini-btn" data-gsm="${esc(m.id)}" data-gsmtab="jahr" title="Öffnet das Jahresgespräch">🎆 Jahresgespräch ${esc(String(J.datum).split('-').reverse().slice(0,2).join('.'))}. ${esc(J.zeit||'')}</button>`
     :`<button class="mini-btn" data-gsm="${esc(m.id)}" data-gsmtab="jahr" title="Öffnet das Jahresgespräch – dort den Termin einbuchen" style="color:var(--warn);border-color:var(--warn)">🎆 Jahresgespräch offen</button>`;
 }
+function jgVisionKey(j){return 'censa_jg_vision_'+j;}
 function jgKopf(M){ // Überblick über der Liste – nur im Dezember und Jänner
   if(!jgSaison())return '';
   const gp=M.filter(m=>!hasRole(m,'admin')),S=gp.map(jgStand);if(!gp.length||S.some(x=>!x))return '';
   const z=k=>S.filter(x=>x===k).length,j=jgJahr();
-  return `<div id="jgKopf" style="background:var(--brand-bg);border:1.5px solid var(--brand);border-radius:12px;padding:9px 13px;margin:0 0 10px;font-size:13px;line-height:1.45"><b>🎆 Jahresgespräche ${j}</b> <span style="color:var(--ink-2)">– zwischen 10.12.${j} und 04.01.${j+1} mit jedem Geschäftspartner</span><br><b style="color:var(--good)">${z('fertig')} geführt</b> · ${z('gebucht')} eingebucht · <b${z('offen')?' style="color:var(--warn)"':''}>${z('offen')} offen</b></div>`;
+  let vis='';
+  if(isMelanie()){let an=false;try{an=localStorage.getItem(jgVisionKey(j))==='1';}catch(e){}
+    vis=`<label style="display:flex;gap:7px;align-items:center;margin-top:6px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="jgVision" data-j="${j}"${an?' checked':''} style="width:auto"> <span>🖼 Visionboard-Session mit dem ganzen Team einplanen <span style="color:var(--ink-3)">(nur für dich zur Erinnerung)</span></span></label>`;}
+  return `<div id="jgKopf" style="background:var(--brand-bg);border:1.5px solid var(--brand);border-radius:12px;padding:9px 13px;margin:0 0 10px;font-size:13px;line-height:1.45"><b>🎆 Jahresgespräche ${j+1}</b> <span style="color:var(--ink-2)">– zwischen 10.12.${j} und 04.01.${j+1} mit jedem Geschäftspartner, je 2 Stunden</span><br><b style="color:var(--good)">${z('fertig')} geführt</b> · ${z('gebucht')} eingebucht · <b${z('offen')?' style="color:var(--warn)"':''}>${z('offen')} offen</b>${vis}</div>`;
 }
-function jgZahlen(mm,j){ // was das CRM für dieses Jahr zur Person kennt (Termine laut Kunden-Daten, EH nur aus Abschlüssen mit Datum)
-  let ag=0,bg=0,eh=0;const nm=mm.name;
-  const inJ=ds=>{const dt=terminZeit(ds);return !!(dt&&dt.getFullYear()===j);};
-  state.deals.forEach(d=>{if((d.quelle||'')==='Recruiting')return;
-    if(canonName(d.analyst||'')===nm&&inJ(d.datumAG))ag++;
-    if(canonName(d.berater||'')===nm&&inJ(d.datumBG))bg++;});
-  for(let m=1;m<=12;m++)eh+=(ehMonat(j+'-'+calPad(m))[nm]||0);
-  return {ag:ag,bg:bg,eh:eh};
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='jgVision'){try{localStorage.setItem(jgVisionKey(t.dataset.j),t.checked?'1':'0');}catch(x){}}});
+// ── Jahresplan: rechnet wie das Blatt „Jahresplan" – jede Woche um denselben Schritt mehr, 52 Wochen ──
+const JG_WOCHEN=[4,4,4,5,4,5,4,4,4,5,4,5];
+const JG_VB=[['zeit','2 Stunden Zeit nehmen'],['ort','Schöne Location aussuchen'],['handy','Handy auf lautlos'],['la','Leistungsabrechnungen 1–11 ausdrucken – die 1. Seite vom GP'],['plan','Jahresplan vorrechnen, bevor ich den GP treffe']];
+const JG_RUECK=[['ehE0','Eigeneinheiten'],['ehT0','Teameinheiten'],['exp0','Expansion'],['storno','Stornoquote']];
+const JG_CALC=[['planEH','Geplante EH im Jahr','z. B. 12000'],['ehKunde','EH pro Kunde','30'],['rKGT','KGT zu Kunde – 1 :','3'],['tGP','Termine je GP pro Woche','3'],['rBS','BS-Teilnehmer zu GP – 1 :','3'],['rEGT','EGT zu BS-Anmeldung – 1 :','3']];
+const JG_ALT=[['ehE','EH eigen im Jahr'],['ehT','EH Team im Jahr'],['agW','AG pro Woche'],['gpNeu','Neue Geschäftspartner'],['karriere','Karriereziel'],['brauch','Was brauchst du von mir?'],['verein','Das vereinbaren wir']];
+function jgZ(v){return v==null||isNaN(v)?'–':String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,'.');}
+function jgRechnen(J){
+  const ziel=zielZahl(J.planEH),ehK=zielZahl(J.ehKunde)||30,rBS=zielZahl(J.rBS)||3,rEGT=zielZahl(J.rEGT)||3,rKGT=zielZahl(J.rKGT)||3,tGP=zielZahl(J.tGP)||3;
+  if(!(ziel>0))return null;
+  const schritt=Math.ceil(ziel/1378);let w=0;const M=[]; // 1378 = 1+2+…+52
+  const mon=n=>{let s=0;for(let i=0;i<n;i++){w++;s+=w*schritt;}return s;};
+  const zeile=(eh,n)=>{const kd=Math.ceil(eh/n/ehK-1e-9),agt=Math.round(kd*rKGT);return {eh:eh,kd:kd,agt:agt,gp:Math.ceil(agt/tGP-1e-9)};};
+  for(let m=0;m<12;m++)M.push(zeile(mon(JG_WOCHEN[m]),JG_WOCHEN[m]));
+  const gpN=zeile(mon(4),4).gp; // Jänner danach – nur für „BS neu" im Dezember
+  M.forEach((x,i)=>{x.bs=Math.round(Math.max(0,(i<11?M[i+1].gp:gpN)-x.gp)*rBS);x.egt=Math.round(x.bs*rEGT);});
+  return {schritt:schritt,sum:M.reduce((s,x)=>s+x.eh,0),M:M};
 }
-const JG_TEXT=[['gut','Was ist gut gelaufen? Worauf bist du stolz?'],['schwer','Was war schwierig? Was hat gefehlt?']];
-const JG_ZIEL=[['ehE','EH eigen im Jahr','z. B. 1500','number'],['ehT','EH Team im Jahr','z. B. 4000','number'],['agW','AG pro Woche','z. B. 5','number'],['gpNeu','Neue Geschäftspartner','z. B. 3','number']];
-const JG_ZIELTXT=[['karriere','Karriereziel – welche Stufe bis wann?'],['wofuer','Persönliches Ziel – wofür machst du das?']];
-const JG_ZUS=[['brauch','Was brauchst du von mir?'],['verein','Das vereinbaren wir']];
+function jgPlan(J){ // Rechnung + was von Hand überschrieben wurde
+  const R=jgRechnen(J),O=J.plan||{},M=[];
+  for(let m=0;m<12;m++){const r=R?R.M[m]:null,o=O[m]||{},x={r:r,kd:r?r.kd:null,bs:r?r.bs:null};
+    ['eh','agt','gp','egt'].forEach(k=>{const s=String(o[k]==null?'':o[k]).trim();x[k]=s!==''?zielZahl(s):(r?r[k]:null);x['_'+k]=s;});
+    M.push(x);}
+  const q=[0,1,2,3].map(i=>M.slice(i*3,i*3+3).reduce((s,x)=>s+(x.eh||0),0));
+  return {R:R,M:M,q:q,sum:q.reduce((a,b)=>a+b,0),hat:M.some(x=>x.eh!=null||x.agt!=null||x.gp!=null||x.egt!=null)};
+}
+function jgPlanMonat(G,k){ // Jahresplan-Werte für einen Monat ('2027-01') – kommen aus dem Jahresgespräch des Vorjahres
+  const y=+String(k).slice(0,4),m=+String(k).slice(5)-1,J=((G&&G.jahr)||{})[y-1];
+  if(!J||!(m>=0&&m<12))return null;
+  const P=jgPlan(J);if(!P.hat)return null;
+  const x=P.M[m];if(x.eh==null&&x.agt==null&&x.gp==null&&x.egt==null)return null;
+  const q=Math.floor(m/3);return {y:y,m:m,x:x,q:q,qEH:P.q[q]};
+}
+function jgHinweis(G,k){ // „zu jedem Wochengespräch mitnehmen" – steht in der Vorbereitung und im Monatsplan
+  const p=jgPlanMonat(G,k);if(!p)return '';
+  const t=[];
+  if(p.x.eh!=null)t.push('<b>'+jgZ(p.x.eh)+'</b> EH im Monat');
+  if(p.x.agt!=null)t.push('<b>'+jgZ(p.x.agt)+'</b> AGT pro Woche');
+  if(p.x.gp!=null)t.push('<b>'+jgZ(p.x.gp)+'</b> GP aktiv im Team');
+  if(p.x.egt!=null)t.push('<b>'+jgZ(p.x.egt)+'</b> EGT');
+  return `<div data-jghin="1" style="background:var(--brand-bg);border:1.5px solid var(--brand);border-radius:12px;padding:9px 13px;margin-bottom:12px;font-size:13px;line-height:1.5">📌 <b>Laut Jahresplan ${p.y}</b> für ${GS_MON[p.m]}: ${t.join(' · ')}${p.qEH?` <span style="color:var(--ink-2)">· ${p.q+1}. Quartal gesamt ${jgZ(p.qEH)} EH</span>`:''} <button class="mini-btn" data-gst="jahr" data-gstj="${p.y-1}" style="margin-left:6px">Jahresplan öffnen</button></div>`;
+}
+function jgTabHtml(J,Y){
+  const P=jgPlan(J),R=P.R;
+  const th='padding:5px 6px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);text-align:right;white-space:nowrap';
+  const td='padding:3px 6px;text-align:right;font-size:13.5px;border-top:1px solid var(--line);white-space:nowrap';
+  const inp=(m,k,x)=>`<input data-gsjp="${m}:${k}" inputmode="decimal" value="${esc(x['_'+k]!==''?x['_'+k]:(x.r?x.r[k]:''))}" style="width:70px;font-size:14px;text-align:right;padding:4px 6px${x['_'+k]!==''?';border-color:var(--brand);font-weight:700':''}">`;
+  let h=`<div style="font-size:12.5px;color:var(--ink-2);margin:10px 0 6px">${R?`Die Rechnung steigert jede Woche um <b>${jgZ(R.schritt)} EH</b> und kommt so auf <b>${jgZ(R.sum)} EH</b> im Jahr. Jede Zahl in den Feldern lässt sich überschreiben.`:'Trag oben die geplanten EH ein – dann rechnet das CRM den Plan vor. Du kannst die Tabelle auch von Hand ausfüllen.'}</div>
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:560px"><tr><th style="${th};text-align:left">Monat</th><th style="${th}">EH im Monat</th><th style="${th}">Kunden / Wo.</th><th style="${th}">AGT / Wo.</th><th style="${th}">GP aktiv im Team</th><th style="${th}">BS neu</th><th style="${th}">EGT</th></tr>`;
+  P.M.forEach((x,m)=>{
+    h+=`<tr><td style="${td};text-align:left"><b>${GS_MON[m]}</b> <span style="color:var(--ink-3);font-size:11px">${JG_WOCHEN[m]} Wo.</span></td><td style="${td}">${inp(m,'eh',x)}</td><td style="${td}">${jgZ(x.kd)}</td><td style="${td}">${inp(m,'agt',x)}</td><td style="${td}">${inp(m,'gp',x)}</td><td style="${td}">${jgZ(x.bs)}</td><td style="${td}">${inp(m,'egt',x)}</td></tr>`;
+    if(m%3===2){const q=(m-2)/3;h+=`<tr style="background:var(--surface-2)"><td style="${td};text-align:left;font-weight:800">${q+1}. Quartal</td><td style="${td};font-weight:800"><span id="jgQ${q}">${P.q[q]?jgZ(P.q[q]):'–'}</span> EH</td><td style="${td}" colspan="5"></td></tr>`;}
+  });
+  return h+`<tr><td style="${td};text-align:left;font-weight:800;border-top:2px solid var(--ink-3)">Jahr ${Y}</td><td style="${td};font-weight:800;border-top:2px solid var(--ink-3)"><span id="jgSum">${P.sum?jgZ(P.sum):'–'}</span> EH</td><td style="${td};border-top:2px solid var(--ink-3)" colspan="5"></td></tr></table></div>`;
+}
+function jgSummen(J){const P=jgPlan(J);P.q.forEach((v,i)=>{const el=document.getElementById('jgQ'+i);if(el)el.textContent=v?jgZ(v):'–';});const s=document.getElementById('jgSum');if(s)s.textContent=P.sum?jgZ(P.sum):'–';}
 function gsJahrHtml(){
-  const G=GSM.G,mm=GSM.mm,vor=(mm.name||'').split(' ')[0],j=GSM.jahr||(GSM.jahr=jgJahr()),J=(G.jahr||{})[j]||{},F=jgFenster(j),Z=jgZahlen(mm,j);
+  const G=GSM.G,mm=GSM.mm,vor=(mm.name||'').split(' ')[0],j=GSM.jahr||(GSM.jahr=jgJahr()),Y=j+1,J=(G.jahr||{})[j]||{},F=jgFenster(j),vb=J.vb||{};
   const dmy=x=>String(x||'').split('-').reverse().join('.');
   const lab='font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)';
-  const ta=x=>`<div style="margin-top:10px"><label style="${lab}">${esc(x[1])}</label><textarea data-gsj="${x[0]}" rows="3" style="width:100%;font-size:14px;line-height:1.45;margin-top:3px">${esc(J[x[0]]||'')}</textarea></div>`;
-  const inp=x=>`<div style="flex:1 1 150px"><label style="${lab}">${esc(x[1])}</label><input data-gsj="${x[0]}" type="${x[3]}" inputmode="decimal" value="${esc(J[x[0]]!=null?J[x[0]]:'')}" placeholder="${esc(x[2])}" style="width:100%;font-size:15px;margin-top:3px"></div>`;
+  const hin=t=>`<div style="font-size:12.5px;color:var(--ink-2);line-height:1.45;margin-bottom:6px">${t}</div>`;
+  const ta=(k,l,r,ph)=>`<div style="margin-top:10px"><label style="${lab}">${esc(l)}</label><textarea data-gsj="${k}" rows="${r||3}" placeholder="${esc(ph||'')}" style="width:100%;font-size:14px;line-height:1.45;margin-top:3px">${esc(J[k]||'')}</textarea></div>`;
+  const inp=(x,num)=>`<div style="flex:1 1 140px"><label style="${lab}">${esc(x[1])}</label><input data-gsj="${x[0]}" ${num?'inputmode="decimal"':''} value="${esc(J[x[0]]!=null?J[x[0]]:'')}" placeholder="${esc(x[2]||'')}" style="width:100%;font-size:15px;margin-top:3px"></div>`;
+  const punkte=(pre,n,r)=>{let h='';for(let i=1;i<=n;i++)h+=`<div style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><b style="width:20px;padding-top:8px;color:var(--ink-3)">${i})</b><textarea data-gsj="${pre+i}" rows="${r}" style="flex:1;font-size:14px;line-height:1.45">${esc(J[pre+i]||'')}</textarea></div>`;return h;};
   const heute=new Date(),defD=J.datum||isoLokal(heute<F.von?F.von:(heute>F.bis?F.bis:new Date(heute.getTime()+86400000>F.bis.getTime()?F.bis.getTime():heute.getTime()+86400000)));
   const zopts=(()=>{let o='<option value="">Uhrzeit …</option>';for(let h=7;h<=21;h++)for(let q=0;q<60;q+=15){const v=calPad(h)+':'+calPad(q);o+=`<option${v===J.zeit?' selected':''}>${v}</option>`;}return o;})();
-  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button class="btn" data-gsjahr="-1">‹</button><div style="font-size:16px;font-weight:800;flex:1;text-align:center">🎆 Jahresgespräch ${j} <span style="font-weight:600;color:var(--ink-3);font-size:13px">· Rückblick ${j}, Ziele ${j+1}</span></div><button class="btn" data-gsjahr="1">›</button></div>
+  const alt=JG_ALT.filter(x=>String(J[x[0]]==null?'':J[x[0]]).trim());
+  const lief=Object.keys(G.plan||{}).filter(k=>k.slice(0,4)===String(j)).sort().map(k=>[k,String((G.plan[k]||{}).notiz||'').trim()]).filter(x=>x[1]);
+  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button class="btn" data-gsjahr="-1">‹</button><div style="font-size:16px;font-weight:800;flex:1;text-align:center">🎆 Jahresgespräch ${Y} <span style="font-weight:600;color:var(--ink-3);font-size:13px">· Rückblick ${j}, Ziele ${Y}</span></div><button class="btn" data-gsjahr="1">›</button></div>
     ${J.fertig?`<div id="gsj-fertig" style="${GS_BOX};border-color:var(--good);background:var(--good-bg);color:var(--good);font-weight:800">✓ Jahresgespräch geführt am ${esc(fmtDM(new Date(J.fertig)))}${J.fertigVon?' · '+esc(J.fertigVon):''} <button class="mini-btn" data-gsx="jgoffen" style="margin-left:8px">wieder öffnen</button></div>`:''}
-    ${MODE==='db'?`<div style="${GS_BOX}"><div style="${GS_H}">📅 Termin – zwischen ${esc(dmy(isoLokal(F.von)))} und ${esc(dmy(isoLokal(F.bis)))}</div>
+    ${MODE==='db'?`<div style="${GS_BOX}"><div style="${GS_H}">📅 Termin – zwischen ${esc(dmy(isoLokal(F.von)))} und ${esc(dmy(isoLokal(F.bis)))}, 2 Stunden</div>
       ${J.datum?`<div id="gsj-ok" style="font-size:13px;font-weight:700;color:var(--good);margin-bottom:8px">✓ Eingebucht für ${esc(dmy(J.datum))}${J.zeit?' um '+esc(J.zeit):''} – steht bei euch beiden im Wochenplan</div>`:''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="gsj-d" min="${isoLokal(F.von)}" max="${isoLokal(F.bis)}" value="${esc(defD)}" style="width:auto;font-size:15px"><select id="gsj-z" style="width:auto;font-size:15px">${zopts}</select><button class="btn${J.datum?'':' pri'}" data-gsx="jgbuch">📅 ${J.datum?'Anderen Termin einbuchen':'Termin einbuchen'}</button></div>
       <div style="font-size:12px;color:var(--ink-3);margin-top:6px">Der Termin landet bei dir und bei ${esc(vor)} im Wochenplan. ${esc(vor)} bekommt eine Nachricht mit den Fragen zur Vorbereitung.</div></div>`:''}
-    <div style="${GS_BOX}"><div style="${GS_H}">Rückblick ${j}</div>
-      <div style="font-size:12.5px;color:var(--ink-2);background:var(--surface-2);border-radius:9px;padding:8px 11px">Im CRM stehen für ${j}: <b>${Z.ag}</b> Analysetermine · <b>${Z.bg}</b> Beratungstermine · <b>${fmtEH(Z.eh)}</b> EH <span style="color:var(--ink-3)">(Termine laut Kunden-Daten; EH nur aus Abschlüssen, die mit Datum erfasst sind)</span></div>
-      ${JG_TEXT.map(ta).join('')}</div>
-    <div style="${GS_BOX}"><div style="${GS_H}">Ziele ${j+1}</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${JG_ZIEL.map(inp).join('')}</div>${JG_ZIELTXT.map(ta).join('')}</div>
-    <div style="${GS_BOX}"><div style="${GS_H}">Zusammenarbeit</div>${JG_ZUS.map(ta).join('')}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 24px">${J.fertig?'':'<button class="btn pri" data-gsx="jgfertig">✅ Jahresgespräch abschließen</button>'}<button class="btn" data-gsx="jgsenden">📨 Zusammenfassung an ${esc(vor)} schicken</button></div>`;
+    <div style="${GS_BOX}"><div style="${GS_H}">✅ Vorbereitung – nur für dich</div>
+      <div id="gsj-vb">${JG_VB.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;padding:4px 0;cursor:pointer"><input type="checkbox" data-gsjc="${x[0]}"${vb[x[0]]?' checked':''} style="width:auto"> ${esc(x[1])}</label>`).join('')}</div></div>
+    <div style="${GS_BOX}"><div style="${GS_H}">1 · Rückblick ${j}</div>
+      ${hin('Aus den Leistungsabrechnungen 1–11: Was ist passiert?')}
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${JG_RUECK.map(x=>inp(x)).join('')}</div>
+      ${ta('gut','Was war sehr gut? Worauf ist '+vor+' stolz?')}${ta('schwer','Was hätte besser sein können? Was hat gefehlt?')}</div>
+    <div style="${GS_BOX}"><div style="${GS_H}">2 · Ziele ${Y}</div>
+      ${ta('jahresziel','Jahresziel',2)}
+      <div style="${lab};margin-top:14px">Jahresplan ${Y} vorrechnen</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;align-items:flex-end">${JG_CALC.map(x=>inp(x,true)).join('')}</div>
+      <div id="jgTab">${jgTabHtml(J,Y)}</div>
+      <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.45">📌 Der Plan kommt zu jedem Wochengespräch mit: Der Monatswert steht ab Jänner von selbst oben in der Vorbereitung und im Monatsplan. Schafft ${esc(vor)} das 1. Quartal, geht es Quartal für Quartal weiter.</div></div>
+    <div style="${GS_BOX}"><div style="${GS_H}">3 · Erwartungen an die Führungskraft – 5 Punkte von ${esc(vor)}</div>
+      ${hin(esc(vor)+' schreibt selbst, ausführlich und nicht oberflächlich – das darf 20 Minuten dauern und muss nicht nur geschäftlich sein. Danach jeden Punkt durchgehen: Ist das schon einmal passiert? Warum genau das?')}
+      ${punkte('efk',5,2)}
+      ${ta('wofuer','Persönliches Ziel – wofür machst du das?',2)}</div>
+    <div style="${GS_BOX}"><div style="${GS_H}">4 · Erwartungen an den Vertriebspartner – meine 5 Punkte</div>
+      ${hin('„Ich verspreche dir, dass ich deine fünf Punkte einhalte – unter diesen Voraussetzungen:" Hier fließt das Resümee '+j+' ein.')}
+      ${punkte('evp',5,2)}</div>
+    <div style="${GS_BOX}"><div style="${GS_H}">5 · Team-Baum und Planung Jänner im Detail</div>
+      ${hin('Den Team-Baum von '+esc(vor)+' aufzeichnen, wie er jetzt ist – dann wie er im Jänner und im 1. Quartal aussehen soll.')}
+      <div id="gsm-jahrblatt" style="font-size:12.5px;color:var(--ink-3)">wird geladen …</div>
+      ${ta('baum','Planung Jänner im Detail',3)}</div>
+    <div style="${GS_BOX}"><div style="${GS_H}">6 · Maßnahmen ab sofort</div>
+      ${hin('Zum Beispiel täglicher Tagesbericht oder Wählversuche – und alles weiterführen, was in den Monaten davor gut funktioniert hat.')}
+      ${lief.length?`<details style="margin-bottom:6px"><summary style="font-size:12.5px;font-weight:700;cursor:pointer">Aus den Monatsplänen ${j} ansehen (${lief.length})</summary>${lief.map(x=>`<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--line);white-space:pre-wrap"><b>${esc(gpMonatName(x[0]))}:</b> ${esc(x[1])}</div>`).join('')}</details>`:''}
+      ${punkte('mas',4,1)}
+      <div style="margin-top:10px"><button class="btn" data-gsx="jgtodos">☑ Maßnahmen als To-dos für ${esc(vor)} übernehmen</button></div></div>
+    ${alt.length?`<div style="${GS_BOX}"><div style="${GS_H}">Frühere Notizen</div>${alt.map(x=>`<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--line);white-space:pre-wrap"><b>${esc(x[1])}:</b> ${esc(J[x[0]])}</div>`).join('')}</div>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 24px">${J.fertig?'':'<button class="btn pri" data-gsx="jgfertig">✅ Jahresgespräch abschließen</button>'}<button class="btn" data-gsx="jgdruck">🖨 Drucken – zum Unterschreiben</button><button class="btn" data-gsx="jgsenden">📨 Zusammenfassung an ${esc(vor)} schicken</button></div>`;
+}
+async function gsJahrBlatt(){ // Zeichenblätter zum Team-Baum
+  const el=document.getElementById('gsm-jahrblatt');if(!el||!GSM)return;
+  const j=GSM.jahr||jgJahr(),L=(await gsBlaetter(GSM.mm.id)).filter(b=>+b.jahr===j);
+  const e2=document.getElementById('gsm-jahrblatt');if(!e2||!GSM||(GSM.jahr||jgJahr())!==j)return;
+  e2.innerHTML=(L.length?`<div style="display:flex;gap:10px;flex-wrap:wrap">${L.map(gsThumbHtml).join('')}</div>`:'')+`<div style="margin-top:${L.length?8:0}px"><button class="btn${L.length?'':' pri'}" data-gsx="jahrblatt">🖊 ${L.length?'Weiteres Blatt':'Team-Baum zeichnen'}</button></div>`;
+  window.__gsBl=Object.assign(window.__gsBl||{},Object.fromEntries(L.map(b=>[b._id,b])));
+  L.forEach(gsThumbMalen);
 }
 function jgText(){ // Zusammenfassung als Nachricht an den GP
-  const j=GSM.jahr||jgJahr(),J=(GSM.G.jahr||{})[j]||{},vor=GSM.mm.name.split(' ')[0],v=k=>String(J[k]==null?'':J[k]).trim();
-  const zl=JG_ZIEL.filter(x=>v(x[0])).map(x=>x[1]+': '+v(x[0]));
-  const bl=[];
-  if(v('gut'))bl.push('👍 Gut gelaufen: '+v('gut'));
-  if(v('schwer'))bl.push('🧗 Schwierig war: '+v('schwer'));
-  if(zl.length)bl.push('🎯 Ziele '+(j+1)+': '+zl.join(' · '));
-  if(v('karriere'))bl.push('🚀 Karriereziel: '+v('karriere'));
-  if(v('wofuer'))bl.push('❤️ Wofür: '+v('wofuer'));
-  if(v('brauch'))bl.push('🤝 Das brauchst du von mir: '+v('brauch'));
-  if(v('verein'))bl.push('✍️ Vereinbart: '+v('verein'));
-  return bl.length?('🎆 Jahresgespräch '+j+' – das haben wir besprochen, '+vor+':\n\n'+bl.join('\n\n')):'';
+  const j=GSM.jahr||jgJahr(),Y=j+1,J=(GSM.G.jahr||{})[j]||{},vor=GSM.mm.name.split(' ')[0],v=k=>String(J[k]==null?'':J[k]).trim();
+  const liste=(pre,n)=>{const L=[];for(let i=1;i<=n;i++)if(v(pre+i))L.push(L.length+1+') '+v(pre+i));return L;};
+  const bl=[],rz=JG_RUECK.filter(x=>v(x[0])).map(x=>x[1]+': '+v(x[0])),P=jgPlan(J);
+  if(rz.length)bl.push('📊 '+j+': '+rz.join(' · '));
+  if(v('gut'))bl.push('👍 Sehr gut war: '+v('gut'));
+  if(v('schwer'))bl.push('🧗 Das hätte besser sein können: '+v('schwer'));
+  if(v('jahresziel'))bl.push('🎯 Jahresziel '+Y+': '+v('jahresziel'));
+  if(P.sum)bl.push('🗓 Jahresplan '+Y+': '+jgZ(P.sum)+' EH – '+P.q.map((q,i)=>(i+1)+'. Quartal '+jgZ(q)).join(' · ')+(P.M[0].eh!=null?'\nJänner: '+jgZ(P.M[0].eh)+' EH'+(P.M[0].agt!=null?' · '+jgZ(P.M[0].agt)+' AGT pro Woche':'')+(P.M[0].gp!=null?' · '+jgZ(P.M[0].gp)+' GP aktiv':'')+(P.M[0].egt!=null?' · '+jgZ(P.M[0].egt)+' EGT':''):''));
+  const a=liste('efk',5),b=liste('evp',5),m=liste('mas',4);
+  if(a.length)bl.push('🤝 Das erwartest du von mir:\n'+a.join('\n'));
+  if(v('wofuer'))bl.push('❤️ Wofür du das machst: '+v('wofuer'));
+  if(b.length)bl.push('✊ Das erwarte ich von dir:\n'+b.join('\n'));
+  if(v('baum'))bl.push('🌳 Planung Jänner: '+v('baum'));
+  if(m.length)bl.push('🚀 Maßnahmen ab sofort:\n'+m.join('\n'));
+  return bl.length?('🎆 Jahresgespräch '+Y+' – das haben wir besprochen, '+vor+':\n\n'+bl.join('\n\n')):'';
+}
+async function jgDruck(){ // wie die Blätter „Jahresgespräch" und „Jahresplan" – leere Felder werden Linien zum Ausfüllen
+  const mm=GSM.mm,G=GSM.G,j=GSM.jahr||jgJahr(),Y=j+1,J=(G.jahr||{})[j]||{},v=k=>String(J[k]==null?'':J[k]).trim();
+  const w=window.open('','_blank');if(!w){toast('Bitte Popups erlauben');return;}
+  let bilder=[];
+  try{bilder=(await gsBlaetter(mm.id)).filter(b=>+b.jahr===j).map(b=>{const c=document.createElement('canvas');c.width=900;c.height=Math.round(900*BL_H/BL_W);let it=[];try{it=JSON.parse(b.daten||'[]');}catch(e){}blattMalen(c.getContext('2d'),it,b.bg||'leer',c.width/BL_W);return [b.titel||'Blatt',c.toDataURL('image/png')];});}catch(e){}
+  const txt=s=>esc(s).replace(/\n/g,'<br>');
+  const feld=(s,n)=>s?'<div class="t">'+txt(s)+'</div>':new Array((n||1)+1).join('<div class="l"></div>');
+  const punkte=(pre,n)=>{let h='';for(let i=1;i<=n;i++)h+='<div class="n"><b>'+i+')</b><div class="f">'+feld(v(pre+i),1)+'</div></div>';return h;};
+  const P=jgPlan(J),z=x=>x==null?'':jgZ(x);
+  let tab='<table><tr><th style="text-align:left">Monat</th><th>EH</th><th>GP aktiv im Team</th><th>AGT / Woche</th><th>EGT</th></tr>';
+  P.M.forEach((x,m)=>{tab+='<tr><td style="text-align:left">'+GS_MON[m]+'</td><td>'+z(x.eh)+'</td><td>'+z(x.gp)+'</td><td>'+z(x.agt)+'</td><td>'+z(x.egt)+'</td></tr>';
+    if(m%3===2&&P.sum)tab+='<tr class="q"><td style="text-align:left">'+((m-2)/3+1)+'. Quartal</td><td>'+z(P.q[(m-2)/3])+'</td><td colspan="3"></td></tr>';});
+  tab+=(P.sum?'<tr class="q"><td style="text-align:left">Jahr '+Y+'</td><td>'+z(P.sum)+'</td><td colspan="3"></td></tr>':'')+'</table>';
+  const rz=JG_RUECK.filter(x=>v(x[0])).map(x=>esc(x[1])+': <b>'+esc(v(x[0]))+'</b>');
+  const rueck=(rz.length||v('gut')||v('schwer'))?'<h2>Rückblick '+j+'</h2>'+(rz.length?'<div>'+rz.join(' &nbsp;·&nbsp; ')+'</div>':'')+(v('gut')?'<div class="t"><b>Sehr gut war:</b> '+txt(v('gut'))+'</div>':'')+(v('schwer')?'<div class="t"><b>Das hätte besser sein können:</b> '+txt(v('schwer'))+'</div>':''):'';
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jahresgespräch '+Y+' '+esc(mm.name)+'</title><style>body{font-family:Segoe UI,Arial,sans-serif;font-size:12.5px;line-height:1.5;color:#1a2233;margin:14mm}h1{font-size:19px;margin:0 0 4px}h2{font-size:13.5px;margin:15px 0 5px;border-bottom:1.5px solid #14213d;padding-bottom:2px}.s{color:#667}.l{border-bottom:1px solid #bbb;height:24px}.t{margin:3px 0}.n{display:flex;gap:6px;margin:2px 0}.n b{width:20px;padding-top:3px}.n .f{flex:1}.box{border:1px solid #bbb;border-radius:4px;height:42mm;margin-top:4px}.u{display:flex;gap:10mm;margin-top:14mm}.u div{flex:1;border-top:1px solid #333;padding-top:3px;font-size:11px;color:#556}table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border:1px solid #999;padding:6px 8px;text-align:right;height:17px}th{background:#eef1f5;font-size:11.5px}tr.q td{background:#f4f6f9;font-weight:700}img{max-width:100%;max-height:120mm;border:1px solid #ccc;display:block;margin:4px 0}.pb{page-break-before:always}@media print{button{display:none}}</style></head><body><button onclick="window.print()">🖨 Drucken</button>'
+    +'<h1>Jahresgespräch '+Y+' mit '+esc(mm.name)+'</h1>'
+    +'<h2>Jahresziel</h2>'+feld(v('jahresziel'),2)
+    +'<h2>Erwartungen an Führungskraft</h2>'+punkte('efk',5)+(v('wofuer')?'<div class="t"><b>Persönliches Ziel – wofür:</b> '+txt(v('wofuer'))+'</div>':'')
+    +'<h2>Erwartungen an Vertriebspartner</h2>'+punkte('evp',5)
+    +'<h2>Team-Baum und Planung Jänner im Detail</h2>'+(v('baum')?'<div class="t">'+txt(v('baum'))+'</div>':'')+(bilder.length?'':'<div class="box"></div>')
+    +'<h2>Maßnahmen ab sofort</h2>'+punkte('mas',4)
+    +'<div class="u"><div>Datum'+(J.datum?': '+esc(String(J.datum).split('-').reverse().join('.')):'')+'</div><div>Unterschrift Vertriebspartner</div><div>Unterschrift Führungskraft</div></div>'
+    +'<div class="pb"></div><h1>Jahresplan '+Y+'</h1><div class="s">'+esc(mm.name)+(P.R?' · geplant '+jgZ(zielZahl(J.planEH))+' EH · '+jgZ(zielZahl(J.ehKunde)||30)+' EH pro Kunde':'')+'</div>'+tab+rueck
+    +bilder.map(b=>'<div class="pb"></div><h1>'+esc(b[0])+'</h1><img src="'+b[1]+'">').join('')
+    +'</body></html>');
+  w.document.close();
 }
 async function jgBook(id,dateStr,zeit,j){
   const mm=TEAM.find(x=>x.id===id);if(!mm)return false;
@@ -6051,14 +6166,14 @@ async function jgBook(id,dateStr,zeit,j){
   if(dt<F.von||dt>F.bis){toast('Das Jahresgespräch liegt zwischen 10.12. und 04.01. – bitte ein Datum in diesem Zeitraum wählen');return false;}
   if(MODE!=='db'||!wocheCol){toast('Nur online möglich');return false;}
   const d0=new Date(dateStr+'T00:00:00'),wk=wkKeyOf(d0),tag=(d0.getDay()+6)%7;
-  const mk=name=>({wk,name,tag,zeit,art:'MGT',kunde:'Jahresgespräch '+(name===mm.name?'mit '+chatName():'mit '+mm.name),ort:'',status:'',ts:new Date().toISOString()});
+  const mk=name=>({wk,name,tag,zeit,art:'MGT',kunde:'Jahresgespräch '+(j+1)+' '+(name===mm.name?'mit '+chatName():'mit '+mm.name)+' (2 Std.)',ort:'',status:'',ts:new Date().toISOString()});
   try{
     const b=firebase.firestore().batch();
     const i1='w'+Date.now().toString(36)+'ja',i2='w'+Date.now().toString(36)+'jb';
     b.set(wocheCol.doc(i1),mk(mm.name));b.set(wocheCol.doc(i2),mk(chatName()));
     await b.commit();
     if(wk===WOCHE_WK){WOCHE.push(Object.assign({_id:i1},mk(mm.name)));WOCHE.push(Object.assign({_id:i2},mk(chatName())));}
-    chatSys('🎆 Jahresgespräch eingebucht: '+mm.name+' & '+chatName()+' am '+dateStr.split('-').reverse().join('.')+' um '+zeit+'. Bitte bestätigen – und überleg dir vorher kurz: Was ist '+j+' gut gelaufen? Was war schwierig? Was sind deine Ziele für '+(j+1)+'? Was brauchst du von mir?',null,mm.name);
+    chatSys('🎆 Jahresgespräch '+(j+1)+' eingebucht: '+mm.name+' & '+chatName()+' am '+dateStr.split('-').reverse().join('.')+' um '+zeit+'. Bitte bestätigen und 2 Stunden einplanen. Überleg dir vorher: Was war '+j+' sehr gut, worauf bist du stolz? Was hätte besser sein können? Was ist dein Ziel für '+(j+1)+' – und wofür machst du das? Und: Welche 5 Punkte erwartest du dir von mir? Gern ausführlich, es muss nicht nur Geschäftliches sein.',null,mm.name);
     toast('🎆 Eingebucht – steht bei euch beiden im Wochenplan, '+mm.name+' wurde informiert');
     return true;
   }catch(e){toast('Einbuchen fehlgeschlagen'+(e&&e.code?' ('+e.code+')':''));return false;}
@@ -6129,6 +6244,7 @@ function gsZeichnen(){
   if(scAlt){const bn=document.getElementById('gsm-body');if(bn)bn.scrollTop=scAlt;}
   if(GSM.tab==='blatt')gsBlattListe();
   if(GSM.tab==='plan')gsPlanBlatt();
+  if(GSM.tab==='jahr')gsJahrBlatt();
 }
 const GS_BOX='background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px';
 const GS_H='font-size:13px;font-weight:800;margin:0 0 8px;letter-spacing:.01em';
@@ -6148,7 +6264,7 @@ function gsVorbHtml(){
   if(V.liegen.length)kontr.push(`<div style="font-weight:800;font-size:12.5px;margin-top:10px">🕰 Seit über 2 Wochen nichts passiert (${V.liegen.length})</div>`+zl(V.liegen,x=>row(esc(x.d.name||x.d.org||'—')+' <span style="color:var(--ink-3)">· '+esc(x.d.stage||'')+(x.tage>=0?' · seit '+x.tage+' Tagen':'')+'</span>',gsLeadBtn(x.d))));
   if(V.ohnePot.length)kontr.push(`<div style="font-weight:800;font-size:12.5px;margin-top:10px">🎯 Kein Potenzial geschätzt – echter Bedarf gefunden? (${V.ohnePot.length})</div>`+zl(V.ohnePot,d=>row(esc(d.name||d.org||'—'),gsLeadBtn(d))));
   const todosOff=(G.todos||[]).filter(t=>!t.done);
-  return `
+  return `${jgHinweis(G,zielJetztMonat())}
     <div style="${GS_BOX};border-color:var(--good)"><div style="${GS_H};color:var(--good)">👍 Damit starten – das lief gut</div>${V.gut.map(g=>`<div style="font-size:13px;line-height:1.5">${esc(g)}</div>`).join('')}</div>
     ${V.bgKommend.length?`<div style="${GS_BOX}"><div style="${GS_H}">🚀 Motivation – diese Beratungen stehen an</div>${V.bgKommend.map(b=>row(esc(WG_TAGE[(b.dt.getDay()+6)%7]+' '+fmtDM(b.dt)+' '+calPad(b.dt.getHours())+':'+calPad(b.dt.getMinutes()))+' · <b>'+esc(b.d.name||b.d.org||'—')+'</b> <span style="color:var(--ink-3)">· als '+b.als+'</span>'+(b.pot>0?' · 🎯 ≈ '+fmtEH(b.pot)+' EH'+(b.anteil>0?' <span style="color:var(--good);font-weight:700">(sein Anteil ≈ '+fmtEH(b.anteil)+')</span>':''):' <span style="color:var(--warn)">· Potenzial noch nicht geschätzt</span>'),gsLeadBtn(b.d))).join('')}
       ${(()=>{const s=V.bgKommend.reduce((x,b)=>x+b.anteil,0);return s>0?`<div style="font-size:13px;font-weight:800;margin-top:8px;color:var(--good)">Zusammen ≈ ${fmtEH(s)} EH für ${esc(mm.name.split(' ')[0])}</div>`:'';})()}</div>`:''}
@@ -6210,6 +6326,7 @@ function gsPlanHtml(){
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="gsz-d" value="${esc(defD)}" style="width:auto;font-size:15px"><select id="gsz-z" style="width:auto;font-size:15px">${zopts}</select><button class="btn${P.zvgDatum?'':' pri'}" data-gsx="zvgbuch">📅 ${P.zvgDatum?'Anderen Termin einbuchen':'Termin einbuchen'}</button></div>
       <div style="font-size:12px;color:var(--ink-3);margin-top:6px">Der Termin landet bei dir und bei ${esc(vor)} im Wochenplan. ${esc(vor)} bekommt eine Nachricht – mit den Zielen von oben, wenn sie schon eingetragen sind.</div></div>`:'';
   return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button class="btn" data-gsmon="-1">‹</button><div style="font-size:16px;font-weight:800;flex:1;text-align:center">🎯 Monatsplan · Zielvereinbarung ${esc(gpMonatName(k))}</div><button class="btn" data-gsmon="1">›</button></div>
+    ${jgHinweis(G,k)}
     <div style="${GS_BOX}"><div style="${GS_H}">Ziele – im Monatsgespräch (Zielvereinbarung) festgelegt</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">${f('agW','AG-Ziel pro Woche','z. B. 5','number')}${f('bgW','BG-Ziel pro Woche','z. B. 3','number')}${f('eh','EH eigen im Monat','z. B. 120','number')}${f('ehT','EH Team im Monat','z. B. 300','number')}</div>
       <div style="margin-top:10px">${f('termZeit','Wann wird terminiert?','z. B. Mo + Mi 9–11 Uhr')}</div>
@@ -6272,9 +6389,9 @@ function gsDruck(){
     +'<h2>Wann wird terminiert?</h2><div class="l"></div><div class="l"></div></body></html>');
   w.document.close();
 }
-async function gsBlattNeu(monat){
+async function gsBlattNeu(monat,titel,jahr){
   const mm=GSM.mm,id='bl_'+mm.id+'_'+Date.now().toString(36);
-  const b={typ:'blatt',gp:mm.id,titel:monat?('Monatsplan '+gpMonatName(monat)):('Blatt '+fmtDM(new Date())),monat:monat||'',ts:new Date().toISOString(),bg:'leer',daten:'[]'};
+  const b={typ:'blatt',gp:mm.id,titel:titel||(monat?('Monatsplan '+gpMonatName(monat)):('Blatt '+fmtDM(new Date()))),monat:monat||'',jahr:jahr||'',ts:new Date().toISOString(),bg:'leer',daten:'[]'};
   await gsSet(id,b);b._id=id;
   blattEdit(b);
 }
@@ -6285,7 +6402,7 @@ document.addEventListener('click',async e=>{
     try{await firebase.firestore().collection('meta').doc('settings').set({wgNamen:v},{merge:true});toast('Gespeichert ✓');}catch(x){toast('Speichern fehlgeschlagen – gilt vorerst nur auf diesem Gerät');}
     try{localStorage.setItem('censa_wg_namen',v);}catch(x){}return;}
   if(!GSM||!t.closest('#gsm'))return;
-  const tab=t.closest('[data-gst]');if(tab){GSM.tab=tab.dataset.gst;gsZeichnen();return;}
+  const tab=t.closest('[data-gst]');if(tab){GSM.tab=tab.dataset.gst;if(tab.dataset.gstj)GSM.jahr=+tab.dataset.gstj;gsZeichnen();return;}
   const ld=t.closest('[data-gsl]');if(ld){openModal(ld.dataset.gsl);return;}
   const G=GSM.G;
   const stim=t.closest('[data-gsstim]');if(stim){G.akt.stimmung=+stim.dataset.gsstim;gpSpeichern(G);gsZeichnen();return;}
@@ -6296,7 +6413,16 @@ document.addEventListener('click',async e=>{
   const x=t.closest('[data-gsx]');if(!x)return;
   const was=x.dataset.gsx;
   if(was==='zu')gsZu();
-  else if(was==='druck')gsDruck();
+  else if(was==='druck'){if(GSM.tab==='jahr')jgDruck();else gsDruck();}
+  else if(was==='jgdruck')jgDruck();
+  else if(was==='jahrblatt'){const j=GSM.jahr||jgJahr();gsBlattNeu('','Team-Baum '+(j+1),j);}
+  else if(was==='jgtodos'){
+    const J=jgHol(G,GSM.jahr||jgJahr());let n=0;G.todos=G.todos||[];
+    [1,2,3,4].forEach(i=>{const txt=String(J['mas'+i]||'').trim().slice(0,300);if(!txt||G.todos.some(q=>!q.done&&q.txt===txt))return;
+      G.todos.push({id:'t'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),txt:txt,wer:'gp',faellig:'',done:false,ts:new Date().toISOString()});n++;});
+    if(n){gpSpeichern(G,true);gsZeichnen();toast('☑ '+n+' Maßnahme'+(n===1?'':'n')+' bei den To-dos eingetragen');}
+    else toast('Nichts Neues – die Felder sind leer oder stehen schon bei den To-dos');
+  }
   else if(was==='regel')copyText(gsRegelText(),x,'📋 Regel kopiert – in der Firebase-Konsole bei den Firestore-Regeln einfügen');
   else if(was==='retry'){GS_LOKAL=false;const wo=await gsSet('gp_'+G.gp,G);if(wo==='db'){try{await gsBlaetter(GSM.mm.id);}catch(err){}toast('✅ Liegt jetzt in der Datenbank – auf allen deinen Geräten');}else toast('Noch gesperrt – bitte die Regel in der Firebase-Konsole einfügen und veröffentlichen');gsZeichnen();}
   else if(was==='kal')kalCheckZeigen(GSM.mm.name,GSM.V.W.alt);
@@ -6351,12 +6477,23 @@ document.addEventListener('input',e=>{
   if(t.dataset.gsa){G.akt[t.dataset.gsa]=t.value;gpSpeichern(G);}
   else if(t.dataset.gsin){(G.akt.items[t.dataset.gsin]=G.akt.items[t.dataset.gsin]||{}).n=t.value;gpSpeichern(G);}
   else if(t.dataset.gsp){const P=(G.plan[GSM.monat]=G.plan[GSM.monat]||{});P[t.dataset.gsp]=t.value;P.upd=new Date().toISOString();gpSpeichern(G);if(/^(agW|eh|ehT)$/.test(t.dataset.gsp))zielSync();}
-  else if(t.dataset.gsj){const J=jgHol(G,GSM.jahr||jgJahr());J[t.dataset.gsj]=t.value;J.upd=new Date().toISOString();gpSpeichern(G);}
+  else if(t.dataset.gsj){const j=GSM.jahr||jgJahr(),J=jgHol(G,j),k=t.dataset.gsj;J[k]=t.value;J.upd=new Date().toISOString();gpSpeichern(G);
+    if(/^(planEH|ehKunde|rBS|rEGT|rKGT|tGP)$/.test(k)){const el=document.getElementById('jgTab');if(el)el.innerHTML=jgTabHtml(J,j+1);}}
+  else if(t.dataset.gsjp){ // Jahresplan-Tabelle: nur was von der Rechnung abweicht, wird gemerkt
+    const J=jgHol(G,GSM.jahr||jgJahr()),p=t.dataset.gsjp.split(':'),m=+p[0],k=p[1],R=jgRechnen(J),v=t.value.trim();
+    J.plan=J.plan||{};const o=(J.plan[m]=J.plan[m]||{});
+    if(v===''||(R&&/^\d+$/.test(v)&&+v===R.M[m][k]))delete o[k];else o[k]=v;
+    if(!Object.keys(o).length)delete J.plan[m];
+    t.style.borderColor=o[k]!=null?'var(--brand)':'';t.style.fontWeight=o[k]!=null?'700':'';
+    J.upd=new Date().toISOString();gpSpeichern(G);jgSummen(J);
+  }
 });
 document.addEventListener('change',e=>{
   const t=e.target;if(!GSM||!t||!t.dataset||!t.closest||!t.closest('#gsm'))return;
   const G=GSM.G;
   if(t.dataset.gsib){(G.akt.items[t.dataset.gsib]=G.akt.items[t.dataset.gsib]||{}).b=t.checked;gpSpeichern(G);}
+  else if(t.dataset.gsjc){const J=jgHol(G,GSM.jahr||jgJahr());J.vb=J.vb||{};J.vb[t.dataset.gsjc]=t.checked;J.upd=new Date().toISOString();gpSpeichern(G);}
+  else if(t.dataset.gsjp){const J=jgHol(G,GSM.jahr||jgJahr()),p=t.dataset.gsjp.split(':'),R=jgRechnen(J);if(t.value.trim()===''&&R)t.value=R.M[+p[0]][p[1]];}
   else if(t.dataset.gstd){const td=G.todos.find(x=>x.id===t.dataset.gstd);if(td){td.done=t.checked;td.doneTs=t.checked?new Date().toISOString():'';gpSpeichern(G,true);gsZeichnen();}}
   else if(t.dataset.gssv){G.service[t.dataset.gssv]={ok:t.checked,ts:new Date().toISOString()};gpSpeichern(G,true);}
   else if(t.dataset.gsp&&GSM.tab==='plan'){GSM.V=gpVorb(GSM.mm,G);}
