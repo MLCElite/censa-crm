@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AD";
+const APP_VERSION="19.12-AE";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -7527,7 +7527,7 @@ function leadLuecken(d){
     const st=analyseStand(d);
     if(!st.pdf)L.push({k:'pdf',t:'Analyse-PDF',doc:1});
     if(!st.sprach)L.push({k:'sprach',t:'Sprachnachricht',doc:1});
-    if(!(ehPotenzial(d).eh>0))L.push({k:'pot',t:'Potenzial-Schätzung'});
+    // v19.12-AE (Melanie 7.12.): Die Potenzial-Schätzung ist kein Muss – sie zählt nicht mehr als Lücke (kein rotes „fehlt" am Kunden, kein Zähler, keine Aufgabe)
   }
   if(!(d.telefon||'').trim())L.push({k:'tel',t:'Telefon'});
   if(L.aktiv&&!(d.email||'').trim())L.push({k:'email',t:'E-Mail'});
@@ -8897,8 +8897,8 @@ function openModal(id,ganz){
         // 🎯 Sprachnachricht da, aber noch keine Potenzial-Schätzung → direkt zum EH-Rechner führen (v18.11-F)
         if(!__nf&&neu.some(x=>x.typ==='audio')&&!(ehPotenzial(d).eh>0)){
           const qb=document.getElementById('q-betrag');
-          if(qb){const grp=qb.closest('#m-potsec')||qb.closest('.ehgrp');if(grp){grp.style.outline='2.5px solid var(--warn)';grp.style.outlineOffset='4px';grp.style.borderRadius='10px';}
-            setTimeout(()=>{qb.scrollIntoView({block:'center',behavior:'smooth'});toast('🎯 Sprachnachricht gespeichert – bitte jetzt kurz das Potenzial schätzen: „Sparen €/Monat" oder „Zielsumme" eintragen');},1400);}
+          if(qb){const grp=qb.closest('#m-potsec')||qb.closest('.ehgrp');if(grp){grp.style.outline='2px solid var(--line)';grp.style.outlineOffset='4px';grp.style.borderRadius='10px';}
+            setTimeout(()=>{qb.scrollIntoView({block:'center',behavior:'smooth'});toast('🎯 Sprachnachricht gespeichert – wenn du magst, hier gleich das Potenzial schätzen');},1400);}
         }
       }catch(err){
         const msg=err&&err.message?err.message:'Speichern fehlgeschlagen – bitte noch einmal versuchen';
