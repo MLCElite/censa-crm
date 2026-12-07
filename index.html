@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AN";
+const APP_VERSION="19.12-AO";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -6924,7 +6924,7 @@ function telzErgHtml(){ // die zwei Rechnungen – wird beim Tippen in Stundensa
 function telzText(){
   const L=telzTage(TELZ.name,TELZ.monat),S=telzSumme(L),satz=zielZahl(telzLs('satz','')),mw=zielZahl(telzLs('minwahl','3'))||0,uhr=t=>new Date(t).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
   return 'Arbeitszeit-Schätzung '+TELZ.name+' · '+(TELZ.monat?gpMonatName(TELZ.monat):'gesamte Zeit')+'\n'
-    +'Nach Uhrzeiten: ca. '+telzStd(S.min)+' an '+L.length+' Tagen'+(satz?' ≈ '+telzEuro(S.min/60*satz):'')+'\n'
+    +'Nach Uhrzeiten: ca. '+telzStd(S.min)+' an '+L.length+' Tag'+(L.length===1?'':'en')+(satz?' ≈ '+telzEuro(S.min/60*satz):'')+'\n'
     +'Nach Wählversuchen: '+S.wahl+' × '+String(mw).replace('.',',')+' Min. = ca. '+telzStd(S.wahl*mw)+(satz?' ≈ '+telzEuro(S.wahl*mw/60*satz):'')+'\n'
     +(satz?'Stundensatz: '+telzEuro(satz)+'\n':'')+'Termine: '+S.term+'\n\n'
     +L.map(x=>x.tag.split('-').reverse().join('.')+'  '+uhr(x.von)+'–'+uhr(x.bis)+'  ca. '+telzStd(x.min)+'  '+x.wahl+' Wählversuch'+(x.wahl===1?'':'e')+'  '+x.term+' Termin'+(x.term===1?'':'e')).join('\n');
@@ -6939,11 +6939,10 @@ function telzZeigen(){
   w.style.cssText='position:fixed;inset:0;z-index:10040;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:10px';
   w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:780px;width:100%;max-height:94vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">
     <div style="padding:14px 16px 10px;border-bottom:1px solid var(--line)"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:16px;font-weight:800">⏱ Arbeitszeit-Schätzung · ${esc(TELZ.name)}</div><button class="btn" data-telzx="zu">Schließen</button></div>
-      <div style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn" data-telzx="vor"${TELZ.monat&&i>0?'':' disabled'}>‹</button><b id="telzMon" style="min-width:130px;text-align:center">${TELZ.monat?esc(gpMonatName(TELZ.monat)):'Gesamte Zeit'}</b><button class="btn" data-telzx="nach"${TELZ.monat&&i>=0&&i<MO.length-1?'':' disabled'}>›</button><button class="btn${TELZ.monat?'':' pri'}" data-telzx="alles">Gesamte Zeit</button></div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn" data-telzx="vor"${TELZ.monat&&i>0?'':' disabled'}>‹</button><b id="telzMon" style="min-width:130px;text-align:center">${TELZ.monat?esc(gpMonatName(TELZ.monat)):'Gesamte Zeit'}</b><button class="btn" data-telzx="nach"${TELZ.monat&&i>=0&&i<MO.length-1?'':' disabled'}>›</button><button class="btn${TELZ.monat?'':' pri'}" data-telzx="alles">Gesamte Zeit</button>${L.length?'<button class="btn pri" data-telzx="kop" style="margin-left:auto">📋 Text kopieren</button>':''}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:flex-end"><div style="flex:1 1 140px"><label style="${lab}">Stundensatz in €</label><input id="telzSatz" inputmode="decimal" value="${esc(telzLs('satz',''))}" placeholder="z. B. 15" style="width:100%;font-size:15px;margin-top:3px"></div><div style="flex:1 1 140px"><label style="${lab}">Minuten je Wählversuch</label><input id="telzMinW" inputmode="decimal" value="${esc(telzLs('minwahl','3'))}" style="width:100%;font-size:15px;margin-top:3px"></div></div>
       <div id="telzSum" style="margin-top:10px;font-size:14px;line-height:1.5">${telzErgHtml()}</div></div>
-    <div style="overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 16px 10px">${L.length?`<table style="border-collapse:collapse;width:100%"><tr><th style="${th};text-align:left">Tag</th><th style="${th}">von – bis</th><th style="${th}">nach Uhrzeiten</th><th style="${th}">Wählversuche</th><th style="${th}">Termine</th><th style="${th}">angemeldet</th></tr>${L.slice().reverse().map(x=>`<tr><td style="${td};text-align:left">${esc(WG_TAGE[(new Date(x.tag+'T12:00:00').getDay()+6)%7])} ${esc(x.tag.split('-').reverse().join('.'))}</td><td style="${td}">${uhr(x.von)} – ${uhr(x.bis)}${x.pausen?` <span style="color:var(--ink-3);font-size:11px">(${x.pausen} Pause${x.pausen===1?'':'n'})</span>`:''}</td><td style="${td};font-weight:700">${telzStd(x.min)}</td><td style="${td}">${x.wahl}</td><td style="${td}">${x.term}</td><td style="${td}">${x.login?'✓':'<span style="color:var(--ink-3)">–</span>'}</td></tr>`).join('')}</table>
-      <div style="margin-top:10px"><button class="btn" data-telzx="kop">📋 Als Text kopieren</button></div>`:''}
+    <div style="overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 16px 10px">${L.length?`<table style="border-collapse:collapse;width:100%"><tr><th style="${th};text-align:left">Tag</th><th style="${th}">von – bis</th><th style="${th}">nach Uhrzeiten</th><th style="${th}">Wählversuche</th><th style="${th}">Termine</th><th style="${th}">angemeldet</th></tr>${L.slice().reverse().map(x=>`<tr><td style="${td};text-align:left">${esc(WG_TAGE[(new Date(x.tag+'T12:00:00').getDay()+6)%7])} ${esc(x.tag.split('-').reverse().join('.'))}</td><td style="${td}">${uhr(x.von)} – ${uhr(x.bis)}${x.pausen?` <span style="color:var(--ink-3);font-size:11px">(${x.pausen} Pause${x.pausen===1?'':'n'})</span>`:''}</td><td style="${td};font-weight:700">${telzStd(x.min)}</td><td style="${td}">${x.wahl}</td><td style="${td}">${x.term}</td><td style="${td}">${x.login?'✓':'<span style="color:var(--ink-3)">–</span>'}</td></tr>`).join('')}</table>`:''}
       <div style="font-size:12px;color:var(--ink-3);line-height:1.45;margin-top:10px"><b>Nach Uhrzeiten:</b> alles, was das CRM mit Uhrzeit kennt – Wählversuche, Anruf-Ergebnisse, Notizen, Änderungen an Kunden, Anmeldungen. Je Tag von der ersten bis zur letzten Aktion, Pausen über 30 Minuten zählen nicht. <b>Nach Wählversuchen:</b> Anzahl × die Minuten, die du oben einträgst. Beides ist eine Schätzung, keine Stoppuhr: Was nicht im CRM geklickt wurde, fehlt. Anmeldungen merkt sich das CRM höchstens alle 4 Stunden, und „Auf 0 setzen" löscht sie.</div></div></div>`;
   document.body.appendChild(w);
 }
@@ -6960,7 +6959,7 @@ document.addEventListener('click',e=>{
   if(t===ov){TELZ=null;telzZeigen();return;}
   const x=t.closest('[data-telzx]');if(!x)return;
   const MO=telzMonate(TELZ.name),i=MO.indexOf(TELZ.monat),was=x.dataset.telzx;
-  if(was==='kop'){copyText(telzText(),x,'📋 Kopiert');return;}
+  if(was==='kop'){copyText(telzText(),x,'📋 Kopiert – jetzt in WhatsApp, Mail oder Notizen einfügen');return;}
   if(was==='zu')TELZ=null;
   else if(was==='alles')TELZ.monat=TELZ.monat?'':(MO[MO.length-1]||zielJetztMonat());
   else if(was==='vor'&&i>0)TELZ.monat=MO[i-1];
