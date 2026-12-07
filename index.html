@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AP";
+const APP_VERSION="19.12-AQ";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -4704,6 +4704,13 @@ function gcalArt(title){
   const t=(title||'').trim();
   const m=t.match(/^(AG|BG|MGT|EG|KG|TG|SP|PRIVAT)\b[\s:\-–]*/i);
   if(m)return {art:m[1].toUpperCase(),rest:t.slice(m[0].length).trim()};
+  // v19.12-AQ (Melanies Ansage 07.12.): „Ärztepartner Erstgespräch …" = Analyse (AG), „… Strategiegespräch …" = Beratung (BG)
+  const strat=/strategiegespr(?:ä|ae)ch/i.test(t);
+  if(strat||(/(?:ä|ae)rzte[\s\-]?partner/i.test(t)&&/erstgespr(?:ä|ae)ch/i.test(t))){
+    const rest=t.replace(/(?:ä|ae)rzte[\s\-]?partner[a-zäöüß]*/gi,' ').replace(/(?:strategie|erst)gespr(?:ä|ae)ch[a-zäöüß]*/gi,' ')
+      .replace(/(^|[\s:\-–,(])(mit|bei|f(?:ü|ue)r|termin|online|zoom|teams)(?=$|[\s:\-–,)])/gi,'$1 ').replace(/[()]/g,' ').replace(/\s{2,}/g,' ').replace(/^[\s:\-–,.\/|]+|[\s:\-–,.\/|]+$/g,'');
+    return {art:strat?'BG':'AG',rest:rest,suffix:true,wort:true};
+  }
   // v19.12-B: ausgeschrieben – Einstellungsgespräch = EG, Kooperation = KG, Tippgeber = TG, Sponsoring = SP
   const mw=t.match(/^(einstellungsgespr(?:ä|ae)ch|kooperationsgespr(?:ä|ae)ch|kooperation|koop|tippgeber|sponsoring|sponsor)(?![a-zäöüß])[\s:\-–]*/i);
   if(mw){const w=mw[1].toLowerCase();return {art:w[0]==='e'?'EG':w[0]==='k'?'KG':w[0]==='t'?'TG':'SP',rest:t.slice(mw[0].length).trim()};}
@@ -5103,6 +5110,15 @@ async function gcalLeadImport(tok,person){
       let ch=false;
       if(art==='AG'&&gpZuKunde(m,art,ts,person))ch=true;
       if(!m.gcalId){m.gcalId=ev.id;ch=true;}
+      if(pa.wort&&m.gcalId===ev.id){ // v19.12-AQ: vor dieser Version wurde der ganze Kalender-Titel als Name und jedes Gespräch als Analyse übernommen
+        if((m.name||'').trim()===t&&kunde!==t){m.name=kunde;ch=true;}
+        if(art==='BG'&&m.status==='open'&&(m.datumAG||'').trim()===ts&&!(m.datumBG||'').trim()){
+          m.datumBG=ts;m.datumAG='';if(!(m.berater||'').trim())m.berater=person;
+          if((m.ortAG||'')&&!(m.ortBG||'')){m.ortBG=m.ortAG;m.ortAG='';}
+          terminStage(m);ch=true;
+          histAdd(m,'Kalender: „Strategiegespräch" ist eine Beratung – Termin '+ts+' von AG auf BG umgestellt');
+        }
+      }
       if(m.status==='open'){
         const feld=art==='BG'?'datumBG':'datumAG',rolle=art==='BG'?'berater':'analyst';
         if(!(m[feld]||'').trim()){
