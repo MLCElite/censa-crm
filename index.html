@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AG";
+const APP_VERSION="19.12-AH";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -1238,6 +1238,8 @@ function renderPipeline(){
   const cols=STAGES.map(s=>({key:s,title:s,cls:'',test:d=>d.status==='open'&&d.stage===s}));
   cols.push({key:'won',title:'Gewonnen',cls:'won',test:d=>d.status==='won'});
   cols.push({key:'lost',title:'Verloren',cls:'lost',test:d=>d.status==='lost'});
+  const __pr=pipeJetzt();
+  const __sc=(()=>{const bd=host.querySelector('.board');return bd?{x:bd.scrollLeft,y:[...bd.querySelectorAll('.col-b')].map(c=>c.scrollTop)}:null;})(); // Blätter-Position merken – ein Neuzeichnen soll nicht zurückspringen
   host.innerHTML=`<div class="filters">
     <input id="pSearch" placeholder="Suche Name, Tel, Ort…" value="${esc(host.__q||'')}">
     <div class="fsel"><select id="pTelf"><option value="">Alle Telefonisten</option><option value="__frei__"${fte==='__frei__'?' selected':''}>— FREI (ohne Telefonist) —</option>${telefonisten.map(x=>`<option${fte===x?' selected':''}>${esc(x)}</option>`).join('')}</select>
@@ -1247,12 +1249,13 @@ function renderPipeline(){
     </div><span class="kpi" style="margin-left:auto">${pool.length} Datensätze</span>
   </div>`+'<div class="board">'+cols.map(col=>{
     const list=pool.filter(col.test);
-    const FL=new Map(list.map(d=>[d,faellig(d)])); // v19.11-L: aktuell/passiert oben, „später" (> 30 Tage) ganz unten
-    list.sort((a,b)=>{const fa=FL.get(a),fb=FL.get(b);if(fa.spaeter!==fb.spaeter)return fa.spaeter?1:-1;const oa=isOverdue(a)?0:1,ob=isOverdue(b)?0:1;if(oa!==ob)return oa-ob;return faelligCmp(fa,fb);});
+    const FL=new Map(list.map(d=>[d,pipeRang(d,__pr)])); // v19.12-AH: überfällig → Termin steht an → zuletzt geöffnet → Rest (Aktuelles zuerst) → „später"
+    list.sort((a,b)=>{const ra=FL.get(a),rb=FL.get(b);return ra[0]-rb[0]||ra[1]-rb[1];});
     const MAXC=60,vis=list.slice(0,MAXC); // Tempo: max. 60 Karten je Spalte
     const cards=list.length?(vis.map(d=>leadCard(d)).join('')+(list.length>MAXC?`<div class="empty-col">… ${list.length-MAXC} weitere – bitte Suche oder Filter nutzen</div>`:'')):'<div class="empty-col">—</div>';
     return `<div class="col ${col.cls}"><div class="col-h"><span class="dot"></span><span class="t">${esc(col.title)}</span><span class="c tnum">${list.length}</span></div><div class="col-b">${cards}</div></div>`;
   }).join('')+'</div>';
+  if(__sc){const bd=host.querySelector('.board');if(bd){bd.scrollLeft=__sc.x;[...bd.querySelectorAll('.col-b')].forEach((c,i)=>{if(__sc.y[i])c.scrollTop=__sc.y[i];});}}
   if(!host.__wired){host.__wired=true;host.addEventListener('click',e=>{const el=e.target.closest('.lead');if(el)openModal(el.dataset.id);});} // EIN Sammel-Hörer statt eines pro Karte
   const ps=host.querySelector('#pSearch');
   ps.addEventListener('input',e=>{host.__q=e.target.value;clearTimeout(host.__qT);host.__qT=setTimeout(()=>{const pos=e.target.selectionStart;renderPipeline();const np=host.querySelector('#pSearch');if(np){np.focus();np.setSelectionRange(pos,pos);}},160);});
@@ -1261,10 +1264,46 @@ function renderPipeline(){
   host.querySelector('#pBe').addEventListener('change',e=>{host.__be=e.target.value;renderPipeline();});
   host.querySelector('#pBez').addEventListener('change',e=>{host.__bez=e.target.value;renderPipeline();});
 }
+/* v19.12-AH (Melanie 7.12.): Reihenfolge in jeder Pipeline-Spalte
+   0 überfällig (frisch überfällig zuerst) · 1 AG/BG steht an (heute bis 30 Tage, nächster zuerst) · 2 in den letzten Tagen geöffnet
+   (zuletzt geöffnet zuerst) · 3 alles mit Datum – je näher an heute, desto weiter oben (Altkunden rutschen nach unten) ·
+   4 ohne Datum (neueste Leads zuerst) · 5 „später" (> 30 Tage). Fehlende Unterlagen spielen für die Reihenfolge keine Rolle. */
+const OFFEN_TAGE=7;
+let __offen=null;
+function offenKey(){return 'censa_offen_'+((ME&&ME.id)||'x');}
+function offenLesen(){
+  if(__offen&&__offen.k===offenKey())return __offen.m;
+  let m={};try{m=JSON.parse(localStorage.getItem(offenKey())||'{}')||{};}catch(e){m={};}
+  __offen={k:offenKey(),m:m};return m;
+}
+function offenMerken(id){ // welcher Kunde wurde zuletzt geöffnet (nur auf diesem Gerät gemerkt – kostet keine Datenbank-Zugriffe)
+  if(!id)return;const m=offenLesen();m[id]=Date.now();
+  const ids=Object.keys(m);if(ids.length>150)ids.sort((a,b)=>m[b]-m[a]).slice(120).forEach(x=>{delete m[x];});
+  try{localStorage.setItem(offenKey(),JSON.stringify(m));}catch(e){}
+  window.__offenNeu=true;
+}
+function pipeJetzt(){const now=Date.now(),h=new Date(now);h.setHours(0,0,0,0);return {now:now,h0:h.getTime(),offen:offenLesen()};}
+function terminKommt(d,P){ // nächster AG/BG ab heute (auch der von heute früh), höchstens 30 Tage voraus
+  const ts=[terminZeit(d.datumAG),terminZeit(d.datumBG)].filter(Boolean).map(x=>x.getTime()).filter(t=>t>=P.h0).sort((a,b)=>a-b);
+  return (ts.length&&ts[0]<=P.now+SPAETER_TAGE*86400000)?ts[0]:null;
+}
+function pipeRang(d,P){
+  const f=faellig(d);
+  if(d.status==='open'){
+    if(f.spaeter)return [5,f.t||0];
+    if(isOverdue(d)){const wv=parseDMY(d.wiedervorlage);return [0,-(wv?wv.getTime():0)];}
+    const k=terminKommt(d,P);if(k!=null)return [1,k];
+  }
+  const o=P.offen[d.id];if(o&&P.now-o<OFFEN_TAGE*86400000)return [2,-o];
+  if(f.t!=null)return [3,Math.abs(f.t-P.now)];
+  return [4,-leadAngelegt(d)];
+}
 function leadCard(d){
   const eh=ehAbschluss(d);
   const od=isOverdue(d);
-  return `<div class="lead${od?' od':''}" data-id="${d.id}"><div class="n">${esc(d.name||d.org||'—')}</div><div class="meta">${badge(d.kundentyp)}${d.geprueft===false?'<span class="tg gpb">📥 Posteingang</span>':''}${od?`<span class="tg od">überfällig</span>`:''}${(d.gp&&isAdmin())?`<span class="tg gpb">GP?</span>`:''}${d.bezirk?`<span class="tg">${esc(d.bezirk)}</span>`:''}${d.quelle?`<span class="tg">${esc(d.quelle)}</span>`:''}${eh>0?`<span class="tg" style="background:var(--brand-bg);color:var(--brand-ink)">${eh.toFixed(0)} EH</span>`:potBadge(d)}${anhangBadge(d)}${lueckenBadge(d)}${(()=>{if(d.status!=='open')return '';const f=faellig(d);return f.spaeter?`<span class="tg" title="Steht erst später an – deshalb weiter unten einsortiert">📅 ${esc(f.txt)}</span>`:'';})()}</div>${d.telefon?`<div class="tel">${esc(d.telefon)}</div>`:''}</div>`;
+  return `<div class="lead${od?' od':''}" data-id="${d.id}"><div class="n">${esc(d.name||d.org||'—')}</div><div class="meta">${badge(d.kundentyp)}${d.geprueft===false?'<span class="tg gpb">📥 Posteingang</span>':''}${od?`<span class="tg od">überfällig</span>`:''}${(d.gp&&isAdmin())?`<span class="tg gpb">GP?</span>`:''}${d.bezirk?`<span class="tg">${esc(d.bezirk)}</span>`:''}${d.quelle?`<span class="tg">${esc(d.quelle)}</span>`:''}${eh>0?`<span class="tg" style="background:var(--brand-bg);color:var(--brand-ink)">${eh.toFixed(0)} EH</span>`:potBadge(d)}${anhangBadge(d)}${lueckenBadge(d)}${(()=>{if(d.status!=='open')return '';const f=faellig(d);if(f.spaeter)return `<span class="tg" title="Steht erst später an – deshalb weiter unten einsortiert">📅 ${esc(f.txt)}</span>`;
+    if((f.art==='AG'||f.art==='BG')&&f.t>=Date.now())return `<span class="tg" style="background:var(--brand-bg);color:var(--brand-ink)" title="Termin steht an – deshalb weit oben">📅 ${esc(f.txt)}</span>`;
+    const o=offenLesen()[d.id];return (o&&Date.now()-o<OFFEN_TAGE*86400000&&!od)?'<span class="tg" title="Von dir in den letzten Tagen geöffnet – deshalb weit oben">🕘 zuletzt geöffnet</span>':'';})()}</div>${d.telefon?`<div class="tel">${esc(d.telefon)}</div>`:''}</div>`;
 }
 
 function listeDetailHtml(d){
@@ -7723,7 +7762,8 @@ function analyseStand(d){ // was liegt zur Analyse schon vor?
   const A=d.analyse||[],U=d.uebergabe||{};
   const docs=A.filter(a=>anaTyp(a)==='doc'&&!a.vm).length,aud=A.filter(a=>anaTyp(a)==='audio').length;
   const zsm=((U.zsm||'')+'').trim().length>=20; // schriftliche Zusammenfassung in der Übergabe „ersetzt die Sprachnachricht"
-  return {docs:docs,aud:aud,pdf:docs>0||!!U.pdfOk,sprach:aud>0||!!U.sprachOk||zsm,sprachWie:aud>0?'datei':(U.sprachOk?'haken':(zsm?'text':''))};
+  const M=!!d.masterOk; // v19.12-AH: „Master-Kontrollliste – Unterlagen vorhanden" (bei den Fragen gewählt) zählt wie hochgeladen
+  return {docs:docs,aud:aud,master:M,pdf:docs>0||!!U.pdfOk||M,sprach:aud>0||!!U.sprachOk||zsm||M,pdfWie:docs>0?'datei':(U.pdfOk?'haken':(M?'master':'')),sprachWie:aud>0?'datei':(U.sprachOk?'haken':(zsm?'text':(M?'master':'')))};
 }
 function analyseErfolgt(d){return d.status==='open'&&(STAGES.indexOf(d.stage)>=3||terminVorbei(d.datumAG));}
 function leadLuecken(d){
@@ -8143,7 +8183,7 @@ function nfUebersicht(d,a){ // Kontrolle vor dem Speichern: [Schritt, Bezeichnun
     Z.push(['geb','Geburtsdatum GF',a.geb==='neu'?a.gebNeu:((d.geb||'').trim()||'noch offen')]);
     if(adrTypVon(d)!=='privat')Z.push(['padr','Privatadresse GF',a.padr==='neu'?nfAdrText(a.padrNeu):(adrVon(d,'privat')||'noch offen')]);
   }
-  Z.push(['upload','Analyse & Sprachnachricht',(st.pdf&&st.sprach)?'beides da ✔':((st.pdf?'':'Analyse fehlt')+(!st.pdf&&!st.sprach?' · ':'')+(st.sprach?'':'Sprachnachricht fehlt'))]);
+  Z.push(['upload','Analyse & Sprachnachricht',(a.upload==='master'&&!(st.docs&&st.aud))?'laut Master-Kontrollliste vorhanden ✔':(st.pdf&&st.sprach)?'beides da ✔':((st.pdf?'':'Analyse fehlt')+(!st.pdf&&!st.sprach?' · ':'')+(st.sprach?'':'Sprachnachricht fehlt'))]);
   Z.push(['ort','Ort der Beratung',a.ort==='gleich'?'wie die Analyse – '+(terminOrt(d,'AG').txt||'beim Kunden'):nfOrtText(d,a.ort||'')]);
   Z.push(['bg','Beratungstermin',a.bg==='ja'?a.bgTxt:(a.bg==='steht'?(d.datumBG||''):'noch offen')]);
   Z.push(['pag','Partner bei der Analyse',J[a.pag]||'—']);
@@ -8229,10 +8269,10 @@ function nfZeichnen(){
       body=B('ok','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.padr==='neu'?' an':''}" data-nf="@neu">Nein, andere Adresse${a.padr==='neu'?' – '+esc(nfAdrText(a.padrNeu)):''}</button>`;}
   }else if(k==='upload'){
     const st=analyseStand(d),da=st.pdf&&st.sprach;
-    frage=da?'Analyse und Sprachnachricht sind da ✔':'Jetzt Analyse und Sprachnachricht hochladen';
+    frage=da?((st.pdfWie==='master'||st.sprachWie==='master')?'Unterlagen laut Master-Kontrollliste vorhanden ✔':'Analyse und Sprachnachricht sind da ✔'):'Jetzt Analyse und Sprachnachricht hochladen';
     hinweis=da?'':'Wählen, scannen oder aufnehmen – dann „📤 Abgeben".';
     body=`<div id="nf-hoch"></div>`+(da?B('da','✔ Weiter','gut')
-      :`<button type="button" class="nfb klein" data-nf="spaeter" style="border-style:dashed;font-weight:700;color:var(--ink-2)">${(st.pdf||st.sprach)?'Den Rest reiche ich später nach':'Habe ich gerade nicht dabei – später nachreichen'}</button>`);
+      :`<button type="button" class="nfb klein${a.upload==='master'?' an':''}" data-nf="master">📋 Master-Kontrollliste – Unterlagen vorhanden<br><span style="font-size:12.5px;font-weight:500;color:var(--ink-2)">liegen dort schon vor – kein Hochladen ins CRM nötig</span></button><button type="button" class="nfb klein" data-nf="spaeter" style="border-style:dashed;font-weight:700;color:var(--ink-2)">${(st.pdf||st.sprach)?'Den Rest reiche ich später nach':'Habe ich gerade nicht dabei – später nachreichen'}</button>`);
   }else if(k==='ort'){
     const o=terminOrt(d,'AG');
     frage='Ist die Beratung am selben Ort wie die Analyse?';
@@ -8426,6 +8466,8 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
   if(bgNeu)Z.push('Beratungstermin: '+bgNeu);
   else if(a.bg==='steht')Z.push('Beratungstermin steht: '+(d.datumBG||''));
   else if(a.bg==='nein'){if(!(d.datumBG||'').trim()&&!wvZukunft(d))d.bgOffen={seit:jetzt};Z.push('Beratungstermin noch offen – bleibt als Aufgabe');}
+  if(a.upload==='master'&&!d.masterOk){const s0=analyseStand(d);
+    if(!(s0.pdf&&s0.sprach)){d.masterOk={von:chatName()||(ME&&ME.name)||'',ts:jetzt};histAdd(d,'Unterlagen laut Master-Kontrollliste vorhanden – nicht ins CRM hochgeladen');Z.push('Analyse & Sprachnachricht: laut Master-Kontrollliste vorhanden');}}
   const st=analyseStand(d);
   d.nachAG=JSON.parse(JSON.stringify({ts:jetzt,von:chatName()||(ME&&ME.name)||'',ag:ag,fertig:!!fertig,ort:a.ort||'',bg:a.bg||'',pag:a.pag||'',pbg:a.pbg||'',pdf:!!st.pdf,sprach:!!st.sprach}));
   try{localStorage.removeItem('censa_nfa_'+d.id);}catch(e){} // der Zwischenstand liegt jetzt beim Kunden
@@ -8629,6 +8671,7 @@ function openModal(id,ganz){
   if(id&&!ganz){const g0=state.deals.find(x=>x.id===id);if(g0&&g0.gp&&g0.gpKal&&!g0.gpKunde&&isAdmin()){gpKarte(id);return;}} // v19.12-H: Kandidat aus einem EG → GP-Karte statt Kunden-Fenster
   const d=id?state.deals.find(x=>x.id===id):blank();
   if(id&&!d){toast('Lead nicht gefunden oder für dich nicht sichtbar');return;}
+  if(id)offenMerken(id);
   if(id&&__nf&&__nf.id===id){ // Fragen nach der Analyse laufen gerade (v19.12-Q): Fenster wurde z. B. nach „Abgeben" neu aufgebaut → Hochlade-Bereich wieder in die Fragen holen
     if(!__nf.selbst){const N0=__nf;setTimeout(()=>{if(__nf===N0){N0.anSec=document.querySelector('#modal #m-analysesec');nfZeichnen();}},0);}
   }else if(id&&!ganz&&nfAuto(d)){nachFragen(id,{zurueck:true});return;} // Termin ist vorbei → zuerst die Fragen, egal von wo der Kunde geöffnet wird
@@ -8770,7 +8813,7 @@ function openModal(id,ganz){
       <div style="font-weight:800;font-size:13.5px;margin-bottom:4px">📤 Analyse abgeben <span style="font-weight:500;color:var(--ink-2);font-size:12px">– PDF/Fotos + Sprachnotiz landen direkt hier beim Kunden (statt in WhatsApp)</span></div>
       ${(()=>{if(isNew)return '';const st=analyseStand(d),erf=analyseErfolgt(d)&&leadNeu(d);
         const pill=(ok,ic,txt,extra)=>`<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;padding:6px 13px;border-radius:20px;${ok?'background:var(--good-bg);color:var(--good)':(erf?'background:var(--bad);color:var(--surface)':'background:var(--surface-3);color:var(--ink-2)')}">${ic} ${txt} ${ok?'✓'+(extra||''):(erf?'FEHLT':'– noch offen')}</span>`;
-        return `<div style="display:flex;gap:7px;flex-wrap:wrap;margin:7px 0 9px">${pill(st.pdf,'📄','Analyse-PDF',st.docs?'':' (lt. Übergabe)')}${pill(st.sprach,'🎙','Sprachnachricht',st.sprachWie==='text'?' (schriftlich in der Übergabe)':st.sprachWie==='haken'?' (lt. Übergabe)':'')}${(()=>{const pt=ehPotenzial(d);return pill(pt.eh>0,'🎯','Potenzial'+(pt.eh>0?' ≈ '+fmtEH(pt.eh)+' EH':''),pt.q==='u'?' (aus Übergabe)':'');})()}</div>`;})()}
+        return `<div style="display:flex;gap:7px;flex-wrap:wrap;margin:7px 0 9px">${pill(st.pdf,'📄','Analyse-PDF',st.docs?'':(st.pdfWie==='master'?' (lt. Master-Kontrollliste)':' (lt. Übergabe)'))}${pill(st.sprach,'🎙','Sprachnachricht',st.sprachWie==='text'?' (schriftlich in der Übergabe)':st.sprachWie==='haken'?' (lt. Übergabe)':st.sprachWie==='master'?' (lt. Master-Kontrollliste)':'')}${(()=>{const pt=ehPotenzial(d);return pill(pt.eh>0,'🎯','Potenzial'+(pt.eh>0?' ≈ '+fmtEH(pt.eh)+' EH':''),pt.q==='u'?' (aus Übergabe)':'');})()}</div>`;})()}
       ${(d.analyse&&d.analyse.length)?`<div style="font-size:14px;font-weight:800;margin:4px 0 6px">📎 ${d.analyse.length} ${d.analyse.length===1?'Datei':'Dateien'} angehängt</div><div style="margin:0 0 9px;display:flex;flex-direction:column;gap:6px">${(()=>{
         const ords=[];(d.analyse||[]).forEach(a=>{if(a.ordner&&!ords.some(o=>o.url===a.ordner))ords.push({url:a.ordner,von:a.von||''});});
         return ords.map(o=>`<a class="anf" href="${esc(o.url)}" target="_blank" rel="noopener"><span class="anf-ic">📂</span><span class="anf-t"><b>Kunden-Ordner im Drive${o.von?' von '+esc(o.von):''}</b><small>zum Teilen einfach diesen Link weitergeben</small></span></a>`).join('');
@@ -9663,7 +9706,7 @@ function openUebergabe(id){
     render();openModal(d.id);toast('Übergabe gespeichert');
   });
 }
-function closeModal(){try{const dd=window.__modalDeal;if(dd&&editId&&dd.id===editId&&notesOffene(dd,true))toast('Notiz gespeichert ✓');}catch(e){}document.getElementById('ov').classList.remove('show');document.getElementById('modal').classList.remove('wide');editId=null;}
+function closeModal(){try{const dd=window.__modalDeal;if(dd&&editId&&dd.id===editId&&notesOffene(dd,true))toast('Notiz gespeichert ✓');}catch(e){}document.getElementById('ov').classList.remove('show');document.getElementById('modal').classList.remove('wide');editId=null;if(window.__offenNeu){window.__offenNeu=false;try{markDirty('pipeline');}catch(e){}}}
 document.getElementById('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal();});
 
 /* ---------- EH UI ---------- */
