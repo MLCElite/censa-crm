@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AH";
+const APP_VERSION="19.12-AI";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -8125,6 +8125,10 @@ async function dgAktion(was){ // Knöpfe der Karte im Durchgehen: 'next' · 'ski
 }
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-dgstart]');if(!b)return;e.preventDefault();
   const sel=document.getElementById('dgStufe');dgStart(sel?sel.value:DG_STUFEN[0]);});
+/* v19.12-AI (Melanie 7.12.): „Master-Kontrollliste – Unterlagen vorhanden" gibt es NUR beim Durchgehen der offenen Kunden
+   (Altlasten) und nur für Analysen vor dem 1.12.2026 – ab dann lädt jeder GP Analyse und Sprachnachricht ins CRM hoch. */
+const MASTER_BIS=new Date(2026,11,1).getTime();
+function nfMasterDarf(d,N){if(!N||!N.dg||!d)return false;const t=nfZeit((d.datumAG||'').trim());return !t||t.getTime()<MASTER_BIS;}
 const NF_FRAGEN=['wer','kontakt','geb','padr','upload','ort','bg','pag','pbg','tipp','notiz']; // Schritte mit einer Antwort in a[…]
 let __nf=null;
 function nachFragen(id,o){ // o: {statt:'ja'} (✔ kam schon aus dem Wochenplan) · {zurueck:true} (danach das Kunden-Fenster)
@@ -8183,7 +8187,7 @@ function nfUebersicht(d,a){ // Kontrolle vor dem Speichern: [Schritt, Bezeichnun
     Z.push(['geb','Geburtsdatum GF',a.geb==='neu'?a.gebNeu:((d.geb||'').trim()||'noch offen')]);
     if(adrTypVon(d)!=='privat')Z.push(['padr','Privatadresse GF',a.padr==='neu'?nfAdrText(a.padrNeu):(adrVon(d,'privat')||'noch offen')]);
   }
-  Z.push(['upload','Analyse & Sprachnachricht',(a.upload==='master'&&!(st.docs&&st.aud))?'laut Master-Kontrollliste vorhanden ✔':(st.pdf&&st.sprach)?'beides da ✔':((st.pdf?'':'Analyse fehlt')+(!st.pdf&&!st.sprach?' · ':'')+(st.sprach?'':'Sprachnachricht fehlt'))]);
+  Z.push(['upload','Analyse & Sprachnachricht',(a.upload==='master'&&nfMasterDarf(d,__nf)&&!(st.docs&&st.aud))?'laut Master-Kontrollliste vorhanden ✔':(st.pdf&&st.sprach)?'beides da ✔':((st.pdf?'':'Analyse fehlt')+(!st.pdf&&!st.sprach?' · ':'')+(st.sprach?'':'Sprachnachricht fehlt'))]);
   Z.push(['ort','Ort der Beratung',a.ort==='gleich'?'wie die Analyse – '+(terminOrt(d,'AG').txt||'beim Kunden'):nfOrtText(d,a.ort||'')]);
   Z.push(['bg','Beratungstermin',a.bg==='ja'?a.bgTxt:(a.bg==='steht'?(d.datumBG||''):'noch offen')]);
   Z.push(['pag','Partner bei der Analyse',J[a.pag]||'—']);
@@ -8268,11 +8272,12 @@ function nfZeichnen(){
     }else{frage='Stimmt die Privatadresse?';hinweis='<b style="font-size:17px">'+esc(t)+'</b>';
       body=B('ok','✔ Ja, stimmt','gut')+`<button type="button" class="nfb${a.padr==='neu'?' an':''}" data-nf="@neu">Nein, andere Adresse${a.padr==='neu'?' – '+esc(nfAdrText(a.padrNeu)):''}</button>`;}
   }else if(k==='upload'){
-    const st=analyseStand(d),da=st.pdf&&st.sprach;
+    const st=analyseStand(d),da=st.pdf&&st.sprach,mOk=nfMasterDarf(d,N);
+    if(a.upload==='master'&&!mOk)delete a.upload;
     frage=da?((st.pdfWie==='master'||st.sprachWie==='master')?'Unterlagen laut Master-Kontrollliste vorhanden ✔':'Analyse und Sprachnachricht sind da ✔'):'Jetzt Analyse und Sprachnachricht hochladen';
     hinweis=da?'':'Wählen, scannen oder aufnehmen – dann „📤 Abgeben".';
     body=`<div id="nf-hoch"></div>`+(da?B('da','✔ Weiter','gut')
-      :`<button type="button" class="nfb klein${a.upload==='master'?' an':''}" data-nf="master">📋 Master-Kontrollliste – Unterlagen vorhanden<br><span style="font-size:12.5px;font-weight:500;color:var(--ink-2)">liegen dort schon vor – kein Hochladen ins CRM nötig</span></button><button type="button" class="nfb klein" data-nf="spaeter" style="border-style:dashed;font-weight:700;color:var(--ink-2)">${(st.pdf||st.sprach)?'Den Rest reiche ich später nach':'Habe ich gerade nicht dabei – später nachreichen'}</button>`);
+      :(mOk?`<button type="button" class="nfb klein${a.upload==='master'?' an':''}" data-nf="master">📋 Master-Kontrollliste – Unterlagen vorhanden<br><span style="font-size:12.5px;font-weight:500;color:var(--ink-2)">Altkunde – liegen dort schon vor, kein Hochladen ins CRM nötig</span></button>`:'')+`<button type="button" class="nfb klein" data-nf="spaeter" style="border-style:dashed;font-weight:700;color:var(--ink-2)">${(st.pdf||st.sprach)?'Den Rest reiche ich später nach':'Habe ich gerade nicht dabei – später nachreichen'}</button>`);
   }else if(k==='ort'){
     const o=terminOrt(d,'AG');
     frage='Ist die Beratung am selben Ort wie die Analyse?';
@@ -8466,6 +8471,7 @@ async function nfAnwenden(fertig){ // Antworten beim Kunden eintragen (immer am 
   if(bgNeu)Z.push('Beratungstermin: '+bgNeu);
   else if(a.bg==='steht')Z.push('Beratungstermin steht: '+(d.datumBG||''));
   else if(a.bg==='nein'){if(!(d.datumBG||'').trim()&&!wvZukunft(d))d.bgOffen={seit:jetzt};Z.push('Beratungstermin noch offen – bleibt als Aufgabe');}
+  if(a.upload==='master'&&!nfMasterDarf(d,N))delete a.upload;
   if(a.upload==='master'&&!d.masterOk){const s0=analyseStand(d);
     if(!(s0.pdf&&s0.sprach)){d.masterOk={von:chatName()||(ME&&ME.name)||'',ts:jetzt};histAdd(d,'Unterlagen laut Master-Kontrollliste vorhanden – nicht ins CRM hochgeladen');Z.push('Analyse & Sprachnachricht: laut Master-Kontrollliste vorhanden');}}
   const st=analyseStand(d);
@@ -8577,6 +8583,7 @@ document.addEventListener('click',async e=>{
   if(k==='upload'){
     const mo=document.getElementById('modal');
     if(mo.__anPending&&mo.__anPending()>0){N.err='Du hast Dateien gewählt, aber noch nicht abgegeben – bitte zuerst „📤 Abgeben" drücken.';return nfZeichnen();}
+    if(v==='master'&&!nfMasterDarf(d,N))return nfZeichnen();
     a.upload=v;return nfWeiter();
   }
   if(k==='ort'){
