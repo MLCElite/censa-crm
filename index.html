@@ -635,13 +635,23 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AC";
+const APP_VERSION="19.12-AD";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
 const __LZ=[];
-function lz(n,x){try{if(__LZ.length<40)__LZ.push({n:String(n),t:Math.round(performance.now()),x:x==null?'':String(x)});}catch(e){}}
+function lz(n,x){try{if(__LZ.length<70)__LZ.push({n:String(n),t:Math.round(performance.now()),x:x==null?'':String(x)});}catch(e){}}
 lz('Seite und Bausteine geladen');
+/* v19.12-AD (Melanies erste Messung 7.12.: Start in 1,9 s – die Wartezeit liegt also woanders): Die Messung sieht jetzt auch,
+   was NACH der ersten Anzeige passiert – wann der Abgleich mit dem Server fertig ist und ob die Seite zwischendurch hängt
+   (Taktgeber alle 250 ms; kommt er deutlich zu spät, war die Seite so lange nicht bedienbar). Läuft 3 Minuten, misst nur. */
+(function(){let l=performance.now(),n=0,weg=false;const iv=setInterval(()=>{try{
+  const j=performance.now(),d=j-l-250;l=j;
+  if(document.visibilityState==='hidden'){weg=true;return;}
+  if(weg){weg=false;return;}
+  if(d>350&&n<25){n++;__LZ.push({n:'Seite hing',t:Math.round(j),x:'so lange nicht bedienbar',h:Math.round(d)});}
+  if(j>180000)clearInterval(iv);
+}catch(e){}},250);})();
 /* v19.12-M (Melanies Screenshot 3.12.): Safari am iPad/iPhone trennt nach einer längeren Pause die Verbindung zum Gerätespeicher
    („Connection to Indexed Database server lost"). Danach kommen keine neuen Daten mehr an und Speichern ist unsicher – es hilft nur neu laden.
    Statt der roten Fehlerzeile: klarer Hinweis mit Knopf; wenn gerade nichts offen ist, lädt das CRM von selbst neu. */
@@ -701,7 +711,8 @@ async function dbPersistMany(list){
 }
 function lzZeilen(){ // Schritte mit „bei Sekunde" und „hat gedauert" + die Bausteine aus dem Internet
   const sek=ms=>(ms/1000).toFixed(1).replace('.',',')+' s',Z=[];let vor=0;
-  __LZ.forEach(m=>{Z.push({n:m.n,x:m.x,bei:sek(m.t),dauer:m.t-vor});vor=m.t;});
+  __LZ.forEach(m=>{if(m.h){Z.push({n:'⚠ '+m.n,x:m.x,bei:sek(m.t),dauer:m.h,h:1});return;} // Hänger: eigene Dauer, die Schritte davor/danach rechnen weiter von Schritt zu Schritt
+    Z.push({n:m.n,x:m.x,bei:sek(m.t),dauer:m.t-vor});vor=m.t;});
   const B=[];
   try{
     const nav=performance.getEntriesByType('navigation')[0];
@@ -716,7 +727,7 @@ function lzZeilen(){ // Schritte mit „bei Sekunde" und „hat gedauert" + die 
 }
 function lzText(){
   const o=lzZeilen(),L=['CENSA CRM v'+APP_VERSION+' · Ladezeit'];
-  o.Z.forEach(z=>L.push(z.bei+'  (+'+o.sek(z.dauer)+')  '+z.n+(z.x?' – '+z.x:'')));
+  o.Z.forEach(z=>L.push(z.bei+'  ('+(z.h?'':'+')+o.sek(z.dauer)+')  '+z.n+(z.x?' – '+z.x:'')));
   if(o.B.length){L.push('Bausteine:');o.B.forEach(b=>L.push('  '+b.n+': '+o.sek(b.d)+(b.c?' (aus dem Gerätespeicher)':'')));}
   try{const c=navigator.connection;L.push('Gerät: '+innerWidth+'×'+innerHeight+(c&&c.effectiveType?' · Netz '+c.effectiveType:'')+(navigator.onLine===false?' · OFFLINE':''));}catch(e){}
   return L.join('\n');
@@ -729,7 +740,7 @@ function lzZeigen(){
     <div style="padding:14px 18px 10px;border-bottom:1px solid var(--line)"><div style="font-size:18px;font-weight:800">⏱ Ladezeit – wo bleiben die Sekunden?</div>
       <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px">Der längste Schritt ist rot. Bitte ein Bildschirmfoto davon schicken.</div></div>
     <div style="padding:10px 18px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;font-size:13.5px;line-height:1.35">
-      ${o.Z.map(z=>`<div style="display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0"><b>${esc(z.n)}</b>${z.x?`<br><span style="color:var(--ink-2);font-size:12.5px">${esc(z.x)}</span>`:''}</span><span style="white-space:nowrap;color:var(--ink-2)">bei ${z.bei}</span><b style="white-space:nowrap;min-width:62px;text-align:right;color:${z.dauer===max&&max>400?'var(--bad)':'var(--ink)'}">+${o.sek(z.dauer)}</b></div>`).join('')}
+      ${o.Z.map(z=>`<div style="display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0"><b>${esc(z.n)}</b>${z.x?`<br><span style="color:var(--ink-2);font-size:12.5px">${esc(z.x)}</span>`:''}</span><span style="white-space:nowrap;color:var(--ink-2)">bei ${z.bei}</span><b style="white-space:nowrap;min-width:62px;text-align:right;color:${(z.dauer===max&&max>400)||z.h?'var(--bad)':'var(--ink)'}">${z.h?'':'+'}${o.sek(z.dauer)}</b></div>`).join('')}
       ${o.B.length?`<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:12px 0 4px">Bausteine aus dem Internet</div>`+o.B.map(b=>`<div style="display:flex;gap:10px;padding:3px 0"><span style="flex:1">${esc(b.n)}</span><span style="color:var(--ink-2)">${b.c?'aus dem Gerätespeicher':''}</span><b style="min-width:62px;text-align:right">${o.sek(b.d)}</b></div>`).join(''):''}
     </div>
     <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px"><button type="button" class="btn" id="lzKop">Text kopieren</button><button type="button" class="btn pri" id="lzZu" style="margin-left:auto">Schließen</button></div></div>`;
@@ -746,7 +757,7 @@ function setDbState(txt,color){const el=document.getElementById('dbState');if(el
 function blitzDb(){return new Promise((res,rej)=>{const r=indexedDB.open('censaBlitz',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function blitzGet(){try{const db=await blitzDb();return await new Promise(res=>{const g=db.transaction('kv').objectStore('kv').get('deals');g.onsuccess=()=>res(g.result||null);g.onerror=()=>res(null);});}catch(e){return null;}}
 let __blitzT=null;
-function blitzSave(){clearTimeout(__blitzT);__blitzT=setTimeout(async()=>{try{const db=await blitzDb();db.transaction('kv','readwrite').objectStore('kv').put(JSON.parse(JSON.stringify(state.deals)),'deals');}catch(e){}},4000);}
+function blitzSave(){clearTimeout(__blitzT);__blitzT=setTimeout(async()=>{try{const db=await blitzDb();const tB=performance.now();db.transaction('kv','readwrite').objectStore('kv').put(JSON.parse(JSON.stringify(state.deals)),'deals');if((window.__lzB=(window.__lzB||0)+1)<=3)lz('Schnellstart fürs nächste Mal gemerkt','hat '+Math.round(performance.now()-tB)+' ms gedauert');}catch(e){}},4000);}
 
 async function ladeStart(col,n){
   try{const c=await col.limit(n).get({source:'cache'});if(c&&!c.empty)return c;}catch(e){}
@@ -9697,6 +9708,11 @@ lsLoad();render();
         try{gpLinkOeffnen();}catch(e){}
         try{bogenEingang();}catch(e){}
       },err=>{setDbState('🟠 Live-Sync unterbrochen – neu laden hilft','var(--warn)');});
+      // v19.12-AD: nur für die Ladezeit-Messung – meldet einmal, wann der Server den Stand bestätigt hat (auch wenn sich nichts geändert hat), und hängt sich dann ab.
+      // Gleiche Abfrage wie oben → die Datenbank führt beide zusammen, es wird nichts doppelt geholt.
+      try{if(!window.__lzProbe){window.__lzProbe=1;let ab=null,zu=false;const fertig=()=>{zu=true;if(ab){try{ab();}catch(e){}}};
+        ab=dealsQ().limit(10000).onSnapshot({includeMetadataChanges:true},sn=>{if(zu)return;if(sn.metadata&&!sn.metadata.fromCache){lz('Abgleich mit dem Server fertig – alles aktuell',sn.size+' Kunden');setTimeout(fertig,0);}},()=>{fertig();});
+        if(zu&&ab){try{ab();}catch(e){}}}}catch(e){}
       unsubTeam=teamCol.limit(200).onSnapshot(snap=>{
         TEAM=snap.docs.map(s=>{const m=Object.assign({},s.data()||{});m.id=s.id;return m;});
         onTeamUpdate();
