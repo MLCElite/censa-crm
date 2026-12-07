@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AL";
+const APP_VERSION="19.12-AM";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -2934,7 +2934,7 @@ function renderSteuerung(){
       const fmtLast=iso=>{if(!iso)return '<span style="color:var(--bad);font-weight:700">noch nie</span>';const dt=new Date(iso);const diff=Math.floor((Date.now()-dt.getTime())/86400000);const s=String(dt.getDate()).padStart(2,'0')+'.'+String(dt.getMonth()+1).padStart(2,'0')+'. '+dt.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});return diff>=3?('<span style="color:var(--bad);font-weight:700">'+s+' (vor '+diff+' Tagen!)</span>'):s;};
       return `<div class="panel"><h3>📊 Aktivität je Mitarbeiter <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— ${STATS_SINCE&&STATS_SINCE>cutoff30?'seit Reset am '+STATS_SINCE.slice(8,10)+'.'+STATS_SINCE.slice(5,7)+'.':'letzte 30 Tage'}: wer schaut in die App, wer telefoniert – deine Basis für Bewertung &amp; Lead-Vergabe</span><button class="mini-btn" id="statReset" style="float:right" title="Alle Login-Aufzeichnungen löschen und alle Zähler ab jetzt neu starten">🧹 Auf 0 setzen</button></h3>
         <div class="tablewrap"><table style="min-width:680px"><thead><tr><th>Name</th><th>Rolle</th><th>Letzter Login</th><th>Aktive Tage</th><th>App geöffnet</th><th>Anrufe</th><th>Termine</th><th>Minuten</th></tr></thead><tbody>
-        ${names.map(n=>{const p=per[n]||{logins:0,days:{},last:''};const c=call[n]||{n:0,term:0,min:0};const mem=TEAM.find(x=>x.name===n);return `<tr style="cursor:default"><td><b>${esc(n)}</b></td><td>${esc(mem?mem.rolle:'—')}</td><td>${fmtLast(p.last)}</td><td class="tnum">${Object.keys(p.days).length}</td><td class="tnum">${p.logins}</td><td class="tnum">${c.n}</td><td class="tnum">${c.term}</td><td class="tnum">${Math.round(c.min)}</td></tr>`;}).join('')}
+        ${names.map(n=>{const p=per[n]||{logins:0,days:{},last:''};const c=call[n]||{n:0,term:0,min:0};const mem=TEAM.find(x=>x.name===n);return `<tr style="cursor:default"><td><b>${esc(n)}</b>${(c.n||telzMonate(n).length)?` <button class="mini-btn" data-telz="${esc(n)}" style="padding:2px 8px;margin-left:4px" title="Zeigt, an welchen Tagen und wie lange telefoniert wurde">☎ Stunden</button>`:''}</td><td>${esc(mem?mem.rolle:'—')}</td><td>${fmtLast(p.last)}</td><td class="tnum">${Object.keys(p.days).length}</td><td class="tnum">${p.logins}</td><td class="tnum">${c.n}</td><td class="tnum">${c.term}</td><td class="tnum">${Math.round(c.min)}</td></tr>`;}).join('')}
         </tbody></table></div></div>`;
     })()}
     ${baumPanel()}
@@ -6880,6 +6880,57 @@ async function renderWoche(){
     el.addEventListener('click',()=>{if(ent.auto)openModal(ent.dealId);else if(ent.gpId&&isAdmin())gpKarte(ent.gpId);});
   });
 }
+
+/* ---------- Telefonzeiten je Person (v19.12-AM) ----------
+   Geschätzt aus den Zeitpunkten der Anrufe, die im CRM geklickt wurden: je Tag die Zeit vom ersten bis zum letzten Anruf,
+   Pausen über 30 Minuten zählen nicht mit. Keine Stoppuhr – was nicht im CRM geklickt wurde, fehlt. */
+const TELZ_PAUSE=30*60000;
+let TELZ=null; // {name,monat:'2026-12'|''}
+function telzTage(name,monat){
+  const T={};
+  state.deals.forEach(d=>(d.calls||[]).forEach(c=>{
+    if(!c||!c.ts||(canonName(c.von||d.telefonist||'')||'?')!==name)return;
+    const t=new Date(c.ts);if(isNaN(t))return;const k=isoLokal(t);if(monat&&k.slice(0,7)!==monat)return;
+    (T[k]=T[k]||[]).push({t:t.getTime(),o:c.outcome||'',dur:parseFloat(c.dur)||0});}));
+  return Object.keys(T).sort().map(k=>{
+    const L=T[k].sort((a,b)=>a.t-b.t);let ms=0,pausen=0;
+    for(let i=1;i<L.length;i++){const g=L[i].t-L[i-1].t;if(g<=TELZ_PAUSE)ms+=g;else pausen++;}
+    const gespr=L.reduce((x,c)=>x+c.dur,0),gew=L.filter(c=>c.o==='angerufen').length,erg=L.length-gew;
+    return {tag:k,von:L[0].t,bis:L[L.length-1].t,min:Math.max(ms/60000,gespr),gespr:gespr,anrufe:Math.max(gew,erg),term:L.filter(c=>c.o==='termin').length,pausen:pausen};
+  });
+}
+function telzMonate(name){const S={};state.deals.forEach(d=>(d.calls||[]).forEach(c=>{if(!c||!c.ts||(canonName(c.von||d.telefonist||'')||'?')!==name)return;const t=new Date(c.ts);if(!isNaN(t))S[isoLokal(t).slice(0,7)]=1;}));return Object.keys(S).sort();}
+function telzStd(min){const h=Math.floor(min/60),m=Math.round(min-h*60);return m===60?(h+1)+' Std.':(h&&!m)?h+' Std.':(h?h+' Std. ':'')+m+' Min.';}
+function telzZeigen(){
+  const alt=document.getElementById('telzOv');if(alt)alt.remove();if(!TELZ)return;
+  const L=telzTage(TELZ.name,TELZ.monat),MO=telzMonate(TELZ.name),i=MO.indexOf(TELZ.monat);
+  const sum=L.reduce((o,x)=>{o.min+=x.min;o.gespr+=x.gespr;o.anrufe+=x.anrufe;o.term+=x.term;return o;},{min:0,gespr:0,anrufe:0,term:0});
+  const uhr=t=>new Date(t).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'});
+  const th='padding:5px 6px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);text-align:right;white-space:nowrap',td='padding:5px 6px;text-align:right;font-size:13px;border-top:1px solid var(--line);white-space:nowrap';
+  const w=document.createElement('div');w.id='telzOv';
+  w.style.cssText='position:fixed;inset:0;z-index:10040;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:10px';
+  w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:640px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="padding:14px 16px 10px;border-bottom:1px solid var(--line)"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:16px;font-weight:800">☎ Telefonzeiten · ${esc(TELZ.name)}</div><button class="btn" data-telzx="zu">Schließen</button></div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn" data-telzx="vor"${TELZ.monat&&i>0?'':' disabled'}>‹</button><b style="min-width:130px;text-align:center">${TELZ.monat?esc(gpMonatName(TELZ.monat)):'Gesamte Zeit'}</b><button class="btn" data-telzx="nach"${TELZ.monat&&i>=0&&i<MO.length-1?'':' disabled'}>›</button><button class="btn${TELZ.monat?'':' pri'}" data-telzx="alles">Gesamte Zeit</button></div>
+      <div id="telzSum" style="margin-top:10px;font-size:14px;line-height:1.5">${L.length?`<b style="font-size:19px">ca. ${telzStd(sum.min)}</b> am Telefon · an ${L.length} Tag${L.length===1?'':'en'}<br><span style="color:var(--ink-2);font-size:13px">${sum.anrufe} Anruf${sum.anrufe===1?'':'e'} · ${sum.term} Termin${sum.term===1?'':'e'}${sum.gespr?' · davon '+telzStd(sum.gespr)+' gemessene Gesprächszeit':''}</span>`:'<span style="color:var(--ink-3)">In diesem Zeitraum sind keine Anrufe im CRM.</span>'}</div></div>
+    <div style="overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 16px 10px">${L.length?`<table style="border-collapse:collapse;width:100%"><tr><th style="${th};text-align:left">Tag</th><th style="${th}">von – bis</th><th style="${th}">am Telefon ca.</th><th style="${th}">Anrufe</th><th style="${th}">Termine</th></tr>${L.slice().reverse().map(x=>`<tr><td style="${td};text-align:left">${esc(WG_TAGE[(new Date(x.tag+'T12:00:00').getDay()+6)%7])} ${esc(x.tag.split('-').reverse().join('.'))}</td><td style="${td}">${uhr(x.von)} – ${uhr(x.bis)}${x.pausen?` <span style="color:var(--ink-3);font-size:11px">(${x.pausen} Pause${x.pausen===1?'':'n'})</span>`:''}</td><td style="${td};font-weight:700">${telzStd(x.min)}</td><td style="${td}">${x.anrufe}</td><td style="${td}">${x.term}</td></tr>`).join('')}</table>`:''}
+      <div style="font-size:12px;color:var(--ink-3);line-height:1.45;margin-top:10px">Geschätzt aus den Anrufen, die im CRM geklickt wurden: je Tag die Zeit vom ersten bis zum letzten Anruf, Pausen über 30 Minuten zählen nicht mit. Keine Stoppuhr – was nicht im CRM geklickt wurde, fehlt, und die Vorbereitung vor dem ersten Anruf ist nicht dabei.</div></div></div>`;
+  document.body.appendChild(w);
+}
+document.addEventListener('click',e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  const o=t.closest('[data-telz]');
+  if(o){if(!isAdmin())return;const MO=telzMonate(o.dataset.telz),jetzt=zielJetztMonat();TELZ={name:o.dataset.telz,monat:MO.indexOf(jetzt)>=0?jetzt:(MO[MO.length-1]||jetzt)};telzZeigen();return;}
+  const ov=document.getElementById('telzOv');if(!ov||!TELZ)return;
+  if(t===ov){TELZ=null;telzZeigen();return;}
+  const x=t.closest('[data-telzx]');if(!x)return;
+  const MO=telzMonate(TELZ.name),i=MO.indexOf(TELZ.monat),was=x.dataset.telzx;
+  if(was==='zu')TELZ=null;
+  else if(was==='alles')TELZ.monat=TELZ.monat?'':(MO[MO.length-1]||zielJetztMonat());
+  else if(was==='vor'&&i>0)TELZ.monat=MO[i-1];
+  else if(was==='nach'&&i>=0&&i<MO.length-1)TELZ.monat=MO[i+1];
+  telzZeigen();
+});
 
 /* ---------- Aktivitäts-Tracking (App-Öffnungen je Mitarbeiter) ---------- */
 let actCol=null, actUnsub=null, ACT=[], __lastAct=0, STATS_SINCE='', metaUnsub=null, buchCol=null, buchUnsub=null, BUCH=[];
