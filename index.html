@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AX";
+const APP_VERSION="19.12-AZ";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -2308,7 +2308,11 @@ async function mergeDeals(ids,baseId){
   const undoEintrag={ts:new Date().toISOString(),von:chatName()||'?',base:sich(base),rest:rest.map(sich)};
   const FILL=['org','telefon','email','geb','strasse','plz','ort','bezirk','branche','telefonist','analyst','berater','datumAG','datumBG','eh','wiedervorlage','briefing','potenzial','umsatz','gewinn','anlage','sachanlage','finanzanlage','finanzJahr','website','maGroesse','quelle'];
   rest.forEach(o=>{
-    FILL.forEach(f=>{if(o[f]&&!base[f])base[f]=o[f];});
+    FILL.forEach(f=>{
+      // v19.12-AY: ein Termin, der beim verbleibenden Kunden schon verschoben/abgesagt wurde, kommt über das Doppel nicht zurück
+      if((f==='datumAG'||f==='datumBG')&&o[f]&&!base[f]&&terminWar(base,f==='datumBG'?'BG':'AG',o[f]))return;
+      if(o[f]&&!base[f])base[f]=o[f];});
+    if((o.terminWeg||[]).length)base.terminWeg=[...new Set([...(base.terminWeg||[]),...o.terminWeg])].slice(-12);
     if(o.notizen&&!(base.notizen||'').includes(o.notizen))base.notizen=((base.notizen?base.notizen+' | ':'')+o.notizen).slice(0,1500);
     base.calls=[...(base.calls||[]),...(o.calls||[])];
     base.hist=[...(base.hist||[]),...(o.hist||[])];
@@ -2332,8 +2336,60 @@ async function mergeDeals(ids,baseId){
   histAdd(base,'🔗 '+rest.length+' Duplikat'+(rest.length>1?'e':'')+' zusammengeführt ('+rest.map(o=>o.name||o.org||o.id).join(', ')+')');
   base.mergeUndo=[...(base.mergeUndo||[]),undoEintrag].slice(-2);
   await dbPersist(base);
+  try{await wocheUmhaengen(rest.map(o=>o.id),base.id);}catch(e){} // v19.12-AY: ✔/↗/✖ aus dem Wochenplan bleiben beim verbleibenden Kunden
   for(const o of rest){state.deals=state.deals.filter(x=>x.id!==o.id);await dbRemove(o.id);}
   return base;
+}
+/* v19.12-AY (Melanies Meldung 08.12., Fall Deix: „zusammengeführt – und der Status war wieder weg"): Der Status eines Termins hängt im
+   Wochenplan am Kunden. Wird der Kunde mit seinem Doppel zusammengeführt, ziehen Status und Vermerke auf den verbleibenden Kunden um. */
+async function wocheUmhaengen(alteIds,neuId){
+  if(MODE!=='db'||!wocheCol||!neuId)return;
+  const san=x=>String(x).replace(/[^0-9A-Za-z_-]/g,'');
+  const listen=wk=>{const A=[];if(WOCHE_WK===wk)A.push(WOCHE);if(WCACHE[wk]&&!A.includes(WCACHE[wk]))A.push(WCACHE[wk]);return A;};
+  const lokal=(id,doc)=>listen(doc.wk).forEach(L=>{const i=L.findIndex(x=>x._id===id),o=Object.assign({_id:id},doc);if(i>=0)L[i]=o;else L.push(o);});
+  for(const alt of alteIds){
+    if(!alt||alt===neuId)continue;
+    let ovs=[],vms=[];
+    try{ovs=(await wocheCol.where('dealId','==',alt).limit(200).get()).docs;}catch(e){}
+    try{vms=(await wocheCol.where('dealRef','==',alt).limit(200).get()).docs;}catch(e){}
+    for(const x of ovs){
+      const o=x.data()||{};if(o.type!=='ov'||!o.status||o.dealId!==alt)continue;
+      const nid='ov'+san(neuId+'_'+o.art+'_'+o.wk);
+      try{
+        const ex=await wocheCol.doc(nid).get();
+        if(ex&&ex.exists&&(ex.data()||{}).status)continue; // der verbleibende Kunde hat für diese Woche schon einen eigenen Status
+        const doc=Object.assign({},o,{dealId:neuId});await wocheCol.doc(nid).set(doc);lokal(nid,doc);
+      }catch(e){}
+    }
+    for(const x of vms){
+      if(((x.data()||{}).dealRef)!==alt)continue;
+      try{await wocheCol.doc(x.id).update({dealRef:neuId});const doc=Object.assign({},x.data(),{dealRef:neuId});lokal(x.id,doc);}catch(e){}
+    }
+  }
+}
+/* v19.12-AY: Wird ein Termin verschoben oder abgesagt, gilt das auch für das Doppel desselben Kunden (gleicher Name, gleiche Uhrzeit) –
+   sonst bleibt beim Doppel der alte Termin stehen und der Status sieht aus wie verschwunden. Das Admin-Gerät führt beide danach zusammen. */
+function zwillingeMit(d,art,alt){
+  const pA=parseTermin(alt);if(!d||!pA)return 0;
+  const feld=art==='BG'?'datumBG':'datumAG',A=art==='BG'?'BG':'AG';
+  const nichtDup=(a,b)=>(a.keinDup||[]).includes(b.id)||(b.keinDup||[]).includes(a.id);
+  const Z=state.deals.filter(x=>{
+    if(x===d||x.status!=='open'||((x.quelle||'')==='Recruiting'&&x.gp)||nichtDup(d,x))return false;
+    const p=parseTermin(x[feld]);if(!p||p.getTime()!==pA.getTime())return false;
+    return [d.name,d.org].some(a=>(a||'').trim()&&[x.name,x.org].some(b=>(b||'').trim()&&kundeGleich(a,b)));
+  });
+  Z.forEach(x=>{
+    terminWegMerken(x,A,x[feld]);x[feld]=(d[feld]||'').trim();
+    if(!x[feld]){
+      if(A==='AG'&&x.stage==='Analysetermin vereinbart')x.stage='In Bearbeitung';
+      if(A==='BG'&&x.stage==='Beratungstermin vereinbart')x.stage='Analyse & Doku';
+    }
+    x.dopZu=d.id;
+    histAdd(x,'👥 Doppel von „'+(d.name||d.org||'—')+'": '+A+' '+alt+(x[feld]?' mit verschoben auf '+x[feld]:' mit abgesagt'));
+    x.upd=new Date().toISOString();
+  });
+  if(Z.length)dbPersistMany(Z);
+  return Z.length;
 }
 /* ---------- v19.11-Z6 (Melanies Meldung 28.11.): Ein Kalender-Termin wurde zu einem eigenen Lead, obwohl es den Kunden schon gab ----------
    kalDoppelLeads() findet solche Leads (Quelle „Google Kalender") samt dem Kunden, zu dem sie gehören.
@@ -2456,6 +2512,9 @@ async function repRestore(baseId,histTs,names){ // legt die weggelöschten Kunde
    • verschiedene Uhrzeiten → Info + Nachfrage an die zuständige Person (Analyst bei AG, Berater bei BG) als Aufgabe;
      nach der Antwort wird mit der richtigen Uhrzeit zusammengeführt. „Zwei verschiedene Kunden" beendet die Nachfrage. */
 function terminDoppel(){
+  /* v19.12-AZ (Melanies Ansage 08.12.): EINFACHE REGEL – steht derselbe Name am selben Tag zu ähnlicher Uhrzeit (höchstens 60 Minuten
+     auseinander) zweimal im System, ist das EIN Kunde. Egal ob AG oder BG, egal bei wem. Das Admin-Gerät führt still zusammen.
+     Nur bei gleichem Namen mit weit auseinanderliegenden Uhrzeiten (gleiche Terminart) wird wie bisher nachgefragt. */
   const h0=new Date();h0.setHours(0,0,0,0);
   const hm=dt=>calPad(dt.getHours())+':'+calPad(dt.getMinutes());
   const TIT=['mag','dr','ing','msc','bsc','mba','herr','frau','dipl','fh','jun','sen','gmbh','kg','og','eu'];
@@ -2465,34 +2524,66 @@ function terminDoppel(){
   const gleichKunde=(a,b)=>(tel9(a)&&tel9(a)===tel9(b))||[a.name,a.org].some(x=>(x||'').trim()&&[b.name,b.org].some(y=>(y||'').trim()&&kundeGleich(x,y)));
   const sicher=(a,b)=>(tel9(a)&&tel9(a)===tel9(b)&&(teil(a.name,b.name)||!toks(a.name).size||!toks(b.name).size))||teil(a.name,b.name)||(!!(a.org||'').trim()&&teil(a.org,b.org)&&(!toks(a.name).size||!toks(b.name).size));
   const nichtDup=(a,b)=>(a.keinDup||[]).includes(b.id)||(b.keinDup||[]).includes(a.id);
-  const out=[];
-  ['AG','BG'].forEach(art=>{
-    const feld=art==='AG'?'datumAG':'datumBG',rolle=art==='AG'?'analyst':'berater';
-    const proTag={};
-    state.deals.forEach(d=>{
-      if(d.status!=='open'||((d.quelle||'')==='Recruiting'&&d.gp))return;
-      const dt=parseTermin(d[feld]);if(!dt||dt<h0)return;
+  const out=[],proTag={};
+  state.deals.forEach(d=>{
+    if(d.status!=='open'||((d.quelle||'')==='Recruiting'&&d.gp))return;
+    [['AG','datumAG'],['BG','datumBG']].forEach(f=>{
+      const dt=parseTermin(d[f[1]]);if(!dt||dt<h0-14*86400000)return; // auch die letzten 14 Tage (nur für das stille Zusammenführen)
       const k=dt.getFullYear()+'-'+calPad(dt.getMonth()+1)+'-'+calPad(dt.getDate());
-      (proTag[k]=proTag[k]||[]).push({d,dt,zeit:hm(dt)});
-    });
-    Object.keys(proTag).forEach(k=>{
-      const L=proTag[k];if(L.length<2)return;
-      const frei=L.slice();
-      while(frei.length){
-        const g=[frei.shift()];
-        for(let i=0;i<g.length;i++)for(let j=frei.length-1;j>=0;j--){if(gleichKunde(g[i].d,frei[j].d)&&!nichtDup(g[i].d,frei[j].d)){g.push(frei[j]);frei.splice(j,1);}}
-        if(g.length<2)continue;
-        g.sort((a,b)=>a.zeit.localeCompare(b.zeit));
-        const zeiten=[...new Set(g.map(x=>x.zeit))];
-        const wer=[...new Set(g.map(x=>(x.d[rolle]||'').trim()).filter(Boolean))];
-        const alleSicher=g.every((x,i)=>g.every((y,j)=>i===j||sicher(x.d,y.d)));
-        const antw=g.map(x=>x.d.dopAntwort).find(a=>a&&a.tag===k&&a.art===art&&zeiten.includes(a.zeit));
-        out.push({key:art+'|'+k+'|'+g.map(x=>x.d.id).sort().join(','),art,feld,rolle,tag:k,items:g,deals:g.map(x=>x.d),zeiten,wer,
-          name:g[0].d.name||g[0].d.org||'Kunde',auto:zeiten.length===1&&alleSicher&&wer.length<=1,antw:antw||null});
-      }
+      (proTag[k]=proTag[k]||[]).push({d,dt,zeit:hm(dt),art:f[0]});
     });
   });
+  Object.keys(proTag).forEach(k=>{
+    const L=proTag[k];if(L.length<2)return;
+    const frei=L.slice();
+    while(frei.length){
+      const g=[frei.shift()];
+      for(let i=0;i<g.length;i++)for(let j=frei.length-1;j>=0;j--){
+        const y=frei[j];
+        if(y.d===g[i].d){if(g.length>1){g.push(y);frei.splice(j,1);}continue;} // zweiter Termin desselben Kunden am selben Tag gehört zur Gruppe
+        if(gleichKunde(g[i].d,y.d)&&!nichtDup(g[i].d,y.d)){g.push(y);frei.splice(j,1);}
+      }
+      const deals=[...new Set(g.map(x=>x.d))];
+      if(deals.length<2)continue;
+      g.sort((a,b)=>a.zeit.localeCompare(b.zeit));
+      const arts=[...new Set(g.map(x=>x.art))],art=arts.length===1?arts[0]:'AG',feld=art==='AG'?'datumAG':'datumBG',rolle=art==='AG'?'analyst':'berater';
+      const zeiten=[...new Set(g.map(x=>x.zeit))];
+      const wer=[...new Set(g.map(x=>(x.d[x.art==='AG'?'analyst':'berater']||'').trim()).filter(Boolean))];
+      const alleSicher=deals.every((x,i)=>deals.every((y,j)=>i===j||sicher(x,y)));
+      const nah=Math.max(...g.map(x=>x.dt.getTime()))-Math.min(...g.map(x=>x.dt.getTime()))<=3600000;
+      const antw=arts.length===1?g.map(x=>x.d.dopAntwort).find(a=>a&&a.tag===k&&a.art===art&&zeiten.includes(a.zeit)):null;
+      const auto=nah&&alleSicher;
+      if(!auto&&arts.length>1)continue;            // AG und BG weit auseinander: zwei Termine, keine Nachfrage
+      if(g[0].dt<h0&&!auto&&!antw)continue;        // vergangene Termine: nur still zusammenführen, nicht mehr nachfragen
+      out.push({key:(arts.length===1?art:'X')+'|'+k+'|'+deals.map(x=>x.id).sort().join(','),art,feld,rolle,tag:k,items:g,deals,zeiten,wer,quer:arts.length>1,
+        name:g[0].d.name||g[0].d.org||'Kunde',auto,antw:antw||null});
+    }
+  });
   return out;
+}
+async function doppelStill(c){ // stilles Zusammenführen: es gelten Termine und Phase des Kunden, der bleibt (der mit mehr Inhalt)
+  const vor={};c.deals.forEach(d=>{vor[d.id]={ag:d.datumAG||'',bg:d.datumBG||'',stage:d.stage};});
+  const namen=c.deals.map(d=>d.name||d.org||'—');
+  // es bleibt der Kunde aus dem CRM (nicht der nur aus dem Kalender angelegte); bei mehreren der mit mehr Verlauf
+  const crm=c.deals.filter(d=>(d.quelle||'')!=='Google Kalender').sort((a,b)=>((b.calls||[]).length+(b.hist||[]).length)-((a.calls||[]).length+(a.hist||[]).length));
+  const base=await mergeDeals(c.deals.map(d=>d.id),crm.length&&crm.length<c.deals.length?crm[0].id:undefined);
+  if(!base)return null;
+  { // der vollständigere Name bleibt („Deix" + „Deix Manfred" → „Deix Manfred")
+    const bt=kdTokens(base.name||'');
+    const voll=namen.filter(x=>{const t=kdTokens(x);return t.length>bt.length&&bt.every(w=>t.includes(w));}).sort((a,b)=>kdTokens(b).length-kdTokens(a).length)[0];
+    if(voll&&bt.length)base.name=voll;
+  }
+  const v=vor[base.id],amTag=x=>{const p=parseTermin(x);return !!p&&(p.getFullYear()+'-'+calPad(p.getMonth()+1)+'-'+calPad(p.getDate()))===c.tag;};
+  if(v&&(amTag(v.ag)||amTag(v.bg))){ // an diesem Tag zählt nur, was beim verbleibenden Kunden stand – über das Doppel kommt kein zweiter Termin dazu
+    let ch=false;
+    if(amTag(base.datumAG)&&base.datumAG!==v.ag){base.datumAG=v.ag;ch=true;}
+    if(amTag(base.datumBG)&&base.datumBG!==v.bg){base.datumBG=v.bg;ch=true;}
+    if(ch)base.stage=v.stage;
+  }
+  delete base.dopAntwort;delete base.dopGefragt;
+  histAdd(base,'👥 Doppelt angelegt (gleicher Name, selber Tag, ähnliche Uhrzeit) – zu EINEM Kunden zusammengeführt: '+namen.join(' + '));
+  await dbPersist(base);
+  return base;
 }
 function doppelText(c){const t=c.tag.split('-');return (c.art==='AG'?'Analysetermin':'Beratungstermin')+' am '+t[2]+'.'+t[1]+'. – '+c.items.map(x=>x.zeit+' Uhr („'+(x.d.name||x.d.org||'—')+'"'+((x.d.telefonist||'').trim()?', angelegt über '+x.d.telefonist:'')+')').join(' und ');}
 function doppelAufgaben(){ // Nachfragen für die angemeldete Person (Admin sieht alle)
@@ -2519,8 +2610,8 @@ async function doppelCheck(force){ // Automatik – läuft nur am Admin-Gerät (
     let geaendert=false;
     for(const c of terminDoppel()){
       if(c.auto){
-        const b=await doppelZusammen(c,c.zeiten[0],'gleiche Uhrzeit, automatisch');
-        if(b){geaendert=true;chatSys('🔗 Doppelter Termin: „'+c.name+'" stand am '+c.tag.split('-').reverse().slice(0,2).join('.')+'. zweimal mit derselben Uhrzeit ('+c.zeiten[0]+') im System – zu EINEM Kunden zusammengeführt. Rückgängig: CEO → Duplikat-Check.',b);}
+        const b=await doppelStill(c);
+        if(b){geaendert=true;chatSys('🔗 Doppelter Termin: „'+c.name+'" stand am '+c.tag.split('-').reverse().slice(0,2).join('.')+'. zweimal im System ('+c.zeiten.join(' / ')+') – zu EINEM Kunden zusammengeführt. Rückgängig: Kunde öffnen → ↩.',b);}
       }else if(c.antw){
         const b=await doppelZusammen(c,c.antw.zeit,'Antwort von '+(c.antw.von||'?'));
         if(b){geaendert=true;chatSys('🔗 Doppelter Termin geklärt: Bei „'+c.name+'" stimmt laut '+(c.antw.von||'?')+' '+c.antw.zeit+' Uhr – zu EINEM Kunden zusammengeführt.',b);}
@@ -2532,6 +2623,17 @@ async function doppelCheck(force){ // Automatik – läuft nur am Admin-Gerät (
         await dbPersistMany(c.deals);
       }
     }
+    // v19.12-AY: Termin wurde bei einem Kunden verschoben/abgesagt und beim Doppel mitgezogen (zwillingeMit) → jetzt zu EINEM Kunden machen
+    try{vermerkZwillinge();}catch(e){}
+    for(const z of state.deals.filter(x=>x.dopZu)){
+      const base=state.deals.find(x=>x.id===z.dopZu&&x!==z);
+      if(!base||!state.deals.includes(z)||(base.keinDup||[]).includes(z.id)||(z.keinDup||[]).includes(base.id)
+        ||![base.name,base.org].some(a=>(a||'').trim()&&[z.name,z.org].some(b2=>(b2||'').trim()&&kundeGleich(a,b2)))){delete z.dopZu;continue;}
+      const zn=z.name||z.org||'—';delete z.dopZu;
+      const b=await mergeDeals([base.id,z.id],base.id);
+      if(b){geaendert=true;histAdd(b,'👥 Doppel „'+zn+'" (derselbe Termin) zusammengeführt');await dbPersist(b);
+        chatSys('🔗 „'+zn+'" war doppelt angelegt (derselbe Termin) – zu EINEM Kunden zusammengeführt. Rückgängig: Kunde öffnen → ↩.',b);}
+    }
     for(const c of kalDoppelLeads()){ // v19.11-Z6: Kalender-Notiz wurde zu einem eigenen Lead → zurück zum Kunden
       if(c.wg||!(c.info||c.zeitGleich)||c.bearbeitet)continue;
       const kn=c.k.name||'',wer=(c.k.berater||c.k.analyst||'').trim();
@@ -2541,6 +2643,22 @@ async function doppelCheck(force){ // Automatik – läuft nur am Admin-Gerät (
     if(geaendert){render();try{updateTodoBadge();}catch(e){}}
   }catch(e){}
   __dopBusy=false;
+}
+function vermerkZwillinge(){ // ältere Fälle: im Wochenplan steht „verschoben/abgesagt" für einen Kunden, sein Doppel hat aber noch den alten Termin
+  let n=0;
+  [0,1,-1].forEach(off=>{
+    const s=wkStart(off),wk=wkKeyOf(s);
+    wocheDaten(wk).forEach(e=>{
+      if(e.type==='ov'||!e.dealRef||!(e.status==='moved'||e.status==='cancelled')||!e.zeit)return;
+      const d=state.deals.find(x=>x.id===e.dealRef);if(!d)return;
+      const hm=String(e.zeit).split(':').map(Number);if(isNaN(hm[0]))return;
+      const dt=new Date(s.getFullYear(),s.getMonth(),s.getDate()+(+e.tag||0),hm[0],hm[1]||0);
+      const ts=calPad(dt.getDate())+'.'+calPad(dt.getMonth()+1)+'.'+dt.getFullYear()+' '+calPad(dt.getHours())+':'+calPad(dt.getMinutes());
+      const p=parseTermin(e.art==='BG'?d.datumBG:d.datumAG);if(p&&p.getTime()===dt.getTime())return; // der Kunde selbst steht (wieder) auf diesem Termin
+      n+=zwillingeMit(d,e.art,ts);
+    });
+  });
+  return n;
 }
 async function doppelAntwort(key,zeit){ // Klick im Aufgaben-Fenster
   const c=terminDoppel().find(x=>x.key===key);if(!c){toast('Schon erledigt');return;}
@@ -2787,6 +2905,26 @@ function tagesTermine(off){
       out.push({q:'verlauf',d,art,role:art==='BG'?'berater':'analyst',zeit:hm(dt),kunde:d.name||d.org||'—',wer:((art==='AG'?d.analyst:d.berater)||'').trim(),mgt:'',status:grund,rec:true,ent:null});
     });
   });
+  { // v19.12-AZ: einfache Regel – je Person steht derselbe Name zu ähnlicher Uhrzeit nur einmal in der Liste
+    const mn=z=>{const p=String(z||'').split(':').map(Number);return isNaN(p[0])?null:p[0]*60+(p[1]||0);};
+    const nm=o=>o.d?[o.d.name,o.d.org].filter(x=>(x||'').trim()):[String(o.kunde||'').split(' → ')[0].split(' · ')[0]].filter(x=>(x||'').trim());
+    const rg=o=>(o.q==='plan'&&!o.rec&&GP_ART[o.art])?5:(o.q==='deal'?4:(o.rec||o.q==='verlauf'?3:2));
+    const fin=[];
+    out.forEach(o=>{
+      const i=fin.findIndex(k=>{
+        if(o.d&&k.d&&o.d===k.d)return false;
+        const a=mn(k.zeit),b2=mn(o.zeit);if(a==null||b2==null||Math.abs(a-b2)>60)return false;
+        if(k.wer&&o.wer&&!nameEq(k.wer,o.wer))return false;
+        return nm(k).some(x=>nm(o).some(y=>kundeGleich(x,y)));
+      });
+      if(i<0){fin.push(o);return;}
+      let win=fin[i],los=o;
+      if(rg(o)>rg(win)||(rg(o)===rg(win)&&!win.status&&o.status)){los=win;win=o;fin[i]=o;}
+      if(!win.status&&los.status&&win.art===los.art)win.status=los.status;
+      if(!win.wer&&los.wer)win.wer=los.wer;
+    });
+    out.length=0;fin.forEach(o=>out.push(o));
+  }
   out.forEach(o=>{o.folge=ttFolge(o,T);});
   try{const DP=terminDoppel();out.forEach(o=>{if(o.q!=='deal'||!o.d)return;const c=DP.find(x=>x.art===o.art&&x.deals.includes(o.d));if(!c)return;
     o.folge={txt:'👥 doppelt ('+c.zeiten.join(' / ')+') – '+(c.auto?'wird zusammengeführt':c.antw?('laut '+c.antw.von+' stimmt '+c.antw.zeit):('Nachfrage läuft bei '+(c.wer.join(', ')||'dir')))+(o.folge.txt&&o.folge.lvl!==''?' · '+o.folge.txt:''),lvl:'warn'};});}catch(e){}
@@ -3926,13 +4064,43 @@ function wDedupe(list){ // derselbe Termin aus Lead UND Google-Kalender (oder zw
       // (2) derselbe Termin steht zweimal im Kalender (z. B. eigener Eintrag + Einladung)
       if(e.gcal&&out.some(o=>o.gcal&&o.tag===e.tag&&o.zeit===e.zeit&&kundeGleich(o.kunde,e.kunde)))return;
     }else if(e.auto&&!e.mgt&&!e.mitschau){
+      // (3a) v19.12-AY: derselbe Termin ist beim Doppel dieses Kunden schon als verschoben/abgesagt vermerkt → nicht noch einmal als offener Termin zeigen
+      if(VM.some(v=>v.tag===e.tag&&v.art===e.art&&v.zeit===e.zeit&&v.dealRef!==e.dealId&&(()=>{const d2=state.deals.find(x=>x.id===v.dealRef);
+        return !!d2&&[d2.name,d2.org].some(a=>(a||'').trim()&&namen(e).some(b2=>kundeGleich(a,b2)));})()))return;
       // (3) zwei Leads für denselben Kunden (Doppel-Lead) mit identischem Termin
       const zw=out.find(o=>o.auto&&!o.mgt&&!o.mitschau&&o.dealId!==e.dealId&&o.art===e.art&&o.tag===e.tag&&o.zeit===e.zeit&&namen(o).some(n=>namen(e).some(n2=>kundeGleich(n,n2)||kdGemeinsam(n,n2)>0)));
-      if(zw){zw.doppelId=e.dealId;return;} // der zweite Lead wird nicht gezeigt; die Führungskraft bekommt beim ersten den Knopf „zusammenführen"
+      if(zw){zw.doppelId=e.dealId;
+        if(!zw.status&&e.status){zw.status=e.status;zw.statusVon=e._ovId;} // v19.12-AY: der Status hängt am Termin – egal, bei welchem der beiden er eingetragen wurde
+        return;} // der zweite Lead wird nicht gezeigt; die Führungskraft bekommt beim ersten den Knopf „zusammenführen"
     }
     out.push(e);
   });
-  return out;
+  /* (4) v19.12-AZ (Melanies Ansage 08.12.) – EINFACHE REGEL für jeden Wochenplan: derselbe Name am selben Tag zu ähnlicher Uhrzeit
+     (höchstens 60 Min auseinander) steht nur EINMAL da. Egal ob AG, BG oder EG, egal ob aus dem Kunden oder aus dem Kalender.
+     Es bleibt: ein ausdrückliches EG/KG/TG/SP aus dem Kalender, sonst der Termin aus dem Kunden, sonst der erste Kalender-Eintrag.
+     Ein schon eingetragener Status (✔ ↗ ✖) geht dabei nie verloren. */
+  const kern=e=>{
+    if(e.auto||e.dealRef){const d=state.deals.find(x=>x.id===(e.dealId||e.dealRef));if(d)return [d.name,d.org].filter(x=>(x||'').trim());}
+    const k=String(e.kunde||'').split(' → ')[0].split(' · ')[0],kn=kalName(k);
+    return [k,kn].filter(x=>(x||'').trim());
+  };
+  const rang=e=>(!e.auto&&!e.dealRef&&GP_ART[e.art])?5:((e.auto||e.dealRef)?4:(e.art==='PRIVAT'?1:(e.art==='INFO'?2:3)));
+  const selberKunde=(a,b)=>{const x=a.dealId||a.dealRef,y=b.dealId||b.dealRef;return !!x&&x===y;};
+  const fin=[];
+  out.forEach(e=>{
+    if(e.mitschau){fin.push(e);return;}
+    const i=fin.findIndex(k=>{
+      if(k.mitschau||k.tag!==e.tag||!zeitNah(k,e)||selberKunde(k,e))return false;
+      if(k.art==='PRIVAT'||e.art==='PRIVAT')return k.art===e.art&&k.zeit===e.zeit&&String(k.kunde||'').trim()===String(e.kunde||'').trim();
+      const A=kern(k),B=kern(e);return A.some(x=>B.some(y=>kundeGleich(x,y)));
+    });
+    if(i<0){fin.push(e);return;}
+    let win=fin[i],los=e;
+    if(rang(e)>rang(win)||(rang(e)===rang(win)&&!win.status&&e.status)){los=win;win=e;fin[i]=e;}
+    if(!win.status&&los.status&&win.art===los.art){win.status=los.status;win.statusVon=los.auto?los._ovId:los._id;}
+    if(win.auto&&los.auto&&win.dealId!==los.dealId&&!win.doppelId)win.doppelId=los.dealId;
+  });
+  return fin;
 }
 const wStIc=s=>s==='done'?'✔':s==='moved'?'↗':s==='cancelled'?'✖':'○';
 async function wSetStatus(ent,wk,next){
@@ -3950,6 +4118,10 @@ async function wSetStatus(ent,wk,next){
     try{await wocheCol.doc(ent._id).update({status:next});}catch(e){toast('Speichern fehlgeschlagen');return;}
     const i=WOCHE.findIndex(x=>x._id===ent._id);
     if(i>=0)WOCHE[i].status=next;
+    if(ent.statusVon&&ent.statusVon!==ent._id){ // v19.12-AZ: der Status stand am Doppel-Eintrag desselben Termins → dort mitführen
+      try{await wocheCol.doc(ent.statusVon).update({status:next});}catch(e){}
+      const j=WOCHE.findIndex(x=>x._id===ent.statusVon);if(j>=0)WOCHE[j].status=next;
+    }
     if(next==='done'&&ent.art==='AG'&&ent.leadId){const dn=state.deals.find(x=>x.id===ent.leadId&&x.status==='open');if(dn&&!nfSchon(dn)&&(dn.datumAG||'').trim())nachFragen(dn.id,{statt:'ja'});} // v19.12-P
     // v19.11-Y: Termin steht nur als Kalender-Eintrag im Plan (der Kunde im CRM hat ein anderes oder kein Datum) → trotzdem nach dem neuen Termin fragen
     if((next==='moved'||next==='cancelled')&&(ent.art==='AG'||ent.art==='BG')&&!/→ neu|neuer Termin offen/.test(ent.kunde||'')){
@@ -3964,6 +4136,7 @@ async function wSetStatus(ent,wk,next){
         const antw=await terminDialog({titel:(an?'Analysetermin':'Beratungstermin')+' '+grund,text:(d.name||d.org||'Kunde')+'. Gibt es schon einen neuen Termin? Wenn nicht, bleibt das als Aufgabe stehen, bis einer eingetragen ist.',mail:d.email});
         if(antw){if(!antw.senden)window.__kalOhneKunde=d.id;const r=terminSetzen(d,ent.art,antw.txt,'Wochenplan, '+grund);window.__kalOhneKunde=null;if(r)toast('📅 Neuer Termin eingetragen: '+r);}
         else{const r=terminAbsage(d,ent.art,alt,grund,'');toast('Als Aufgabe eingetragen – '+(r.wer||r.rl)+' bleibt dran, bis ein neuer Termin steht');}
+        try{zwillingeMit(d,ent.art,ets||alt);if(alt&&alt!==ets)zwillingeMit(d,ent.art,alt);}catch(e){} // v19.12-AY: das Doppel desselben Kunden zieht mit
         render();try{updateTodoBadge();}catch(e){}
       }else toast('Für „'+(ent.kunde||'')+'" gibt es noch keinen Kunden im CRM – zuerst im Wochenplan als Lead anlegen, dann kann der neue Termin verschickt werden');
     }
@@ -8750,6 +8923,7 @@ async function wTerminNachfrage(ent,wk,next){ // direkt nach dem Klick im Wochen
       const r=terminAbsage(d,ent.art,alt,grund,'');
       toast('Als Aufgabe eingetragen – '+(r.wer||r.rl)+' bleibt dran, bis ein neuer Termin steht');
     }
+    try{zwillingeMit(d,ent.art,alt);}catch(e){} // v19.12-AY: das Doppel desselben Kunden zieht mit
     render();updateTodoBadge();return;
   }
   if(next==='done'&&an){ // Analyse hat stattgefunden → Phase nachziehen, dann die Fragen nach der Analyse (v19.12-P)
