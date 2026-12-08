@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AV";
+const APP_VERSION="19.12-AW";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -3868,10 +3868,10 @@ document.addEventListener('click',async e=>{
   if(p&&__mgt.mit){p.disabled=true;if(await mgtSpeichern(__mgt.c,__mgt.mit,+p.dataset.mgtp||0))fertig();else p.disabled=false;}
 },true);
 
-function keinKundeListe(){return isAdmin()?state.deals.filter(kalKeinKunde):[];}
+function keinKundeListe(){try{kalGpUmbau();}catch(e){}return isAdmin()?state.deals.filter(d=>kalKeinKunde(d)&&!kalGpFall(d)):[];} // EG/KG/TG/SP wandern von selbst in die GP-Liste
 function keinKundeTodoHtml(){
   const L=keinKundeListe();if(!L.length)return '';
-  return `<div class="ehgt" style="margin-top:14px">🧹 Kein Kunde: <span style="color:var(--bad)">${L.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— kam aus dem Kalender und wurde früher als Analyse angelegt, ist aber eine Info, eine Feier oder ein EG/KG/TG/SP. Zählt nicht mehr mit.</span></div>${L.slice(0,15).map(d=>`<div class="ehrow" style="flex-wrap:wrap"><span class="nm" style="white-space:normal"><b>${esc(d.name||'—')}</b>${(d.datumAG||'').trim()?` <span style="color:var(--ink-3)">· ${esc(d.datumAG)}${d.analyst?' · '+esc(d.analyst):''}</span>`:''}</span><button class="mini-btn" data-kkx="del|${esc(d.id)}" style="border-color:var(--bad);color:var(--bad);font-weight:800">🗑 Löschen</button><button class="mini-btn" data-kkx="ok|${esc(d.id)}">Ist doch ein Kunde</button></div>`).join('')}`;
+  return `<div class="ehgt" style="margin-top:14px">🧹 Kein Kunde: <span style="color:var(--bad)">${L.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— eine Feier oder Info aus dem Kalender, die früher als Analyse angelegt wurde. Zählt nicht mehr mit.</span></div>${L.slice(0,15).map(d=>`<div class="ehrow" style="flex-wrap:wrap"><span class="nm" style="white-space:normal"><b>${esc(d.name||'—')}</b>${GP_ART[gcalArt(d.name||'').art]||GP_ART[d.kalGpArt]?' <span style="color:var(--warn)">· kein Analyse-Termin laut Kalender, hat aber schon Kundendaten – bitte ansehen</span>':''}${(d.datumAG||'').trim()?` <span style="color:var(--ink-3)">· ${esc(d.datumAG)}${d.analyst?' · '+esc(d.analyst):''}</span>`:''}</span><button class="mini-btn" data-kkx="del|${esc(d.id)}" style="border-color:var(--bad);color:var(--bad);font-weight:800">🗑 Löschen</button><button class="mini-btn" data-kkx="ok|${esc(d.id)}">Ist doch ein Kunde</button></div>`).join('')}`;
 }
 document.addEventListener('click',async e=>{
   const b=e.target&&e.target.closest?e.target.closest('[data-kkx]'):null;if(!b)return;
@@ -4924,9 +4924,51 @@ function kalEvent(s){return KAL_EVENT.test(String(s||''));}
    angelegt wurde, der in Wahrheit eine Feier/Info oder ein EG/KG/TG/SP ist, zählt nirgends als Analyse. */
 function kalKeinKunde(d){
   if(!d||(d.quelle||'')!=='Google Kalender'||d.istKunde)return false;
-  if(d.kalKein)return true;
+  if(d.kalKein||GP_ART[d.kalGpArt])return true;
   const n=d.name||'';if(kalEvent(n))return true;
   return !!GP_ART[gcalArt(n).art];
+}
+/* v19.12-AW (Melanies Meldung 08.12.: „Warum steht Simoner Marco unter Kein Kunde, wenn offensichtlich EG dabeisteht?"):
+   EG/KG/TG/SP ist ein Kontakt für die GP-Liste. Ein Eintrag, der früher fälschlich als Kunde (Analyse) aus dem Kalender angelegt wurde,
+   wird deshalb von selbst zum GP-Kontakt – er steht NICHT unter „Kein Kunde" und muss nicht gelöscht werden. */
+function kalGpFall(d){
+  if(!d||(d.quelle||'')!=='Google Kalender'||d.istKunde)return '';
+  if((d.datumBG||'').trim()||(d.bgDone||[]).length||STAGES.indexOf(d.stage)>2||d.status==='won')return ''; // daran wurde schon als Kunde gearbeitet → nichts von selbst
+  const a=gcalArt(d.name||'').art;
+  return GP_ART[a]?a:(GP_ART[d.kalGpArt]?d.kalGpArt:'');
+}
+let __kalGpT=0,__kalGpLauf=false;
+async function kalGpUmbau(){
+  if(__kalGpLauf||MODE!=='db'||!isAdmin()||!state.deals.length||Date.now()-__kalGpT<60000)return 0;
+  __kalGpT=Date.now();
+  const F=state.deals.filter(d=>kalGpFall(d));if(!F.length)return 0;
+  __kalGpLauf=true;let n=0;
+  try{
+    for(const d of F){
+      const art=kalGpFall(d);if(!art||!state.deals.includes(d))continue;
+      const pa=gcalArt(d.name||''),alt=d.name||'';
+      const name=(GP_ART[pa.art]?(kalName(pa.rest)||pa.rest):alt).trim();if(name.length<2)continue;
+      const ts=(d.datumAG||'').trim(),wer=(d.analyst||d.gpVon||'').trim();
+      const termin=g=>{if(!ts)return;g.gpTermine=g.gpTermine||[];
+        if(!g.gpTermine.some(x=>(d.gcalId&&x.ev===d.gcalId)||(x.art===art&&x.ts===ts)))g.gpTermine.push({art,ts,von:wer,ev:d.gcalId||'',ort:String(d.ortAG||'').slice(0,120)});};
+      const schon=state.deals.find(x=>x!==d&&x.gp&&[x.name,x.org].some(v=>(v||'').trim()&&kundeGleich(v,name)));
+      if(ts)terminWegMerken(d,'AG',ts);
+      d.datumAG='';d.stage='Neuer Lead';delete d.kalKein;delete d.kalGpArt;
+      if(schon){ // der Kontakt steht schon in der GP-Liste → der alte Kunden-Eintrag geht darin auf (rückgängig über ↩ im Kontakt)
+        termin(schon);d.analyst='';d.quelle='';
+        await mergeDeals([schon.id,d.id],schon.id);
+      }else{
+        termin(d);d.name=name;d.gp=true;d.gpKal=true;d.gpArt=d.gpArt||art;d.gpVon=d.gpVon||wer;d.quelle='Recruiting';d.analyst='';
+        if(!(d.branche||'').trim())d.branche=GP_ART[art];
+        histAdd(d,'👥 War aus dem Kalender als Analyse angelegt („'+alt.slice(0,60)+'") – ist ein '+GP_ART[art]+': in die GP-Liste übernommen'+(ts?' (Termin '+ts+')':''));
+        d.upd=new Date().toISOString();await dbPersistMany([d]);
+      }
+      n++;
+    }
+  }catch(e){}
+  __kalGpLauf=false;__gpNC.t=0;
+  if(n){try{markDirty('pipeline');markDirty('liste');markDirty('steuerung');if(activeTab()==='woche')renderWoche();updateTodoBadge();}catch(e){}}
+  return n;
 }
 const kalKz=x=>{x=String(x||'').toUpperCase();return /^(AG|BG|EG)T$/.test(x)?x.slice(0,2):x;}; // „AGT", „BGT", „EGT" = AG, BG, EG
 function gcalArt(title){
@@ -5196,6 +5238,7 @@ async function kalTitelReparatur(){
 }
 async function gcalAuto(sofort){
   try{kalTitelReparatur();}catch(e){}
+  try{kalGpUmbau();}catch(e){}
   if(!GCAL_CLIENT_ID||MODE!=='db'||!wocheCol||!ME||__gcalAutoLauf)return;
   if(!gcalVerbunden())return; // abgelaufen → der nächste Tipp verlängert still (siehe unten)
   if(!sofort&&(document.hidden||Date.now()-__gcalAutoT<9*60000))return;
@@ -5383,6 +5426,7 @@ async function gcalLeadImport(tok,person){
     if(GP_ART[art]){ // v19.12-B: Einstellungsgespräch, Kooperation, Tippgeber, Sponsoring → GP-Liste statt Kunden-Lead
       const rg=gpAusTermin(person,art,kunde,new Date(ev.start.dateTime),ev.id,(ev.location||'').trim());
       if(rg&&rg.d&&rg.d===zurueck&&zurueck.kalKein){delete zurueck.kalKein;zurueck.quelle='Recruiting';} // derselbe Eintrag ist jetzt der GP-Kontakt – kein Kunde
+      else if(zurueck&&zurueck.kalKein){delete zurueck.kalKein;zurueck.kalGpArt=art;} // v19.12-AW: geht im GP-Kontakt auf (kalGpUmbau)
       if(rg&&!rg.gleich){if(rg.neu){state.deals.push(rg.d);gpNeu.push(rg.d);}else if(!upd.includes(rg.d)&&!gpNeu.includes(rg.d))upd.push(rg.d);}
       if(rg&&rg.d&&art==='EG')gpLinks.push({ev,d:rg.d});
       return;
