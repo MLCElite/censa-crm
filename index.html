@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BA";
+const APP_VERSION="19.12-BB";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -2882,7 +2882,7 @@ function tagesTermine(off){
     }
     let art=e.art||'EG',kunde=e.kunde||'';
     if(e.gcal&&art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.suffix||GP_ART[pa.art]){art=pa.art;kunde=pa.rest||kunde;}}
-    else if(e.gcal&&(art==='AG'||art==='BG')){const pa=gcalArt(kunde);if(pa.wort){art=pa.art;kunde=pa.rest||kunde;}}
+    else if(e.gcal&&(art==='AG'||art==='BG')){const pa=gcalArt(kunde);if(pa.wort||pa.art==='MGT'){art=pa.art;kunde=pa.rest||kunde;}}
     if(art==='PRIVAT')return;
     if(e.gcal&&(art==='AG'||art==='BG')&&kalGespraech(kunde,e.name))return; // Wochengespräch – kein Kundentermin
     if(e.gcal&&kalInfo(kunde))return; // reine Notiz im Kalender („BG follow up Balint") – kein Termin, der stattfindet
@@ -3704,7 +3704,7 @@ function openTodo(force){
         else if(ohneTermin||(!kd&&ag&&!e.auto&&!e.gpId)){const i=window.__tdEnt.push({e:e,off:off})-1;knopf=`<button class="mini-btn" data-tdw="${i}" style="${BR}" title="${kd?'Trägt diesen Termin beim Kunden ein':'Legt den Kunden mit diesem Analysetermin an'} – danach kommen die Fragen">${kd?'🔗 Termin eintragen':'＋ Kunde anlegen'}</button>`;}
         else if(kd)knopf=`<button class="mini-btn" data-tdl="${esc(kid)}">Kunde</button>`;
         else if(e.gpId&&isAdmin())knopf=`<button class="mini-btn" data-gpkauf="${esc(e.gpId)}" style="${BR}">👥 GP-Karte</button>`;
-        return `<div class="ehrow"><span class="wart" style="background:${WARTC[e.art]||'var(--ink-3)'}">${esc(e.art)}</span><b>${esc(e.zeit||'—')}</b><span class="nm"${kd?` data-tdl="${esc(kid)}" style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px" title="Antippen öffnet den Kunden"`:''}>${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${knopf}</div>`;};
+        return `<div class="ehrow"><span class="wart" style="background:${WARTC[wArtZ(e)]||'var(--ink-3)'}">${esc(wArtZ(e))}</span><b>${esc(e.zeit||'—')}</b><span class="nm"${kd?` data-tdl="${esc(kid)}" style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px" title="Antippen öffnet den Kunden"`:''}>${esc(e.kunde)}${e.ort?` <span style="color:var(--ink-3);font-weight:500">· ${esc(e.ort)}</span>`:''}</span>${knopf}</div>`;};
       const morgen=termineAm(1);
       return (heute.length?`<div class="ehgt" style="margin-top:14px">📅 Deine Termine heute</div>${heute.map(e=>zeile(e,0)).join('')}`:'')
         +(morgen.length?`<div class="ehgt" style="margin-top:14px">📅 Morgen</div>${morgen.map(e=>zeile(e,1)).join('')}`:'');})()}
@@ -3750,7 +3750,7 @@ function openTodo(force){
 /* ---------- Wochenplan: persönlich (auto + manuell) und Team (IVP-Format) ---------- */
 let wocheCol=null, WOCHE=[], WOCHE_WK='', __wOff=0, __wPerson='', __wTeam=false;
 const WDAYS=['Mo','Di','Mi','Do','Fr','Sa','So'];
-const WARTC={AG:'var(--firma)',BG:'var(--good)',MGT:'var(--warn)',EG:'#3A3FB0',KG:'#0E7490',TG:'#8E5BC0',PRIVAT:'#6b7280',INFO:'#64748b',WG:'#7c3aed',SP:'#BE185D'};
+const WARTC={AG:'var(--firma)',BG:'var(--good)',MGT:'#D9480F',EG:'#3A3FB0',KG:'#0E7490',TG:'#8E5BC0',PRIVAT:'#6b7280',INFO:'#64748b',WG:'#7c3aed',SP:'#BE185D'};
 function wkStart(off){const t=new Date();t.setHours(0,0,0,0);const day=(t.getDay()+6)%7;t.setDate(t.getDate()-day+off*7);return t;}
 function wkKeyOf(dt){return dt.getFullYear()+'-KW'+String(isoWeek(dt)).padStart(2,'0');}
 function fmtDM(dt){return String(dt.getDate()).padStart(2,'0')+'.'+String(dt.getMonth()+1).padStart(2,'0')+'.';}
@@ -3810,11 +3810,11 @@ function autoEntries(person,start){
     // 🤝 MGT-Begleitung (Melanies Ansage 10.11.): Führungskraft geht beim Termin ihres GP mit – erscheint im eigenen Wochenplan
     if((d.mgtAG||'').trim()&&hit(d.mgtAG)&&!hit(d.analyst)){
       const dt=parseTermin(d.datumAG);
-      if(dt&&dt>=start&&dt<end)out.push({auto:true,mgt:true,dealId:d.id,art:'AG',tag:Math.floor((dt-start)/86400000),zeit:calPad(dt.getHours())+':'+calPad(dt.getMinutes()),kunde:(d.name||d.org||'—')+' · 🤝 MGT mit '+(d.analyst||'—'),ort:terminOrt(d,'AG').kurz,status:'',name:person});
+      if(dt&&dt>=start&&dt<end)out.push({auto:true,mgt:true,dealId:d.id,art:'AG',tag:Math.floor((dt-start)/86400000),zeit:calPad(dt.getHours())+':'+calPad(dt.getMinutes()),kunde:(d.name||d.org||'—')+' · 🤝 AG mit '+(d.analyst||'—'),ort:terminOrt(d,'AG').kurz,status:'',name:person});
     }
     if((d.mgtBG||'').trim()&&hit(d.mgtBG)&&!hit(d.berater)){
       const dt=parseTermin(d.datumBG);
-      if(dt&&dt>=start&&dt<end)out.push({auto:true,mgt:true,dealId:d.id,art:'BG',tag:Math.floor((dt-start)/86400000),zeit:calPad(dt.getHours())+':'+calPad(dt.getMinutes()),kunde:(d.name||d.org||'—')+' · 🤝 MGT mit '+(d.berater||'—'),ort:terminOrt(d,'BG').kurz,status:'',name:person});
+      if(dt&&dt>=start&&dt<end)out.push({auto:true,mgt:true,dealId:d.id,art:'BG',tag:Math.floor((dt-start)/86400000),zeit:calPad(dt.getHours())+':'+calPad(dt.getMinutes()),kunde:(d.name||d.org||'—')+' · 🤝 BG mit '+(d.berater||'—'),ort:terminOrt(d,'BG').kurz,status:'',name:person});
     }
     if(hit(d.berater))push('BG',d.datumBG);
     else if((d.mgtBG||'').trim()&&hit(d.mgtBG)){} // v19.12-BA: geht als MGT mit → steht schon als MGT-Eintrag da, keine zusätzliche Mitschau-Zeile
@@ -3844,7 +3844,7 @@ function wEntriesFor(person,start,wk,quelle){ // quelle: Wochenplan-Daten einer 
     if(e.dealRef){o.dealRef=e.dealRef;o.ts=e.ts||'';return o;} // alter Termin eines Kunden (verschoben/abgesagt) – bleibt, wie er ist
     if(GP_ART[o.art]){const g=gpFuerName(o.kunde);if(g)o.gpId=g.id;}
     if(o.gcal&&o.art==='PRIVAT'){const pa=gcalArt(o.kunde);if(pa.art!=='PRIVAT'){o.art=pa.art;o.kunde=pa.rest||o.kunde;}} // früher gespeicherte Einträge („Peschek BG", „Sponsoring Huber") neu lesen
-    else if(o.gcal&&(o.art==='AG'||o.art==='BG')){const pa=gcalArt(o.kunde);if(pa.wort){o.art=pa.art;o.kunde=pa.rest||o.kunde;}} // v19.12-AR: „… Strategiegespräch …" ist immer BG, „Ärztepartner Erstgespräch …" immer AG
+    else if(o.gcal&&(o.art==='AG'||o.art==='BG')){const pa=gcalArt(o.kunde);if(pa.wort||pa.art==='MGT'){o.art=pa.art;o.kunde=pa.rest||o.kunde;}} // v19.12-AR: „… Strategiegespräch …" ist immer BG, „Ärztepartner Erstgespräch …" immer AG
     if(o.gcal&&(o.art==='AG'||o.art==='BG'||o.art==='PRIVAT')&&kalGespraech(o.kunde,person)){o.art='WG';} // v19.12-A: Wochen-/Monatsgespräch ist kein Kundentermin
     else if(o.gcal||o.art==='AG'||o.art==='BG'){ // v19.11-Z3: gehört der Eintrag (Kalender oder von Hand) zu einem Kunden, den es schon gibt? Reine Notizen („BG follow up Balint") sind kein eigener Termin
       const info=kalInfo(o.kunde);
@@ -3896,7 +3896,7 @@ function mgtFaelle(){ // alle offenen Fälle aus dieser und der nächsten Woche
     (wocheDaten(wk)||[]).forEach(e=>{
       if(!e||e.type==='ov'||!e.gcal||e.dealRef||!(e.name||'').trim())return;
       let art=e.art||'',kunde=(e.kunde||'').trim();
-      if(art==='PRIVAT'||art==='AG'||art==='BG'){const pa=gcalArt(kunde);if(art==='PRIVAT'?pa.art!=='PRIVAT':pa.wort){art=pa.art;kunde=pa.rest||kunde;}}
+      if(art==='PRIVAT'||art==='AG'||art==='BG'){const pa=gcalArt(kunde);if(art==='PRIVAT'?pa.art!=='PRIVAT':(pa.wort||pa.art==='MGT')){art=pa.art;kunde=pa.rest||kunde;}}
       if((art!=='AG'&&art!=='BG')||kunde.length<2)return;
       try{if(kalGespraech(kunde,e.name)||kalInfo(kunde))return;}catch(x){return;}
       const o={_id:e._id,art:art,tag:+e.tag||0,zeit:e.zeit||'',kunde:kunde,ort:e.ort||'',name:e.name,gcal:true};
@@ -4119,7 +4119,7 @@ async function mgtAusKalender(force){
     [0,1].forEach(off=>{
       const start=wkStart(off),wk=wkKeyOf(start);
       const W=(wocheDaten(wk)||[]).filter(e=>e&&e.type!=='ov'&&e.gcal&&!e.dealRef&&(e.name||'').trim()&&e.zeit);
-      const lesen=e=>{let art=e.art||'',kunde=(e.kunde||'').trim();if(art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.art!=='PRIVAT'){art=pa.art;kunde=pa.rest||kunde;}}return {art,kunde};};
+      const lesen=e=>{let art=e.art||'',kunde=(e.kunde||'').trim();if(art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.art!=='PRIVAT'){art=pa.art;kunde=pa.rest||kunde;}}else if(art==='AG'||art==='BG'){const pa=gcalArt(kunde);if(pa.art==='MGT'){art='MGT';kunde=pa.rest||kunde;}}return {art,kunde};};
       const zeitVon=e=>{const hm=String(e.zeit).split(':').map(Number);return isNaN(hm[0])?null:new Date(start.getFullYear(),start.getMonth(),start.getDate()+(+e.tag||0),hm[0],hm[1]||0);};
       const passt=(d,k)=>[d.name,d.org].some(n=>(n||'').trim()&&(kundeGleich(n,k)||kundeGleich(n,kalName(k)||k)));
       W.forEach(e=>{
@@ -5191,6 +5191,13 @@ async function kalGpUmbau(){
 const kalKz=x=>{x=String(x||'').toUpperCase();return /^(AG|BG|EG)T$/.test(x)?x.slice(0,2):x;}; // „AGT", „BGT", „EGT" = AG, BG, EG
 function gcalArt(title){
   const t=(title||'').trim();
+  // v19.12-BB (Melanies Ansage 08.12.): „MGT" gewinnt immer, egal wo es im Titel steht – auch neben AG/BG („AG Huber MGT", „Huber BG MGT")
+  const mg=/(^|[\s:\-–,(\/])MGT(?=$|[\s:\-–,)\/.!?])/i.exec(t);
+  if(mg&&!kalEvent(t)){
+    const rest=(t.slice(0,mg.index+mg[1].length)+' '+t.slice(mg.index+mg[0].length)).replace(/(^|[\s:\-–,(\/])(?:AGT|BGT)(?=$|[\s:\-–,)\/.!?])/gi,'$1 ')
+      .replace(/[()]/g,' ').replace(/\s{2,}/g,' ').replace(/^[\s:\-–,.\/]+|[\s:\-–,.\/]+$/g,'');
+    if(rest.length>=2)return {art:'MGT',rest,suffix:true};
+  }
   const m=t.match(/^(AGT?|BGT?|MGT|EGT?|KG|TG|SP|PRIVAT)\b[\s:\-–]*/i);
   if(m)return {art:kalKz(m[1]),rest:t.slice(m[0].length).trim()};
   if(kalEvent(t))return {art:'PRIVAT',rest:t,event:true};
@@ -5733,6 +5740,7 @@ async function gcalLeadImport(tok,person){
 const KAL_REGELN=[
   ['Kundentermine zuerst im CRM eintragen.','Kunde öffnen und den Termin dort eintragen. Das CRM schickt ihn als Einladung in deinen Google-Kalender und an den Kunden. Nicht zusätzlich von Hand in den Kalender schreiben, sonst steht er doppelt.'],
   ['Direkt im Kalender? Dann mit Kürzel am Anfang.','„AG Vorname Nachname" für eine Analyse: Gibt es den Kunden noch nicht, wird ein Lead angelegt. „BG Vorname Nachname" für eine Beratung: Den Kunden muss es schon geben, also den Namen genau wie im CRM schreiben. Das Kürzel darf vorne, hinten oder mitten im Titel stehen. Ohne Kürzel zählt der Eintrag nicht als Termin.'],
+  ['MGT = du gehst mit.','„MGT Vorname Nachname" heißt: Du begleitest den Termin, bist aber nicht Analyst oder Berater. Das Kürzel darf vorne, hinten oder mitten im Titel stehen. Im Wochenplan steht der Termin orange als MGT und zählt in der Statistik als MGT, nicht als AG oder BG.'],
   ['EG, KG, TG und SP sind keine Kunden.','EG = Einstellungsgespräch, KG = Kooperation, TG = Tippgeber, SP = Sponsoring. Diese Kontakte kommen in die GP-Liste der Führungskraft, nicht in die Kundenliste. Wird später ein AG daraus, wird derselbe Eintrag zum Kunden.'],
   ['Immer mit Uhrzeit, nie ganztägig – und mit Ort.','Ins Feld „Ort" kommt, wo der Termin stattfindet: die Adresse des Kunden, „Büro", „Online" oder zum Beispiel das Café. Das CRM übernimmt den Ort zum Termin; im Kunden tippst du ihn mit einem Tipp an (🏢 Firma, 🏠 Privat, 🏛 Büro, 💻 Online, ✎ anderer Ort). Telefonnummer oder E-Mail gehören in die Beschreibung, daran erkennt das CRM den Kunden sicher.'],
   ['Erinnerung statt Termin? „follow up" dazuschreiben.','Zum Beispiel „BG follow up Balint", „Info Huber" oder „Rückruf Maier". Das gilt als Notiz zum Kunden: kein neuer Lead, kein zweiter Termin.'],
@@ -5755,7 +5763,7 @@ function kalCheck(person,extraStart){
     const L=wocheDaten(wk).filter(e=>e.type!=='ov'&&e.gcal&&nameEq(e.name,person)).map(e=>{
       let art=e.art||'PRIVAT',kunde=(e.kunde||'').trim();const titel=(art!=='PRIVAT'?art+' ':'')+kunde;
       if(art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.suffix){art=pa.art;kunde=pa.rest||kunde;}}
-      else if(art==='AG'||art==='BG'){const pa=gcalArt(kunde);if(pa.wort){art=pa.art;kunde=pa.rest||kunde;}}
+      else if(art==='AG'||art==='BG'){const pa=gcalArt(kunde);if(pa.wort||pa.art==='MGT'){art=pa.art;kunde=pa.rest||kunde;}}
       return {e,art,kunde,titel,tag:+e.tag||0,zeit:e.zeit||'',ort:(e.ort||'').trim(),info:kalInfo(kunde)};
     });
     L.forEach(x=>{
@@ -7390,7 +7398,7 @@ async function renderWoche(){
       const dd=new Date(start.getTime()+t*86400000);
       const today=new Date();today.setHours(0,0,0,0);
       const ents=wEntriesFor(me,start,wk).filter(e=>e.tag===t);
-      return `<div class="wday${dd.getTime()===today.getTime()?' today':''}"><div class="wdh">${d2} ${fmtDM(dd)}</div>${ents.map((e,i2)=>`<div class="wentry" data-wi="${e.auto?('a:'+e.dealId+':'+e.art):('m:'+e._id)}"${e.mitschau?` style="${e.dabei===0?'opacity:.55;border:1.5px dashed var(--ink-3);background:var(--surface-2)':(e.dabei===1?'border:1.5px solid var(--good)':'border:1.5px solid var(--warn);background:rgba(230,160,30,.07)')}"`:''}><button class="wdel" data-wdel="${e.auto?'':e._id}" title="${e.auto?'Automatisch aus dem CRM-Termin':(e.gcal?'Aus deinem Google Kalender (Sync)':'Eintrag löschen')}">${e.auto?'🔗':(e.gcal?'📅':'×')}</button><span class="wart" style="background:${e.mitschau&&e.dabei===0?'var(--ink-3)':(WARTC[e.art]||'var(--ink-3)')}">${esc(e.art)}</span>${e.mitschau?`<span class="tg" style="background:${e.dabei===1?'var(--good)':(e.dabei===0?'var(--ink-3)':'var(--warn)')};color:#fff;font-weight:800">${e.dabei===1?'👀 dabei':(e.dabei===0?'ohne mich':'Dabei?')}</span>`:''}<b>${esc(e.zeit)}</b> ${esc(e.kunde)}${e.ort?`<div class="wsub">${esc(e.ort)}</div>`:''}${(e.auto&&e.art==='BG')?wPotLine(e,me):''}${e.mitschau?`<div style="display:flex;gap:4px;margin-top:4px"><button class="mini-btn" data-wbg="1" style="${e.dabei===1?'background:var(--good);color:#fff;font-weight:800':''}">👍 dabei</button><button class="mini-btn" data-wbg="0" style="${e.dabei===0?'background:var(--ink-3);color:#fff;font-weight:800':''}">✗ ohne mich</button></div>`:''}${wMgtLine(e)}${wEintragKnopf(e,start)}<div class="wsts">${[['done','✔','durchgeführt'],['moved','↗','verschoben'],['cancelled','✖','abgesagt']].map(([s,ic,tt])=>`<button class="wst${e.status===s?' on '+s:''}" data-ws="${s}" title="${tt}">${ic}</button>`).join('')}</div></div>`).join('')||'<div style="font-size:11px;color:var(--ink-3);text-align:center">—</div>'}</div>`;
+      return `<div class="wday${dd.getTime()===today.getTime()?' today':''}"><div class="wdh">${d2} ${fmtDM(dd)}</div>${ents.map((e,i2)=>`<div class="wentry" data-wi="${e.auto?('a:'+e.dealId+':'+e.art):('m:'+e._id)}"${e.mitschau?` style="${e.dabei===0?'opacity:.55;border:1.5px dashed var(--ink-3);background:var(--surface-2)':(e.dabei===1?'border:1.5px solid var(--good)':'border:1.5px solid var(--warn);background:rgba(230,160,30,.07)')}"`:''}><button class="wdel" data-wdel="${e.auto?'':e._id}" title="${e.auto?'Automatisch aus dem CRM-Termin':(e.gcal?'Aus deinem Google Kalender (Sync)':'Eintrag löschen')}">${e.auto?'🔗':(e.gcal?'📅':'×')}</button><span class="wart" style="background:${e.mitschau&&e.dabei===0?'var(--ink-3)':(WARTC[wArtZ(e)]||'var(--ink-3)')}">${esc(wArtZ(e))}</span>${e.mitschau?`<span class="tg" style="background:${e.dabei===1?'var(--good)':(e.dabei===0?'var(--ink-3)':'var(--warn)')};color:#fff;font-weight:800">${e.dabei===1?'👀 dabei':(e.dabei===0?'ohne mich':'Dabei?')}</span>`:''}<b>${esc(e.zeit)}</b> ${esc(e.kunde)}${e.ort?`<div class="wsub">${esc(e.ort)}</div>`:''}${(e.auto&&e.art==='BG')?wPotLine(e,me):''}${e.mitschau?`<div style="display:flex;gap:4px;margin-top:4px"><button class="mini-btn" data-wbg="1" style="${e.dabei===1?'background:var(--good);color:#fff;font-weight:800':''}">👍 dabei</button><button class="mini-btn" data-wbg="0" style="${e.dabei===0?'background:var(--ink-3);color:#fff;font-weight:800':''}">✗ ohne mich</button></div>`:''}${wMgtLine(e)}${wEintragKnopf(e,start)}<div class="wsts">${[['done','✔','durchgeführt'],['moved','↗','verschoben'],['cancelled','✖','abgesagt']].map(([s,ic,tt])=>`<button class="wst${e.status===s?' on '+s:''}" data-ws="${s}" title="${tt}">${ic}</button>`).join('')}</div></div>`).join('')||'<div style="font-size:11px;color:var(--ink-3);text-align:center">—</div>'}</div>`;
     }).join('')}</div>
     <div class="ehsec wnew" style="margin-top:14px"><div class="ehhead">＋ Eintrag hinzufügen <span class="ehtag">MGT, EG, KG, TG, Privat – AG/BG kommen automatisch aus den Terminen</span></div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
