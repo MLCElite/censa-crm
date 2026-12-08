@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AS";
+const APP_VERSION="19.12-AT";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -3427,7 +3427,7 @@ function todoAutoOpen(){
   if(!geladen){if(__todoTries>15)__todoShown=true;return;}
   if(document.getElementById('ov').classList.contains('show')||document.getElementById('loginOv').classList.contains('show'))return; // nichts überdecken – später nochmal
   let etwas=false;
-  try{etwas=myAcksOpen().length>0||doppelAufgaben().length>0||todayTermine().length>0||termineAm(1).length>0||terminAufgaben().length>0||liegenGeblieben().length>0;}catch(e){}
+  try{etwas=myAcksOpen().length>0||doppelAufgaben().length>0||mgtFragen().length>0||todayTermine().length>0||termineAm(1).length>0||terminAufgaben().length>0||liegenGeblieben().length>0;}catch(e){}
   if(etwas){__todoShown=true;openTodo(true);return;}
   if(__todoTries>4)__todoShown=true; // Daten sind da und es gibt nichts → kein leeres Fenster
 }
@@ -3506,12 +3506,14 @@ function updateTodoBadge(){
   if(ta)parts.splice(n?1:0,0,'📅 Termin fehlt <b>'+ta+'</b>');
   let dp=0;try{dp=doppelAufgaben().length;}catch(e){}
   if(dp)parts.splice(n?1:0,0,'👥 Doppelter Termin <b>'+dp+'</b>');
+  let mg=0;try{mg=mgtFragen().length;}catch(e){}
+  if(mg)parts.splice(n?1:0,0,'🤝 MGT klären <b>'+mg+'</b>');
   let bt=0;try{bt=nfTippListe().length;}catch(e){}
   if(bt)parts.push('💡 Berater-Tipp <b>'+bt+'</b>');
   let bo=0;try{if(hasRole(ME,'admin'))bo=bogenOffen().length+bogenWartend().length;}catch(e){}
   if(bo)parts.push('📝 Bögen <b>'+bo+'</b>');
   try{doppelCheck();}catch(e){}
-  el.classList.toggle('hide',!n&&!h&&!lg&&!ta&&!dp&&!bo&&!bt);
+  el.classList.toggle('hide',!n&&!h&&!lg&&!ta&&!dp&&!bo&&!bt&&!mg);
   el.innerHTML=parts.join(' · ');
 }
 async function gcalConnectHere(){
@@ -3525,7 +3527,7 @@ async function gcalConnectHere(){
 }
 function openTodo(force){
   const acks=myAcksOpen();
-  if(!force&&!acks.length&&(isAdmin()||(!liegenGeblieben().length&&!terminAufgaben().length&&!doppelAufgaben().length)))return; // eigene liegen gebliebene Kunden öffnen das Aufgaben-Fenster ebenfalls
+  if(!force&&!acks.length&&(isAdmin()||(!liegenGeblieben().length&&!terminAufgaben().length&&!doppelAufgaben().length&&!mgtFragen().length)))return; // eigene liegen gebliebene Kunden öffnen das Aufgaben-Fenster ebenfalls
   const me=chatName();
   const heute=todayTermine();
   const od=isAdmin()?[]:visibleDeals().filter(d=>d.status==='open'&&isOverdue(d));
@@ -3559,6 +3561,7 @@ function openTodo(force){
       const morgen=termineAm(1);
       return (heute.length?`<div class="ehgt" style="margin-top:14px">📅 Deine Termine heute</div>${heute.map(e=>zeile(e,0)).join('')}`:'')
         +(morgen.length?`<div class="ehgt" style="margin-top:14px">📅 Morgen</div>${morgen.map(e=>zeile(e,1)).join('')}`:'');})()}
+    ${mgtTodoHtml()}
     ${dop.length?`<div class="ehgt" style="margin-top:14px">👥 Doppelter Termin: <span style="color:var(--bad)">${dop.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— derselbe Kunde steht am selben Tag zweimal drin. Welche Uhrzeit stimmt?</span></div>${dop.slice(0,15).map(c=>`<div class="ehrow" style="flex-wrap:wrap;gap:6px"><span class="nm" style="flex:1 1 220px"><b>${esc(c.name)}</b> <span style="color:var(--ink-3);font-weight:500">· ${esc(doppelText(c))}</span></span>${c.zeiten.map(z=>`<button class="mini-btn" data-dop="${esc(c.key)}" data-dopz="${z}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:700">${z} stimmt</button>`).join('')}<button class="mini-btn" data-dop="${esc(c.key)}" data-dopz="__zwei__">Zwei verschiedene Termine</button></div>`).join('')}`:''}
     ${tal.length?`<div class="ehgt" style="margin-top:14px">📅 Termin fehlt: <span style="color:var(--bad)">${tal.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— bleibt hier, bis ein Termin oder eine Wiedervorlage eingetragen ist</span></div>${tal.slice(0,30).map(x=>`<div class="ehrow"><span class="nm"><b>${esc(x.d.name||x.d.org||'—')}</b> <span style="color:var(--ink-3);font-weight:500">· ${esc(x.txt)}</span></span>${x.alsMgt?`<span class="tg" style="background:var(--warn-bg);color:var(--warn);font-weight:800" title="Du bist bei diesem Termin als MGT dabei – dran ist ${esc(x.z.name||'—')}">🤝 MGT · dran: ${esc(x.z.name||'—')}</span>`:''}${isAdmin()?`<span class="tg" style="background:var(--brand-bg);color:var(--brand-ink);font-weight:800">${ROLLE_IC[x.z.rolle]} ${esc(x.z.name||('kein '+ROLLE_LBL[x.z.rolle]))}</span>${x.mgt?`<span class="tg" title="MGT-Begleitung">🤝 ${esc(x.mgt)}</span>`:''}`:''}<button class="mini-btn" data-tat="${esc(x.d.id)}" data-tart="${x.art}" style="border-color:var(--brand);color:var(--brand-ink);font-weight:800">📅 Termin eintragen</button><button class="mini-btn" data-tdl="${esc(x.d.id)}">Lead öffnen</button></div>`).join('')}${tal.length>30?`<div style="font-size:12px;color:var(--ink-3);margin:4px 0">… und ${tal.length-30} weitere.</div>`:''}`:''}
     ${lgl.length?`<div class="ehgt" style="margin-top:14px">${isAdmin()?'🕰 Ohne Datum und seit über 2 Wochen nicht bearbeitet:':'🕰 Deine Aufgabe – seit über 2 Wochen nichts passiert:'} <span style="color:var(--bad)">${lgl.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— ${isAdmin()?'wer dran ist, steht dabei':'bleibt hier, bis du den Kunden bearbeitest oder ein Datum / eine Wiedervorlage einträgst'}</span></div>${lgl.slice(0,LKMAX).map(x=>`<div class="ehrow"><span class="nm"><b>${esc(x.d.name||x.d.org||'—')}</b> <span style="color:var(--ink-3);font-weight:500">· ${esc(x.d.stage)}</span></span><span class="tg" style="background:var(--brand-bg);color:var(--brand-ink);font-weight:800">${ROLLE_IC[x.z.rolle]} ${esc(x.z.name||('kein '+ROLLE_LBL[x.z.rolle]))}</span><span class="tg od">${x.tage>=0?('seit '+x.tage+' Tagen'):'kein Datum bekannt'}</span><button class="mini-btn" data-tdl="${esc(x.d.id)}">Lead öffnen</button></div>`).join('')}${lgl.length>LKMAX?`<div style="font-size:12px;color:var(--ink-3);margin:4px 0">… und ${lgl.length-LKMAX} weitere.</div>`:''}`:''}
@@ -3725,6 +3728,130 @@ function kalLead(o,start,wk,person){ // bestehender Kunde zu einem Kalender-Eint
   try{d=leadFuerKalender({id:kalEvId(o._id,wk,person),summary:o.kunde,location:o.ort||'',description:''},o.kunde,dt,kundenBasis(),person).d||null;}catch(e){}
   __kalLeadC.m.set(key,d);return d;
 }
+/* ---------- MGT-Nachfrage (v19.12-AT, Melanies Ansage 08.12.) ----------
+   Steht derselbe Kunden-Termin bei zwei Personen (beim Analysten/Berater des Kunden UND im Kalender einer zweiten Person),
+   dann geht eine davon mit (MGT). Das CRM fragt: Wer geht mit? Und bei der Analyse: Bekommt die Person 25 %?
+   Die Antwort trägt „MGT dabei" beim Kunden ein, der Anteil läuft über die vorhandene Beteiligung (geht vom Analysten ab). */
+let __mgtC={t:0,n:-1,L:[]},__mgt=null;
+function mgtFaelle(){ // alle offenen Fälle aus dieser und der nächsten Woche
+  const now=Date.now();
+  if(now-__mgtC.t<4000&&__mgtC.n===state.deals.length)return __mgtC.L;
+  const F={};
+  [0,1].forEach(off=>{
+    const start=wkStart(off),wk=wkKeyOf(start);
+    (wocheDaten(wk)||[]).forEach(e=>{
+      if(!e||e.type==='ov'||!e.gcal||e.dealRef||!(e.name||'').trim())return;
+      let art=e.art||'',kunde=(e.kunde||'').trim();
+      if(art==='PRIVAT'||art==='AG'||art==='BG'){const pa=gcalArt(kunde);if(art==='PRIVAT'?pa.art!=='PRIVAT':pa.wort){art=pa.art;kunde=pa.rest||kunde;}}
+      if((art!=='AG'&&art!=='BG')||kunde.length<2)return;
+      try{if(kalGespraech(kunde,e.name)||kalInfo(kunde))return;}catch(x){return;}
+      const o={_id:e._id,art:art,tag:+e.tag||0,zeit:e.zeit||'',kunde:kunde,ort:e.ort||'',name:e.name,gcal:true};
+      const d=kalLead(o,start,wk,e.name);if(!d||d.status!=='open')return;
+      const feld=art==='BG'?'datumBG':'datumAG',dt=parseTermin(d[feld]);if(!dt)return;
+      const hm=(o.zeit||'').split(':').map(Number),et=new Date(start.getFullYear(),start.getMonth(),start.getDate()+o.tag,isNaN(hm[0])?dt.getHours():hm[0],isNaN(hm[0])?dt.getMinutes():(hm[1]||0));
+      if(Math.abs(et.getTime()-dt.getTime())>3600000)return; // anderer Termin desselben Kunden
+      const k=d.id+'|'+art,f=(F[k]=F[k]||{d:d,art:art,feld:feld,dt:dt,wer:[]});
+      const p=canonName(e.name)||e.name;if(!f.wer.some(x=>nameEq(x,p)))f.wer.push(p);
+    });
+  });
+  const L=[];
+  Object.keys(F).forEach(k=>{
+    const f=F[k],d=f.d,haupt=canonName(((f.art==='BG'?d.berater:d.analyst)||'').trim()),mgt=canonName(((f.art==='BG'?d.mgtBG:d.mgtAG)||'').trim());
+    const wer=f.wer.slice();if(haupt&&!wer.some(x=>nameEq(x,haupt)))wer.unshift(haupt);else if(haupt)wer.sort((a,b)=>(nameEq(b,haupt)?1:0)-(nameEq(a,haupt)?1:0));
+    if(wer.length<2)return;
+    if(mgt&&wer.some(x=>nameEq(x,mgt)))return; // schon eingetragen
+    const K=(d.mgtKlar||{})[f.art];if(K&&K.termin===(d[f.feld]||'').trim())return; // für diesen Termin schon beantwortet
+    L.push({d:d,art:f.art,feld:f.feld,dt:f.dt,wer:wer.slice(0,2)});
+  });
+  L.sort((a,b)=>a.dt-b.dt);
+  __mgtC={t:now,n:state.deals.length,L:L};return L;
+}
+function mgtFragen(){ // für die angemeldete Person (Admin sieht alle)
+  if(MODE!=='db')return [];
+  const me=chatName(),pn=me?personNames(me):[];
+  return mgtFaelle().filter(c=>isAdmin()||c.wer.some(w=>pn.includes(w.toLowerCase())));
+}
+function mgtFall(id,art){return mgtFragen().find(c=>c.d.id===id&&c.art===art)||null;}
+function mgtWann(dt){return WG_TAGE[(dt.getDay()+6)%7]+' '+fmtDM(dt)+' '+calPad(dt.getHours())+':'+calPad(dt.getMinutes());}
+function wMgtLine(e){ // Knopf im Wochenplan-Eintrag
+  const id=e.dealId||e.leadId;if(!id||(e.art!=='AG'&&e.art!=='BG')||e.mgt)return '';
+  let c=null;try{c=mgtFall(id,e.art);}catch(x){}
+  if(!c)return '';
+  const hm=(e.zeit||'').split(':').map(Number); // nur am Termin selbst – nicht bei einem anderen Termin desselben Kunden
+  if((+e.tag||0)!==(c.dt.getDay()+6)%7||(!isNaN(hm[0])&&Math.abs(hm[0]*60+(hm[1]||0)-c.dt.getHours()*60-c.dt.getMinutes())>60))return '';
+  return `<button class="mini-btn" data-mgtq="${esc(id)}|${e.art}" title="Der Termin steht bei ${esc(c.wer[0])} und bei ${esc(c.wer[1])} – einer geht mit (MGT)" style="display:block;width:100%;margin-top:5px;text-align:left;white-space:normal;line-height:1.25;border-color:var(--warn);color:var(--warn);font-weight:800">🤝 Steht bei zwei Personen – wer geht mit?</button>`;
+}
+function mgtTodoHtml(){
+  let L=[];try{L=mgtFragen();}catch(e){}
+  if(!L.length)return '';
+  return `<div class="ehgt" style="margin-top:14px">🤝 Kunde steht bei zwei Personen: <span style="color:var(--bad)">${L.length}</span> <span style="text-transform:none;font-weight:500;color:var(--ink-3)">— einer geht mit (MGT). Wer?</span></div>${L.slice(0,15).map(c=>`<div class="ehrow" style="flex-wrap:wrap"><span class="wart" style="background:${WARTC[c.art]||'var(--ink-3)'}">${c.art}</span><b>${esc(mgtWann(c.dt))}</b><span class="nm" style="white-space:normal">${esc(c.d.name||c.d.org||'—')} <span style="color:var(--ink-3)">· ${esc(c.wer[0])} und ${esc(c.wer[1])}</span></span><button class="mini-btn" data-mgtq="${esc(c.d.id)}|${c.art}" style="border-color:var(--brand);background:var(--brand);color:#fff;font-weight:800">Klären</button></div>`).join('')}`;
+}
+function mgtDialog(id,art){
+  const c=mgtFall(id,art);if(!c){toast('Das ist schon geklärt');return;}
+  __mgt={c:c,mit:null};mgtZeichnen();
+}
+function mgtZeichnen(){
+  const alt=document.getElementById('mgtOv');if(alt)alt.remove();if(!__mgt)return;
+  const c=__mgt.c,d=c.d,an=c.art==='AG',wort=an?'Analyse':'Beratung',bt=beteiligung(d),mit=__mgt.mit;
+  const haupt=mit==null||mit==='-'?'':c.wer.find(x=>!nameEq(x,mit));
+  const fremd=!!(bt.p&&mit&&mit!=='-'&&!nameEq(canonName(bt.name)||bt.name,mit)); // es ist schon jemand anderes beteiligt
+  const knopf=(val,txt,sub)=>`<button class="btn${mit===val?' pri':''}" data-mgta="${esc(val)}" style="display:block;width:100%;text-align:left;margin-top:6px;white-space:normal;line-height:1.3;padding:10px 12px"><b>${txt}</b>${sub?`<br><span style="font-weight:500;font-size:12.5px;opacity:.85">${sub}</span>`:''}</button>`;
+  const w=document.createElement('div');w.id='mgtOv';
+  w.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:10px';
+  w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:520px;width:100%;max-height:94vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="font-size:16px;font-weight:800">🤝 ${esc(d.name||d.org||'Kunde')}</div>
+    <div style="font-size:13px;color:var(--ink-2);margin-top:2px;line-height:1.45">${wort} am <b>${esc(mgtWann(c.dt))}</b> – der Termin steht bei <b>${esc(c.wer[0])}</b> und bei <b>${esc(c.wer[1])}</b>. Einer von beiden geht mit (MGT).</div>
+    <div style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin-top:14px">Wer geht mit?</div>
+    ${knopf(c.wer[1],esc(c.wer[1])+' geht mit',esc(c.wer[0])+' macht die '+wort)}
+    ${knopf(c.wer[0],esc(c.wer[0])+' geht mit',esc(c.wer[1])+' macht die '+wort)}
+    ${knopf('-','Niemand geht mit','Der Termin steht nur zur Info im zweiten Kalender')}
+    ${(an&&mit&&mit!=='-')?`<div id="mgtQ2" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)">Bekommt ${esc(mit)} 25 % der Analyse?</div>
+      ${fremd?`<div style="font-size:12.5px;color:var(--warn);font-weight:700;margin-top:6px;line-height:1.4">Bei diesem Kunden ist schon ${esc(bt.name)} mit ${bt.p} % beteiligt. Die Aufteilung bitte im Kunden bei den EH anpassen – hier wird nur das MGT eingetragen.</div><div style="margin-top:8px"><button class="btn pri" data-mgtp="0">MGT eintragen</button></div>`
+        :`<div style="font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.4">Bei Ja gilt: ${esc(haupt)} ${Math.max(0,bt.an+(bt.p&&nameEq(canonName(bt.name)||bt.name,mit)?bt.p:0)-25)} % · ${esc(mit)} 25 % · Berater ${bt.be} %</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri" data-mgtp="25">Ja, 25 %</button><button class="btn" data-mgtp="0">Nein, ohne Anteil</button></div>`}</div>`:''}
+    <div style="margin-top:14px;text-align:right"><button class="btn" data-mgta="zu">Abbrechen</button></div></div>`;
+  document.body.appendChild(w);
+}
+async function mgtSpeichern(c,mit,proz){
+  const d=c.d,an=c.art==='AG',wort=an?'Analyse':'Beratung',fH=an?'analyst':'berater',fM=an?'mgtAG':'mgtBG';
+  const niemand=!mit||mit==='-',haupt=niemand?'':c.wer.find(x=>!nameEq(x,mit));
+  d.mgtKlar=d.mgtKlar||{};d.mgtKlar[c.art]={termin:(d[c.feld]||'').trim(),mit:niemand?'':mit,proz:niemand?0:(proz||0),von:chatName(),ts:new Date().toISOString()};
+  let anteilTxt='';
+  if(niemand){histAdd(d,'🤝 MGT geklärt: '+wort+' '+d[c.feld]+' steht bei '+c.wer.join(' und ')+' – niemand geht mit');}
+  else{
+    d[fH]=haupt;d[fM]=mit;
+    if(an){
+      const bt=beteiligung(d),selbst=!!(bt.p&&nameEq(canonName(bt.name)||bt.name,mit)),basis=bt.an+(selbst?bt.p:0);
+      if(bt.p&&!selbst){anteilTxt=' · Aufteilung bitte im Kunden anpassen ('+bt.name+' ist schon mit '+bt.p+' % beteiligt)';}
+      else if(proz){d.betName=mit;d.betProz=proz;d.telBeteiligt=false;if(d.ehSplit)d.ehSplit={an:Math.max(0,basis-proz),be:bt.be};anteilTxt=' · '+mit+' bekommt '+proz+' % der Analyse';}
+      else{if(selbst){d.betName='';d.betProz='';if(d.ehSplit)d.ehSplit={an:basis,be:bt.be};}anteilTxt=' · ohne Anteil';}
+    }
+    histAdd(d,'🤝 MGT geklärt: '+mit+' geht bei der '+wort+' von '+haupt+' mit'+anteilTxt);
+  }
+  __mgtC.t=0;
+  let ok=true;try{ok=(await dbPersist(d))!==false;}catch(e){ok=false;}
+  if(!ok){toast('Speichern fehlgeschlagen – bitte nochmal versuchen');return false;}
+  if(!niemand){try{chatSys('🤝 MGT: '+mit+' geht bei der '+wort+' von '+haupt+' mit – '+(d.name||d.org||'—')+' ('+mgtWann(c.dt)+')'+anteilTxt,d,isAdmin()?null:'__admin__');}catch(e){}}
+  toast(niemand?'Notiert – es wird nicht mehr gefragt':'🤝 Eingetragen: '+mit+' geht mit'+(an&&proz&&anteilTxt.indexOf('bekommt')>=0?' · 25 %':''));
+  return true;
+}
+document.addEventListener('click',async e=>{
+  const t=e.target;if(!t||!t.closest)return;
+  const q=t.closest('[data-mgtq]');
+  if(q){e.preventDefault();e.stopPropagation();const p=q.dataset.mgtq.split('|');mgtDialog(p[0],p[1]);return;}
+  const ov=document.getElementById('mgtOv');if(!ov||!__mgt)return;
+  if(!t.closest('#mgtOv'))return;
+  e.stopPropagation();
+  const fertig=()=>{__mgt=null;mgtZeichnen();try{updateTodoBadge();markDirty('pipeline');if(activeTab()==='woche')renderWoche();if(activeTab()==='steuerung')markDirty('steuerung');
+    const m=document.getElementById('modal');if(m&&document.getElementById('ov').classList.contains('show')&&/Deine offenen Aufgaben/.test((m.querySelector('h2')||{}).textContent||''))openTodo(true);}catch(x){}};
+  if(t===ov){__mgt=null;mgtZeichnen();return;}
+  const a=t.closest('[data-mgta]'),p=t.closest('[data-mgtp]');
+  if(a){const v=a.dataset.mgta;
+    if(v==='zu'){__mgt=null;mgtZeichnen();return;}
+    if(v==='-'||__mgt.c.art==='BG'){a.disabled=true;if(await mgtSpeichern(__mgt.c,v,0))fertig();else a.disabled=false;return;}
+    __mgt.mit=v;mgtZeichnen();const q2=document.getElementById('mgtQ2');if(q2&&q2.scrollIntoView)q2.scrollIntoView({block:'nearest'});return;}
+  if(p&&__mgt.mit){p.disabled=true;if(await mgtSpeichern(__mgt.c,__mgt.mit,+p.dataset.mgtp||0))fertig();else p.disabled=false;}
+},true);
+
 function wKalLeadLine(e){ // Kalender-Eintrag gehört zu einem bestehenden Kunden → statt „Lead anlegen" den Kunden zeigen
   const d=state.deals.find(x=>x.id===e.leadId);if(!d)return '';
   const nm=esc(d.name||d.org||'Kunde'),st='display:block;width:100%;margin-top:5px;text-align:left;white-space:normal;line-height:1.25';
@@ -6875,7 +7002,7 @@ async function renderWoche(){
       const dd=new Date(start.getTime()+t*86400000);
       const today=new Date();today.setHours(0,0,0,0);
       const ents=wEntriesFor(me,start,wk).filter(e=>e.tag===t);
-      return `<div class="wday${dd.getTime()===today.getTime()?' today':''}"><div class="wdh">${d2} ${fmtDM(dd)}</div>${ents.map((e,i2)=>`<div class="wentry" data-wi="${e.auto?('a:'+e.dealId+':'+e.art):('m:'+e._id)}"${e.mitschau?` style="${e.dabei===0?'opacity:.55;border:1.5px dashed var(--ink-3);background:var(--surface-2)':(e.dabei===1?'border:1.5px solid var(--good)':'border:1.5px solid var(--warn);background:rgba(230,160,30,.07)')}"`:''}><button class="wdel" data-wdel="${e.auto?'':e._id}" title="${e.auto?'Automatisch aus dem CRM-Termin':(e.gcal?'Aus deinem Google Kalender (Sync)':'Eintrag löschen')}">${e.auto?'🔗':(e.gcal?'📅':'×')}</button><span class="wart" style="background:${e.mitschau&&e.dabei===0?'var(--ink-3)':(WARTC[e.art]||'var(--ink-3)')}">${esc(e.art)}</span>${e.mitschau?`<span class="tg" style="background:${e.dabei===1?'var(--good)':(e.dabei===0?'var(--ink-3)':'var(--warn)')};color:#fff;font-weight:800">${e.dabei===1?'👀 dabei':(e.dabei===0?'ohne mich':'Dabei?')}</span>`:''}<b>${esc(e.zeit)}</b> ${esc(e.kunde)}${e.ort?`<div class="wsub">${esc(e.ort)}</div>`:''}${(e.auto&&e.art==='BG')?wPotLine(e,me):''}${e.mitschau?`<div style="display:flex;gap:4px;margin-top:4px"><button class="mini-btn" data-wbg="1" style="${e.dabei===1?'background:var(--good);color:#fff;font-weight:800':''}">👍 dabei</button><button class="mini-btn" data-wbg="0" style="${e.dabei===0?'background:var(--ink-3);color:#fff;font-weight:800':''}">✗ ohne mich</button></div>`:''}${wEintragKnopf(e,start)}<div class="wsts">${[['done','✔','durchgeführt'],['moved','↗','verschoben'],['cancelled','✖','abgesagt']].map(([s,ic,tt])=>`<button class="wst${e.status===s?' on '+s:''}" data-ws="${s}" title="${tt}">${ic}</button>`).join('')}</div></div>`).join('')||'<div style="font-size:11px;color:var(--ink-3);text-align:center">—</div>'}</div>`;
+      return `<div class="wday${dd.getTime()===today.getTime()?' today':''}"><div class="wdh">${d2} ${fmtDM(dd)}</div>${ents.map((e,i2)=>`<div class="wentry" data-wi="${e.auto?('a:'+e.dealId+':'+e.art):('m:'+e._id)}"${e.mitschau?` style="${e.dabei===0?'opacity:.55;border:1.5px dashed var(--ink-3);background:var(--surface-2)':(e.dabei===1?'border:1.5px solid var(--good)':'border:1.5px solid var(--warn);background:rgba(230,160,30,.07)')}"`:''}><button class="wdel" data-wdel="${e.auto?'':e._id}" title="${e.auto?'Automatisch aus dem CRM-Termin':(e.gcal?'Aus deinem Google Kalender (Sync)':'Eintrag löschen')}">${e.auto?'🔗':(e.gcal?'📅':'×')}</button><span class="wart" style="background:${e.mitschau&&e.dabei===0?'var(--ink-3)':(WARTC[e.art]||'var(--ink-3)')}">${esc(e.art)}</span>${e.mitschau?`<span class="tg" style="background:${e.dabei===1?'var(--good)':(e.dabei===0?'var(--ink-3)':'var(--warn)')};color:#fff;font-weight:800">${e.dabei===1?'👀 dabei':(e.dabei===0?'ohne mich':'Dabei?')}</span>`:''}<b>${esc(e.zeit)}</b> ${esc(e.kunde)}${e.ort?`<div class="wsub">${esc(e.ort)}</div>`:''}${(e.auto&&e.art==='BG')?wPotLine(e,me):''}${e.mitschau?`<div style="display:flex;gap:4px;margin-top:4px"><button class="mini-btn" data-wbg="1" style="${e.dabei===1?'background:var(--good);color:#fff;font-weight:800':''}">👍 dabei</button><button class="mini-btn" data-wbg="0" style="${e.dabei===0?'background:var(--ink-3);color:#fff;font-weight:800':''}">✗ ohne mich</button></div>`:''}${wMgtLine(e)}${wEintragKnopf(e,start)}<div class="wsts">${[['done','✔','durchgeführt'],['moved','↗','verschoben'],['cancelled','✖','abgesagt']].map(([s,ic,tt])=>`<button class="wst${e.status===s?' on '+s:''}" data-ws="${s}" title="${tt}">${ic}</button>`).join('')}</div></div>`).join('')||'<div style="font-size:11px;color:var(--ink-3);text-align:center">—</div>'}</div>`;
     }).join('')}</div>
     <div class="ehsec wnew" style="margin-top:14px"><div class="ehhead">＋ Eintrag hinzufügen <span class="ehtag">MGT, EG, KG, TG, Privat – AG/BG kommen automatisch aus den Terminen</span></div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
