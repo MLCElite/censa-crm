@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AQ";
+const APP_VERSION="19.12-AR";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -2734,7 +2734,8 @@ function tagesTermine(off){
       if(out.some(o=>o.q==='deal'&&o.d&&o.d.id===e.dealRef&&o.art===(e.art||'')))return;
     }
     let art=e.art||'EG',kunde=e.kunde||'';
-    if(e.gcal&&art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.suffix){art=pa.art;kunde=pa.rest;}}
+    if(e.gcal&&art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.suffix){art=pa.art;kunde=pa.rest||kunde;}}
+    else if(e.gcal&&(art==='AG'||art==='BG')){const pa=gcalArt(kunde);if(pa.wort){art=pa.art;kunde=pa.rest||kunde;}}
     if(art==='PRIVAT')return;
     if(e.gcal&&(art==='AG'||art==='BG')&&kalGespraech(kunde,e.name))return; // Wochengespräch – kein Kundentermin
     if(e.gcal&&kalInfo(kunde))return; // reine Notiz im Kalender („BG follow up Balint") – kein Termin, der stattfindet
@@ -3670,7 +3671,8 @@ function wEntriesFor(person,start,wk,quelle){ // quelle: Wochenplan-Daten einer 
     const o={auto:false,gcal:!!e.gcal,_id:e._id,art:e.art||'EG',tag:+e.tag||0,zeit:e.zeit||'',kunde:e.kunde||'',ort:e.ort||'',status:e.status||'',name:person};
     if(e.dealRef){o.dealRef=e.dealRef;o.ts=e.ts||'';return o;} // alter Termin eines Kunden (verschoben/abgesagt) – bleibt, wie er ist
     if(GP_ART[o.art]){const g=gpFuerName(o.kunde);if(g)o.gpId=g.id;}
-    if(o.gcal&&o.art==='PRIVAT'){const pa=gcalArt(o.kunde);if(pa.art!=='PRIVAT'){o.art=pa.art;o.kunde=pa.rest;}} // früher gespeicherte Einträge („Peschek BG", „Sponsoring Huber") neu lesen
+    if(o.gcal&&o.art==='PRIVAT'){const pa=gcalArt(o.kunde);if(pa.art!=='PRIVAT'){o.art=pa.art;o.kunde=pa.rest||o.kunde;}} // früher gespeicherte Einträge („Peschek BG", „Sponsoring Huber") neu lesen
+    else if(o.gcal&&(o.art==='AG'||o.art==='BG')){const pa=gcalArt(o.kunde);if(pa.wort){o.art=pa.art;o.kunde=pa.rest||o.kunde;}} // v19.12-AR: „… Strategiegespräch …" ist immer BG, „Ärztepartner Erstgespräch …" immer AG
     if(o.gcal&&(o.art==='AG'||o.art==='BG'||o.art==='PRIVAT')&&kalGespraech(o.kunde,person)){o.art='WG';} // v19.12-A: Wochen-/Monatsgespräch ist kein Kundentermin
     else if(o.gcal||o.art==='AG'||o.art==='BG'){ // v19.11-Z3: gehört der Eintrag (Kalender oder von Hand) zu einem Kunden, den es schon gibt? Reine Notizen („BG follow up Balint") sind kein eigener Termin
       const info=kalInfo(o.kunde);
@@ -4921,7 +4923,36 @@ function gcalZuordnen(L){ // freigegebene Kalender den Teammitgliedern zuordnen:
   return n;
 }
 let __gcalAutoT=0,__gcalAutoLauf=false;
+/* v19.12-AR (Melanies Ansage 07.12.): Kunden, die VOR der Titel-Regel aus dem Kalender angelegt wurden, einmal richtigstellen –
+   der ganze Kalender-Titel stand als Name da, und ein Strategiegespräch war als Analyse eingetragen. Nur Kunden mit Quelle
+   „Google Kalender"; der Termin wandert nur, wenn er noch bevorsteht und es noch keinen Beratungstermin gibt. */
+let __kalTitelFix=false;
+async function kalTitelReparatur(){
+  if(__kalTitelFix||MODE!=='db'||!isAdmin()||!state.deals.length)return 0;
+  __kalTitelFix=true;
+  const heute=new Date();heute.setHours(0,0,0,0);const upd=[];
+  state.deals.forEach(d=>{
+    if(!d||(d.quelle||'')!=='Google Kalender')return;
+    const pa=gcalArt(d.name||'');if(!pa.wort||(pa.rest||'').length<3)return;
+    const alt=d.name;d.name=pa.rest;histAdd(d,'Name aus dem Kalender-Titel bereinigt: „'+alt+'" → „'+pa.rest+'"');
+    const t=terminZeit(d.datumAG||'');
+    if(pa.art==='BG'&&d.status==='open'&&t&&t>=heute&&!(d.datumBG||'').trim()&&['Neuer Lead','In Bearbeitung','Analysetermin vereinbart'].includes(d.stage)){
+      const ts=d.datumAG.trim();d.datumBG=ts;d.datumAG='';
+      if(!(d.berater||'').trim())d.berater=d.analyst||'';
+      if((d.ortAG||'')&&!(d.ortBG||'')){d.ortBG=d.ortAG;d.ortAG='';}
+      terminStage(d);
+      histAdd(d,'Kalender: „Strategiegespräch" ist eine Beratung – Termin '+ts+' von AG auf BG umgestellt');
+    }
+    upd.push(d);
+  });
+  if(upd.length){
+    try{await dbPersistMany(upd);}catch(e){}
+    try{markDirty('pipeline');markDirty('liste');if(activeTab()==='woche')renderWoche();}catch(e){}
+  }
+  return upd.length;
+}
 async function gcalAuto(sofort){
+  try{kalTitelReparatur();}catch(e){}
   if(!GCAL_CLIENT_ID||MODE!=='db'||!wocheCol||!ME||__gcalAutoLauf)return;
   if(!gcalVerbunden())return; // abgelaufen → der nächste Tipp verlängert still (siehe unten)
   if(!sofort&&(document.hidden||Date.now()-__gcalAutoT<9*60000))return;
@@ -5187,7 +5218,8 @@ function kalCheck(person,extraStart){
     const wk=wkKeyOf(start);
     const L=wocheDaten(wk).filter(e=>e.type!=='ov'&&e.gcal&&nameEq(e.name,person)).map(e=>{
       let art=e.art||'PRIVAT',kunde=(e.kunde||'').trim();const titel=(art!=='PRIVAT'?art+' ':'')+kunde;
-      if(art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.suffix){art=pa.art;kunde=pa.rest;}}
+      if(art==='PRIVAT'){const pa=gcalArt(kunde);if(pa.suffix){art=pa.art;kunde=pa.rest||kunde;}}
+      else if(art==='AG'||art==='BG'){const pa=gcalArt(kunde);if(pa.wort){art=pa.art;kunde=pa.rest||kunde;}}
       return {e,art,kunde,titel,tag:+e.tag||0,zeit:e.zeit||'',ort:(e.ort||'').trim(),info:kalInfo(kunde)};
     });
     L.forEach(x=>{
