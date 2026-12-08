@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-AR";
+const APP_VERSION="19.12-AS";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -1049,6 +1049,25 @@ function visibleDeals(){
     return hit(d.telefonist)||hit(d.analyst)||hit(d.berater);
   });
 }
+/* v19.12-AS (Melanies Ansage 08.12.): Nach dem Neuladen dort weitermachen, wo man war – Reiter und Bereich der CEO-Seite.
+   Gilt für dasselbe Browser-Fenster; frisch geöffnet nur, wenn es keine halbe Stunde her ist (sonst normale Startseite).
+   Gemerkt wird erst, nachdem beim Start wiederhergestellt wurde – sonst überschreibt der Startvorgang den Platz. */
+function ortLesen(){
+  try{const a=sessionStorage.getItem('censa_ort');if(a)return JSON.parse(a)||{};}catch(e){}
+  try{const o=JSON.parse(localStorage.getItem('censa_ort')||'null');if(o&&Date.now()-(o.ts||0)<30*60000)return o;}catch(e){}
+  return {};
+}
+function ortMerken(k,v){
+  if(!window.__ortFertig)return;
+  const o=ortLesen();o[k]=v;o.ts=Date.now();const t=JSON.stringify(o);
+  try{sessionStorage.setItem('censa_ort',t);}catch(e){}try{localStorage.setItem('censa_ort',t);}catch(e){}
+}
+function ortHerstellen(){ // einmal, sobald feststeht, wer angemeldet ist (vorher sind manche Reiter noch versteckt)
+  if(window.__ortFertig||!ME)return;
+  const t=ortLesen().tab;
+  if(t){const b=document.querySelector('.tabs button[data-tab="'+t+'"]');if(b&&!b.classList.contains('hide')&&!b.classList.contains('on'))b.click();}
+  window.__ortFertig=true;
+}
 function applyRoleUI(){
   const admin=isAdmin();
   const ids={btnImport:admin,btnExport:admin,btnReset:admin};
@@ -1067,6 +1086,7 @@ function applyRoleUI(){
       const tb=document.querySelector('.tabs button[data-tab="telefon"]');if(tb)tb.click();
     }
   }
+  try{ortHerstellen();}catch(e){}
   const badge=document.getElementById('meBadge');
   if(badge)badge.innerHTML=AUTH_USER?('👤 '+esc(ME?ME.name:(AUTH_USER.email||''))+' <span style="color:var(--ink-3)">('+esc(myRole()||'—')+')</span> <a href="#" id="meLogout" style="color:var(--ink-3);font-size:11px">abmelden</a>'):'';
   const lo=document.getElementById('meLogout');
@@ -2668,6 +2688,7 @@ function steuerungSecs(host){ // CEO-Seite als Reiter statt Scrollen (Melanies A
     }else if(cur){cur.els.push(el);}
   }
   if(secs.length<2)return;
+  if(!host.__ortDa){const g=ortLesen().sec,gi=g?secs.findIndex(x=>x.t===g):-1;if(gi>=0){host.__sec=gi;host.__ortDa=true;}} // nach dem Neuladen: der Bereich von vorhin
   if(host.__sec==null||host.__sec>=secs.length){let di=secs.findIndex(s=>/Termine des Teams/.test(s.t));if(di<0)di=secs.findIndex(s=>/Tages-Dispo/.test(s.t));host.__sec=di>=0?di:0;} // Startseite: Termine des Teams (Melanies Ansage 25.11.)
   /* v19.12-Z (Melanies Ansage 06.12.): oben nur die Bereiche, die man ständig braucht (höchstens 5, selbst wählbar) –
      alles andere steckt hinter „⋯ Mehr". Die Auswahl merkt sich das Gerät. */
@@ -2699,7 +2720,7 @@ function steuerungSecs(host){ // CEO-Seite als Reiter statt Scrollen (Melanies A
       try{localStorage.setItem(FAVK,JSON.stringify(fav));}catch(err){}
       return zeichne();}
     if(e.target.closest('[data-csmehr]')){host.__secMehr=!host.__secMehr;return zeichne();}
-    const b=e.target.closest('[data-cs]');if(!b)return;host.__sec=+b.dataset.cs;host.__secMehr=false;show();
+    const b=e.target.closest('[data-cs]');if(!b)return;host.__sec=+b.dataset.cs;host.__secMehr=false;host.__ortDa=true;ortMerken('sec',(secs[host.__sec]||{}).t||'');show();
   });
   show();
 }
@@ -10347,6 +10368,7 @@ document.addEventListener('click',e=>{const h=document.querySelector('header');i
   place();if(mq.addEventListener)mq.addEventListener('change',place);else if(mq.addListener)mq.addListener(place);})();
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  ortMerken('tab',b.dataset.tab);
   document.querySelector('header').classList.remove('open');
   try{const tb=b.parentElement;tb.scrollTo({left:b.offsetLeft-(tb.clientWidth-b.offsetWidth)/2,behavior:'smooth'});}catch(e){}
   try{if(window.matchMedia('(max-width:760px)').matches)window.scrollTo(0,0);}catch(e){}
