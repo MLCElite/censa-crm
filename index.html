@@ -635,7 +635,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BB";
+const APP_VERSION="19.12-BC";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -725,11 +725,19 @@ function lzZeilen(){ // Schritte mit „bei Sekunde" und „hat gedauert" + die 
   }catch(e){}
   return {Z:Z,B:B,sek:sek};
 }
+function lzSpeicher(){ // v19.12-BC: bleibt der Schnellstart auf diesem Gerät erhalten?
+  let app=false;try{app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(e){}
+  const ua=navigator.userAgent||'',inApp=/Telegram|FBAN|FBAV|Instagram|WhatsApp|Line\/|GSA\/|LinkedInApp/i.exec(ua);
+  return 'Speicher: '+(app?'als Startbildschirm-App geöffnet':'im Browser geöffnet')+(inApp?' (innerhalb von '+inApp[0].replace('/','')+' – eigener, leerer Speicher!)':'')
+    +' · dauerhaft: '+(window.__lzFest===true?'ja':window.__lzFest===false?'nein':'unbekannt')+(window.__lzMB!=null?' · belegt '+window.__lzMB+' MB':'')
+    +(window.__blitzFehler?' · Schnellstart-Fehler: '+window.__blitzFehler:'');
+}
 function lzText(){
   const o=lzZeilen(),L=['CENSA CRM v'+APP_VERSION+' · Ladezeit'];
   o.Z.forEach(z=>L.push(z.bei+'  ('+(z.h?'':'+')+o.sek(z.dauer)+')  '+z.n+(z.x?' – '+z.x:'')));
   if(o.B.length){L.push('Bausteine:');o.B.forEach(b=>L.push('  '+b.n+': '+o.sek(b.d)+(b.c?' (aus dem Gerätespeicher)':'')));}
   try{const c=navigator.connection;L.push('Gerät: '+innerWidth+'×'+innerHeight+(c&&c.effectiveType?' · Netz '+c.effectiveType:'')+(navigator.onLine===false?' · OFFLINE':''));}catch(e){}
+  try{L.push(lzSpeicher());}catch(e){}
   return L.join('\n');
 }
 function lzZeigen(){
@@ -742,6 +750,7 @@ function lzZeigen(){
     <div style="padding:10px 18px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;font-size:13.5px;line-height:1.35">
       ${o.Z.map(z=>`<div style="display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0"><b>${esc(z.n)}</b>${z.x?`<br><span style="color:var(--ink-2);font-size:12.5px">${esc(z.x)}</span>`:''}</span><span style="white-space:nowrap;color:var(--ink-2)">bei ${z.bei}</span><b style="white-space:nowrap;min-width:62px;text-align:right;color:${(z.dauer===max&&max>400)||z.h?'var(--bad)':'var(--ink)'}">${z.h?'':'+'}${o.sek(z.dauer)}</b></div>`).join('')}
       ${o.B.length?`<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:12px 0 4px">Bausteine aus dem Internet</div>`+o.B.map(b=>`<div style="display:flex;gap:10px;padding:3px 0"><span style="flex:1">${esc(b.n)}</span><span style="color:var(--ink-2)">${b.c?'aus dem Gerätespeicher':''}</span><b style="min-width:62px;text-align:right">${o.sek(b.d)}</b></div>`).join(''):''}
+      <div style="font-size:12px;color:var(--ink-2);margin-top:10px">${esc((()=>{try{return lzSpeicher();}catch(e){return '';}})())}</div>
     </div>
     <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px"><button type="button" class="btn" id="lzKop">Text kopieren</button><button type="button" class="btn pri" id="lzZu" style="margin-left:auto">Schließen</button></div></div>`;
   document.body.appendChild(w);
@@ -757,7 +766,24 @@ function setDbState(txt,color){const el=document.getElementById('dbState');if(el
 function blitzDb(){return new Promise((res,rej)=>{const r=indexedDB.open('censaBlitz',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function blitzGet(){try{const db=await blitzDb();return await new Promise(res=>{const g=db.transaction('kv').objectStore('kv').get('deals');g.onsuccess=()=>res(g.result||null);g.onerror=()=>res(null);});}catch(e){return null;}}
 let __blitzT=null;
-function blitzSave(){clearTimeout(__blitzT);__blitzT=setTimeout(async()=>{try{const db=await blitzDb();const tB=performance.now();db.transaction('kv','readwrite').objectStore('kv').put(JSON.parse(JSON.stringify(state.deals)),'deals');if((window.__lzB=(window.__lzB||0)+1)<=3)lz('Schnellstart fürs nächste Mal gemerkt','hat '+Math.round(performance.now()-tB)+' ms gedauert');}catch(e){}},4000);}
+/* v19.12-BC (Melanies Handy-Messung 11.12.: 30 s, „nichts gemerkt"): Gemeldet wird erst, wenn das Gerät das Merken bestätigt hat –
+   und es wird sichtbar gemeldet, wenn das Gerät ablehnt (voller Speicher, privater Tab). So zeigt die nächste Messung die Ursache. */
+function blitzSave(){clearTimeout(__blitzT);__blitzT=setTimeout(async()=>{
+  const nr=(window.__lzB=(window.__lzB||0)+1);let gemeldet=false;
+  const fehl=x=>{if(gemeldet)return;gemeldet=true;window.__blitzFehler=String(x||'Gerät lehnt ab');if(nr<=3)lz('⚠ Schnellstart konnte NICHT gemerkt werden',window.__blitzFehler+' – nächstes Öffnen wird wieder langsam');};
+  try{const db=await blitzDb();const tB=performance.now(),n=state.deals.length;
+    const tx=db.transaction('kv','readwrite');
+    tx.oncomplete=()=>{if(gemeldet)return;gemeldet=true;window.__blitzFehler='';if(nr<=3)lz('Schnellstart fürs nächste Mal gemerkt',n+' Kunden · hat '+Math.round(performance.now()-tB)+' ms gedauert');};
+    tx.onerror=()=>fehl(tx.error&&tx.error.name);tx.onabort=()=>fehl(tx.error&&tx.error.name);
+    tx.objectStore('kv').put(JSON.parse(JSON.stringify(state.deals)),'deals');
+  }catch(e){fehl(e&&(e.name||e.message));}},4000);}
+/* Gerät bitten, den Speicher dieser Seite nicht von selbst zu leeren (Chrome/Safari fragen dabei nicht nach; Firefox würde fragen → dort nicht).
+   Dazu fürs Messprotokoll festhalten: dauerhaft ja/nein, wie viel belegt ist, ob das CRM als Startbildschirm-App läuft. */
+function speicherHalten(){try{
+  const st=navigator.storage;if(!st)return;
+  if(st.persisted)st.persisted().then(p=>{window.__lzFest=!!p;if(!p&&st.persist&&!/firefox|fxios/i.test(navigator.userAgent))return st.persist().then(q=>{window.__lzFest=!!q;});}).catch(()=>{});
+  if(st.estimate)st.estimate().then(e=>{window.__lzMB=Math.round((e.usage||0)/1048576);}).catch(()=>{});
+}catch(e){}}
 
 async function ladeStart(col,n){
   try{const c=await col.limit(n).get({source:'cache'});if(c&&!c.empty)return c;}catch(e){}
@@ -11015,7 +11041,7 @@ lsLoad();render();
       // Gerät eines Geschäftspartners: den alten Zwischenspeicher (noch mit ALLEN Kunden) einmalig leeren
       try{if(localStorage.getItem('censa_rolle_hint')==='gp:'+meMail&&!localStorage.getItem('censa_cache_geleert')){await fs.clearPersistence();localStorage.setItem('censa_cache_geleert','1');}}catch(e){}
       try{await fs.enablePersistence({synchronizeTabs:true});}catch(e){}
-      lz('Gerätespeicher bereit');
+      lz('Gerätespeicher bereit');speicherHalten();
       const t0=await ladeStart(teamCol,200);
       TEAM=t0.docs.map(s=>{const m=Object.assign({},s.data()||{});m.id=s.id;return m;});
       try{lz('Team geladen',TEAM.length+' Zugänge · '+(t0.metadata&&t0.metadata.fromCache?'vom Gerät':'vom Server'));}catch(e){}
@@ -11047,6 +11073,7 @@ lsLoad();render();
         setDbState('🟡 Schnellstart · '+state.deals.length+' · Live-Abgleich läuft …','var(--warn)');
         applyRoleUI();render();
       }else{
+        setDbState('⏳ Erstes Laden auf diesem Gerät – alle Kunden werden einmal geholt, das dauert bis zu einer halben Minute …','var(--warn)');
         const s0=await ladeStart(dealsQ(),10000);
         MODE='db';
         state.deals=ohnePrivat(s0.docs.map(s=>{const b=Object.assign(blank(),s.data());b.id=s.id;return b;}));
