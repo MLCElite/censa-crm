@@ -379,6 +379,8 @@
   .gptoggle{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;cursor:pointer;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 12px}
   .gptoggle input{width:16px;height:16px;accent-color:var(--warn)}
   .detrow>td{background:var(--surface-2)!important;cursor:default;white-space:normal;padding:12px 14px}
+  .selc{width:36px;text-align:center;cursor:pointer}
+  .selc input{width:18px;height:18px;margin:0;cursor:pointer;vertical-align:middle}
   .dcard{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px 16px}
   .dcol{display:flex;flex-direction:column;gap:6px;min-width:0}
   .dl{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--ink-3)}
@@ -635,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BC";
+const APP_VERSION="19.12-BD";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -1357,7 +1359,7 @@ function listeDetailHtml(d){
   const SHORT=['Neu','Bearb.','AG term.','Analyse','BG term.','Beratung'];
   const cur=STAGES.indexOf(d.stage);
   const eh=ehAbschluss(d);
-  return `<tr class="detrow"><td colspan="10"><div class="dcard">
+  return `<tr class="detrow"><td colspan="${isAdmin()?12:11}"><div class="dcard">
     <div class="dcol">
       <div class="dl">Kontakt</div>
       ${d.telefon?`<a href="tel:${esc((d.telefon||'').replace(/[^+\d]/g,''))}" class="dv" style="color:var(--brand-ink);font-weight:700">☎ ${esc(d.telefon)}</a>`:'<span class="dv">☎ —</span>'}
@@ -1388,6 +1390,113 @@ function listeDetailHtml(d){
     </div>
   </div></td></tr>`;
 }
+/* ---------- v19.12-BD (Melanies Auftrag 15.12.): ausgewählte Leads als CSV oder PDF herunterladen ----------
+   In der Kundenliste (nur Admin) hat jede Zeile ein Häkchen, das Häkchen im Tabellenkopf nimmt alle aus dem aktuellen Filter.
+   „⬇ Export" lädt die angehakten Leads – ist nichts angehakt, alle aus dem Filter. CSV mit Strichpunkt und Umlauten für Excel,
+   PDF als Liste im Querformat. Es wird nichts verändert und nichts an einen Server geschickt; die Datei entsteht am Gerät. */
+const EXP_STATUS=d=>d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren':'Offen';
+const EXP_SP=[['Name',d=>d.name],['Firma',d=>d.org],['Kundentyp',d=>d.kundentyp],['Telefon',d=>d.telefon],['E-Mail',d=>d.email],['Straße',d=>d.strasse],['PLZ',d=>d.plz],['Ort',d=>d.ort],['Gebiet',d=>d.bezirk],['Branche',d=>d.branche],['Quelle',d=>d.quelle],['Phase',d=>d.stage],['Status',EXP_STATUS],['Telefonist',d=>d.telefonist],['Analyst',d=>d.analyst],['Berater',d=>d.berater],['AG-Termin',d=>d.datumAG],['BG-Termin',d=>d.datumBG],['Wiedervorlage',d=>d.wiedervorlage]];
+function expZelle(v){
+  let s=(v==null?'':String(v)).replace(/[\r\n\t]+/g,' ').trim();
+  if(/^[=+\-@]/.test(s)||/^0\d+$/.test(s))s='\t'+s; // Excel soll daraus keine Formel machen und bei Telefonnummern die führende 0 / das + behalten
+  return /[";\t]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+}
+function expCsv(L){return '﻿'+[EXP_SP.map(x=>x[0]).join(';')].concat(L.map(d=>EXP_SP.map(x=>expZelle(x[1](d))).join(';'))).join('\r\n')+'\r\n';}
+function expPdfText(v){ // die eingebaute PDF-Schrift kennt nur westeuropäische Zeichen – alles andere wird sinnvoll ersetzt statt verstümmelt
+  const M={'ł':'l','Ł':'L','đ':'d','Đ':'D','ı':'i','İ':'I','ő':'ö','Ő':'Ö','ű':'ü','Ű':'Ü','–':'-','—':'-','„':'"','“':'"','”':'"','‚':"'",'’':"'",'‘':"'",'…':'...','→':'->','€':'EUR'};
+  return (v==null?'':String(v)).replace(/[ \t]+/g,' ').replace(/[^\x0a\x20-\x7e\xa0-\xff]/g,c=>{if(M[c]!=null)return M[c];const n=c.normalize('NFD').replace(/[̀-ͯ]/g,'');return /^[\x20-\x7e\xa0-\xff]+$/.test(n)?n:'';}).trim();
+}
+async function expPdf(L){ // → Blob oder null (Baustein nicht ladbar)
+  if(!(await libLaden(LIB_PDFBAUEN,()=>window.jspdf&&window.jspdf.jsPDF)))return null;
+  const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'l'}),W=297,H=210,R=10,ZH=3.5;
+  const SP=[['Nr.',9,(d,i)=>String(i+1)],
+    ['Name / Firma',52,d=>[d.name,(d.org&&d.org!==d.name)?d.org:''].filter(x=>(x||'').trim()).join('\n')||'-'],
+    ['Telefon',32,d=>d.telefon],['E-Mail',48,d=>d.email],
+    ['Adresse',48,d=>[d.strasse,[d.plz,d.ort].filter(x=>(x||'').trim()).join(' ')].filter(x=>(x||'').trim()).join('\n')],
+    ['Phase',30,d=>d.status==='open'?d.stage:EXP_STATUS(d)],
+    ['Zuständig',32,d=>[['T',d.telefonist],['A',d.analyst],['B',d.berater]].filter(x=>(x[1]||'').trim()).map(x=>x[0]+': '+x[1]).join('\n')],
+    ['Termine',26,d=>[['AG',d.datumAG],['BG',d.datumBG]].filter(x=>(x[1]||'').trim()).map(x=>x[0]+' '+x[1]).join('\n')]];
+  const h=new Date(),datum=calPad(h.getDate())+'.'+calPad(h.getMonth()+1)+'.'+h.getFullYear();
+  let y=0;
+  const kopf=()=>{
+    pdf.setFont('helvetica','bold');pdf.setFontSize(13);pdf.setTextColor(20,33,61);pdf.text('CENSA · Leads',R,13);
+    pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.setTextColor(90,96,112);pdf.text(L.length+(L.length===1?' Eintrag':' Einträge')+' · Stand '+datum,W-R,13,{align:'right'});
+    pdf.setFillColor(20,33,61);pdf.rect(R,17,W-2*R,6.5,'F');pdf.setFont('helvetica','bold');pdf.setFontSize(8);pdf.setTextColor(255,255,255);
+    let x=R;SP.forEach(c=>{pdf.text(c[0],x+1.5,21.4);x+=c[1];});
+    pdf.setFont('helvetica','normal');pdf.setTextColor(26,34,51);y=23.5;
+  };
+  kopf();
+  L.forEach((d,i)=>{
+    pdf.setFontSize(8);
+    const Z=SP.map(c=>{const t=expPdfText(c[2](d,i));return t?t.split('\n').reduce((a,p)=>a.concat(pdf.splitTextToSize(p,c[1]-3)),[]):[];});
+    const zh=Math.max(1,...Z.map(z=>z.length))*ZH+2.4;
+    if(y+zh>H-12){pdf.addPage('a4','l');kopf();}
+    if(i%2===1){pdf.setFillColor(244,246,250);pdf.rect(R,y,W-2*R,zh,'F');}
+    let x=R;Z.forEach((z,k)=>{if(z.length){if(k===1){pdf.setFont('helvetica','bold');pdf.text(z.slice(0,1),x+1.5,y+3.6);pdf.setFont('helvetica','normal');if(z.length>1)pdf.text(z.slice(1),x+1.5,y+3.6+ZH);}else pdf.text(z,x+1.5,y+3.6);}x+=SP[k][1];});
+    pdf.setDrawColor(223,226,236);pdf.setLineWidth(0.15);pdf.line(R,y+zh,W-R,y+zh);
+    y+=zh;
+  });
+  const n=pdf.getNumberOfPages();
+  for(let p=1;p<=n;p++){pdf.setPage(p);pdf.setFont('helvetica','normal');pdf.setFontSize(7.5);pdf.setTextColor(120,126,140);
+    pdf.text('Vertraulich – enthält personenbezogene Daten. Nur für Berechtigte.',R,H-6);pdf.text('Seite '+p+' von '+n,W-R,H-6,{align:'right'});}
+  return pdf.output('blob');
+}
+function expIos(){try{return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}catch(e){return false;}}
+function expLaden(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>{try{URL.revokeObjectURL(u);}catch(e){}},8000);}
+async function expAusgeben(blob,name,typ){ // → 'ok' | 'tippen' (iPhone/iPad: das Teilen-Menü braucht manchmal einen frischen Tipp)
+  if(expIos()&&navigator.canShare&&navigator.share){
+    try{const f=new File([blob],name,{type:typ});
+      if(navigator.canShare({files:[f]})){
+        try{await navigator.share({files:[f]});return 'ok';}
+        catch(e){if(e&&e.name==='AbortError')return 'ok';if(e&&e.name==='NotAllowedError')return 'tippen';}
+      }
+    }catch(e){}
+  }
+  expLaden(blob,name);return 'ok';
+}
+function listeSelInfo(host){ // Beschriftung des Export-Knopfs + Häkchen im Tabellenkopf nachziehen
+  try{const n=(host.__sel||new Set()).size,el=host.querySelector('#expN');if(el)el.textContent=n?'('+n+' angehakt)':'(alle '+(host.__rowsN||0)+')';}catch(e){}
+}
+function expDialog(L,gewaehlt,auswahlWeg){
+  const alt=document.getElementById('expOv');if(alt)alt.remove();
+  const w=document.createElement('div');w.id='expOv';
+  w.style.cssText='position:fixed;inset:0;z-index:10040;background:rgba(15,20,30,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+  w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:16px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <div style="padding:16px 18px 6px"><div style="font-size:18px;font-weight:800">⬇ Leads herunterladen</div>
+      <div style="font-size:13.5px;color:var(--ink-2);margin-top:5px;line-height:1.45">${gewaehlt?`<b>${L.length}</b> angehakte${L.length===1?'r Lead':' Leads'}`:`Nichts angehakt – es kommen alle <b>${L.length}</b> Leads aus dem aktuellen Filter`}.</div></div>
+    <div style="padding:10px 18px;display:grid;gap:9px">
+      <button type="button" class="btn pri" data-exp="csv" style="justify-content:center;padding:12px">📊 CSV-Datei (für Excel)</button>
+      <button type="button" class="btn" data-exp="pdf" style="justify-content:center;padding:12px">📄 PDF-Liste (zum Lesen und Drucken)</button>
+      <div id="expSt" style="font-size:12.5px;color:var(--ink-2);min-height:18px;line-height:1.4"></div>
+      <div style="font-size:12px;color:var(--ink-3);line-height:1.4">Die Datei enthält Kundendaten – bitte nur an Berechtigte weitergeben.</div>
+    </div>
+    <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px">${gewaehlt?'<button type="button" class="btn" data-exp="weg">Häkchen entfernen</button>':''}<button type="button" class="btn" data-exp="zu" style="margin-left:auto">Schließen</button></div></div>`;
+  document.body.appendChild(w);
+  const st=t=>{const e=w.querySelector('#expSt');if(e)e.innerHTML=t;};
+  const h=new Date(),stamp=h.getFullYear()+'-'+calPad(h.getMonth()+1)+'-'+calPad(h.getDate());
+  let busy=false,bereit=null;
+  const raus=async(blob,name,typ)=>{
+    const r=await expAusgeben(blob,name,typ);
+    if(r==='tippen'){bereit={blob,name,typ};st('✅ Datei ist fertig. <button type="button" class="mini-btn" data-exp="teilen" style="font-weight:800">Jetzt sichern / teilen</button>');return;}
+    toast(L.length+(L.length===1?' Lead':' Leads')+' heruntergeladen');w.remove();
+  };
+  w.addEventListener('click',async e=>{
+    if(e.target===w){w.remove();return;}
+    const b=e.target.closest('[data-exp]');if(!b)return;const a=b.dataset.exp;
+    if(a==='zu'){w.remove();return;}
+    if(a==='weg'){w.remove();try{auswahlWeg&&auswahlWeg();}catch(x){}toast('Häkchen entfernt');return;}
+    if(a==='teilen'&&bereit){const x=bereit;try{const f=new File([x.blob],x.name,{type:x.typ});await navigator.share({files:[f]});w.remove();}catch(err){if(!(err&&err.name==='AbortError')){expLaden(x.blob,x.name);w.remove();}}return;}
+    if(busy)return;
+    if(a==='csv'){busy=true;try{await raus(new Blob([expCsv(L)],{type:'text/csv;charset=utf-8'}),'CENSA-Leads_'+stamp+'_'+L.length+'.csv','text/csv');}catch(err){st('❌ Das hat nicht geklappt – bitte noch einmal versuchen.');}busy=false;return;}
+    if(a==='pdf'){
+      if(L.length>1500){st('Für mehr als 1.500 Leads bitte die CSV-Datei nehmen – das PDF hätte über 100 Seiten.');return;}
+      busy=true;st('PDF wird erstellt …');
+      try{const blob=await expPdf(L);if(!blob){st('❌ Der PDF-Baustein konnte nicht geladen werden – Internetverbindung prüfen oder die CSV-Datei nehmen.');busy=false;return;}
+        st('');await raus(blob,'CENSA-Leads_'+stamp+'_'+L.length+'.pdf','application/pdf');
+      }catch(err){st('❌ Das PDF konnte nicht erstellt werden – bitte die CSV-Datei nehmen.');}
+      busy=false;return;}
+  });
+}
 function renderListe(){
   const host=document.getElementById('view-liste');
   const DS=visibleDeals();
@@ -1414,6 +1523,8 @@ function renderListe(){
   const berater=[...new Set(DS.map(d=>d.berater).filter(Boolean))].sort();
   const stCls=d=>d.status==='won'?'style="color:var(--good);font-weight:700"':d.status==='lost'?'style="color:var(--bad)"':'';
   const MAXD=host.__max||200;const show=rows.slice(0,MAXD); // Tempo: nur die ersten Zeilen bauen, Rest auf Knopfdruck
+  const SEL=host.__sel||(host.__sel=new Set()); // v19.12-BD: angehakte Leads (bleiben über Filterwechsel hinweg angehakt)
+  host.__rowsN=rows.length;
   host.innerHTML=`<div class="filters">
     <input id="fSearch" placeholder="Suche Name, Tel, Ort…" value="${esc(host.__q||'')}">
     <div class="fsel"><select id="fBez"><option value="">Alle Gebiete</option>${bezirke.map(x=>`<option${fb===x?' selected':''}>${esc(x)}</option>`).join('')}</select>
@@ -1430,13 +1541,15 @@ function renderListe(){
       <datalist id="asgList">${[...new Set([...telefonisten,...analysten,...berater,...TEAM.map(m=>m.name)])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
       <button class="btn" id="asgBtn">Zuteilen (${rows.length})</button>
       <button class="btn" id="splitBtn" title="Gefilterte Leads gleichmäßig auf mehrere Telefonisten verteilen">⚖ Aufteilen</button>
+      <button class="btn" id="expBtn" title="Angehakte Leads als CSV oder PDF herunterladen – ohne Häkchen: alle aus dem aktuellen Filter">⬇ Export <span id="expN"></span></button>
     </span>`:''}
     <span class="kpi">${rows.length} Datensätze</span>
   </div>
   <div class="tablewrap"><table><thead><tr>
+    ${isAdmin()?`<th class="selc" title="Alle ${rows.length} Leads aus dem aktuellen Filter an- oder abhaken"><input type="checkbox" id="fSelAll"${rows.length&&rows.every(d=>SEL.has(d.id))?' checked':''}></th>`:''}
     ${['name','kundentyp','telefon','bezirk','branche','ort','quelle','stage','telefonist','analyst','berater'].map(c=>`<th data-c="${c}">${({name:'Name',kundentyp:'Typ',telefon:'Telefon',bezirk:'Gebiet',branche:'Branche',ort:'Ort',quelle:'Quelle',stage:'Phase',telefonist:'Telefonist',analyst:'Analyst',berater:'Berater'})[c]}</th>`).join('')}
   </tr></thead><tbody>
-    ${show.map(d=>`<tr data-id="${d.id}"${host.__openId===d.id?' style="background:var(--brand-bg)"':''}><td><b>${esc(d.name||d.org||'—')}</b>${(()=>{const L=leadLuecken(d);const n=(d.analyse||[]).length;return (n?` <span class="tg anh" title="${n} Datei(en) angehängt">📎 ${n}</span>`:'')+(L.doc?` <span class="tg lk-doc" title="Es fehlt: ${esc(L.map(x=>x.t).join(', '))}">${L.filter(x=>x.doc).map(x=>LK_IC[x.k]).join('')} fehlt</span>`:(L.length?` <span class="tg od" title="Es fehlt: ${esc(L.map(x=>x.t).join(', '))}">⚠ ${L.length}</span>`:''));})()}</td><td>${badge(d.kundentyp)}</td><td class="tnum">${esc(d.telefon)}</td><td>${esc(d.bezirk||'')}</td><td>${esc(d.branche||'')}</td><td>${esc(d.ort)}</td><td>${esc(d.quelle)}</td><td ${stCls(d)}>${d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren':esc(d.stage)}</td><td>${esc(d.telefonist||'')}</td><td>${esc(d.analyst)}</td><td>${esc(d.berater)}</td></tr>${host.__openId===d.id?listeDetailHtml(d):''}`).join('')}
+    ${show.map(d=>`<tr data-id="${d.id}"${host.__openId===d.id?' style="background:var(--brand-bg)"':''}>${isAdmin()?`<td class="selc"><input type="checkbox" class="fSel" data-id="${d.id}"${SEL.has(d.id)?' checked':''} aria-label="Lead auswählen"></td>`:''}<td><b>${esc(d.name||d.org||'—')}</b>${(()=>{const L=leadLuecken(d);const n=(d.analyse||[]).length;return (n?` <span class="tg anh" title="${n} Datei(en) angehängt">📎 ${n}</span>`:'')+(L.doc?` <span class="tg lk-doc" title="Es fehlt: ${esc(L.map(x=>x.t).join(', '))}">${L.filter(x=>x.doc).map(x=>LK_IC[x.k]).join('')} fehlt</span>`:(L.length?` <span class="tg od" title="Es fehlt: ${esc(L.map(x=>x.t).join(', '))}">⚠ ${L.length}</span>`:''));})()}</td><td>${badge(d.kundentyp)}</td><td class="tnum">${esc(d.telefon)}</td><td>${esc(d.bezirk||'')}</td><td>${esc(d.branche||'')}</td><td>${esc(d.ort)}</td><td>${esc(d.quelle)}</td><td ${stCls(d)}>${d.status==='won'?'Gewonnen':d.status==='lost'?'Verloren':esc(d.stage)}</td><td>${esc(d.telefonist||'')}</td><td>${esc(d.analyst)}</td><td>${esc(d.berater)}</td></tr>${host.__openId===d.id?listeDetailHtml(d):''}`).join('')}
   </tbody></table></div>
   ${rows.length>show.length?`<div style="padding:10px 0"><button class="btn" id="fMore">➕ ${Math.min(500,rows.length-show.length)} weitere anzeigen (${rows.length-show.length} noch nicht geladen)</button></div>`:''}`;
   host.querySelector('#fSearch').addEventListener('input',e=>{host.__q=e.target.value;host.__max=200;clearTimeout(host.__qT);host.__qT=setTimeout(()=>{const pos=e.target.selectionStart;renderListe();const np=host.querySelector('#fSearch');if(np){np.focus();np.setSelectionRange(pos,pos);}},160);});
@@ -1474,9 +1587,22 @@ function renderListe(){
   host.querySelector('#fTyp').addEventListener('change',e=>{host.__typ=e.target.value;renderListe();});
   host.querySelector('#fQuelle').addEventListener('change',e=>{host.__quelle=e.target.value;renderListe();});
   host.querySelector('#fLk').addEventListener('change',e=>{host.__lk=e.target.value;host.__max=200;renderListe();});
-  host.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{const c=th.dataset.c;if(sortCol===c)sortDir*=-1;else{sortCol=c;sortDir=1;}renderListe();}));
+  host.querySelectorAll('th[data-c]').forEach(th=>th.addEventListener('click',()=>{const c=th.dataset.c;if(sortCol===c)sortDir*=-1;else{sortCol=c;sortDir=1;}renderListe();}));
+  // v19.12-BD: Auswahl + Export
+  const sa=host.querySelector('#fSelAll');
+  if(sa)sa.addEventListener('change',()=>{rows.forEach(d=>{if(sa.checked)SEL.add(d.id);else SEL.delete(d.id);});host.querySelectorAll('.fSel').forEach(cb=>{cb.checked=SEL.has(cb.dataset.id);});listeSelInfo(host);});
+  const eb=host.querySelector('#expBtn');
+  if(eb)eb.addEventListener('click',()=>{
+    const gew=DS.filter(d=>SEL.has(d.id)).sort((a,b)=>COLL.compare((a[sortCol]||'')+'',(b[sortCol]||'')+'')*sortDir);
+    const L=gew.length?gew:rows;
+    if(!L.length){toast('Keine Leads im Filter');return;}
+    expDialog(L,gew.length>0,()=>{SEL.clear();renderListe();});
+  });
+  listeSelInfo(host);
   if(!host.__wired){host.__wired=true;host.addEventListener('click',e=>{ // EIN Sammel-Hörer statt eines pro Zeile
     if(e.target.closest('#fMore')){host.__max=(host.__max||200)+500;renderListe();return;}
+    const sc=e.target.closest('td.selc');
+    if(sc){const cb=sc.querySelector('input');if(!cb)return;if(e.target!==cb)cb.checked=!cb.checked;const S=host.__sel||(host.__sel=new Set());if(cb.checked)S.add(cb.dataset.id);else S.delete(cb.dataset.id);listeSelInfo(host);return;}
     if(e.target.closest('.detrow')||e.target.closest('.filters')||e.target.closest('th'))return;
     const tr=e.target.closest('tbody tr[data-id]');if(!tr)return;
     host.__openId=(host.__openId===tr.dataset.id?null:tr.dataset.id);
