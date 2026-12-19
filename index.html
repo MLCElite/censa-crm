@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BF";
+const APP_VERSION="19.12-BG";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -1630,6 +1630,13 @@ function renderListe(){
         d[f]=val;
         const L={wiedervorlage:'Wiedervorlage',datumAG:'AG-Termin',datumBG:'BG-Termin'};
         histAdd(d,L[f]+': '+(old||'—')+' → '+(val||'—'));
+        if(f==='datumAG'||f==='datumBG'){ // v19.12-BG: wie überall – alten Zeitpunkt merken, Notiz, Einladung mitziehen
+          const A=f==='datumBG'?'BG':'AG';
+          if(old.trim())terminWegMerken(d,A,old);
+          if(val&&d.terminWeg)d.terminWeg=d.terminWeg.filter(y=>!(y.slice(0,2)===A&&kalGleich(y.slice(3),val)));
+          terminNotiz(d,A,old,val,'in der Liste · '+(chatName()||''));
+          if(val)terminKalNach(d,A);
+        }
         if(f==='datumAG'&&val)chatSys('📅 Analysetermin '+(old?'GEÄNDERT (war '+old+')':'gesetzt')+': '+(d.name||d.org||'—')+' – '+val+((d.analyst||'').trim()?'':' · Zuordnung über die Tages-Dispo'),d,old?(d.analyst||d.telefonist||null):null);
         if(f==='datumBG'&&val)chatSys('📅 Beratungstermin '+(old?'GEÄNDERT (war '+old+')':'gesetzt')+': '+(d.name||d.org||'—')+' – '+val+((d.berater||'').trim()?'':' · Zuordnung über die Tages-Dispo'),d,old?(d.berater||d.analyst||null):null);
         terminStage(d);
@@ -2531,7 +2538,7 @@ function zwillingeMit(d,art,alt){
     return [d.name,d.org].some(a=>(a||'').trim()&&[x.name,x.org].some(b=>(b||'').trim()&&kundeGleich(a,b)));
   });
   Z.forEach(x=>{
-    terminWegMerken(x,A,x[feld]);x[feld]=(d[feld]||'').trim();
+    const xAlt=(x[feld]||'').trim();terminWegMerken(x,A,xAlt);x[feld]=(d[feld]||'').trim();terminNotiz(x,A,xAlt,x[feld],'wie beim gleichen Kunden „'+String(d.name||d.org||'').slice(0,40)+'"');
     if(!x[feld]){
       if(A==='AG'&&x.stage==='Analysetermin vereinbart')x.stage='In Bearbeitung';
       if(A==='BG'&&x.stage==='Beratungstermin vereinbart')x.stage='Analyse & Doku';
@@ -5793,17 +5800,17 @@ function kalVerlegen(m,art,ts,person,ev,wie){ // trägt den im Google-Kalender g
   if(m.terminWeg)m.terminWeg=m.terminWeg.filter(x=>!(x.slice(0,2)===A&&kalGleich(x.slice(3),ts)));
   m[feld]=ts;
   if(!(m[rolle]||'').trim()&&!/^(Analyse|Beratung):/i.test((ev&&ev.summary)||''))m[rolle]=person;
+  terminNotiz(m,A,alt||((m.terminOffen&&m.terminOffen.art===A&&m.terminOffen.alt)||''),ts,'im Google-Kalender von '+person+' '+wie);
   if(m.terminOffen&&m.terminOffen.art===A)delete m.terminOffen;
   if(!an)delete m.bgOffen;
   terminStage(m);
   histAdd(m,(an?'Analysetermin':'Beratungstermin')+': '+(alt||'—')+' → '+ts+' (im Google-Kalender von '+person+' '+wie+')');
-  m.notizen=A+' im Google-Kalender '+wie+(alt?' (war '+alt+')':'')+' am '+todayStr().split('-').reverse().join('.')+' → neu '+ts+' | '+(m.notizen||'');
   m.upd=new Date().toISOString();
 }
 function kalAenderungen(items,person,von,bis,voll){ // → {geaendert:[Kunden, noch nicht gespeichert], verlegt:[{d,txt}]}
   const geaendert=[],verlegt=[],mark=m=>{if(!geaendert.includes(m))geaendert.push(m);};
   const L=(items||[]).filter(ev=>ev&&ev.status!=='cancelled'),ids=new Set(L.map(ev=>ev.id));
-  const pn=personNames(person),frei=[],spaeter=[];
+  const pn=personNames(person),frei=[],spaeter=[],push=[];
   const tun=(m,art,ts,ev,wie,alt)=>{kalVerlegen(m,art,ts,person,ev,wie);verlegt.push({d:m,art,txt:art+' '+ts+(alt?' (war '+alt+')':'')});mark(m);};
   L.forEach(ev=>{
     if(!(ev.start&&ev.start.dateTime))return;
@@ -5817,9 +5824,9 @@ function kalAenderungen(items,person,von,bis,voll){ // → {geaendert:[Kunden, n
       if(!m||m.status!=='open')return;
       const k=m.kal[role],cur=(m[feld]||'').trim(),prev=k.kalTs||k.termin||'';
       if(kalGleich(cur,ts)){if(k.kalTs&&!kalGleich(k.kalTs,ts)){k.kalTs=ts;mark(m);}return;}
-      if(!prev||kalGleich(prev,ts))return; // die Einladung steht, wo sie stand → geändert wurde das CRM („seither geändert" im Kunden)
+      if(!prev||kalGleich(prev,ts)){if(prev&&cur)push.push({m,art,role,ev,ts,inv:true});return;} // die Einladung steht, wo sie stand → geändert wurde das CRM → Einladung nachziehen
       const merk=()=>{k.kalTs=ts;mark(m);};
-      if(cur&&!kalGleich(cur,prev)&&(kalCrmZuletzt(m,art)||Date.parse(m.upd||'')||0)>evUpd){merk();return;} // beides geändert, das CRM zuletzt → CRM gilt
+      if(cur&&!kalGleich(cur,prev)&&(kalCrmZuletzt(m,art)||Date.parse(m.upd||'')||0)>evUpd){merk();push.push({m,art,role,ev,ts,inv:true});return;} // beides geändert, das CRM zuletzt → CRM gilt, Einladung nachziehen
       if(kalSchonWar(m,art,cur)){merk();return;}
       tun(m,art,ts,ev,'verschoben',cur);k.termin=ts;k.kalTs=ts;
       return;
@@ -5844,8 +5851,8 @@ function kalAenderungen(items,person,von,bis,voll){ // → {geaendert:[Kunden, n
     const cur=(m[feld]||'').trim();
     if(kalGleich(cur,ts)){verkn(m);if(loc&&kalOrtSetzen(m,art,loc))mark(m);return;}
     if(prev){
-      if(kalGleich(prev,ts))return; // der Eintrag steht, wo er stand → geändert wurde das CRM, das CRM gilt
-      if(cur&&!kalGleich(cur,prev)&&(kalCrmZuletzt(m,art)||Date.parse(m.upd||'')||0)>evUpd){verkn(m);return;} // beides geändert, das CRM zuletzt
+      if(kalGleich(prev,ts)){if(cur)push.push({m,art,ev,ts,inv:false});return;} // der Eintrag steht, wo er stand → geändert wurde das CRM, das CRM gilt → Eintrag nachziehen
+      if(cur&&!kalGleich(cur,prev)&&(kalCrmZuletzt(m,art)||Date.parse(m.upd||'')||0)>evUpd){verkn(m);push.push({m,art,ev,ts,inv:false});return;} // beides geändert, das CRM zuletzt → CRM gilt, Eintrag nachziehen
     }else{ // Verknüpfung aus der Zeit vor v19.12-BF: wo der Eintrag zuletzt stand, ist nicht gespeichert → erst nach dem Durchlauf, nur mit Nachweis
       if(cur)spaeter.push({m,ev,art,ts,dt,loc,evUpd,feld}); // leeres Feld füllt der bisherige Abgleich (mit seinen Sperren)
       return;
@@ -5886,19 +5893,42 @@ function kalAenderungen(items,person,von,bis,voll){ // → {geaendert:[Kunden, n
       });
     });
   }
-  return {geaendert,verlegt};
+  return {geaendert,verlegt,push};
 }
 function kalVerlegtMelden(V,person){(V||[]).forEach(v=>{try{chatSys('📅 Im Google-Kalender von '+person+' verschoben – im CRM nachgezogen: '+(v.d.name||v.d.org||'—')+' – '+v.txt,v.d);}catch(e){}});}
 async function kalHolen(tok,calId,von,bis){ // Kalender-Einträge eines Zeitraums, bis zu 4 Seiten → {ok, items, voll, status}
-  let items=[],seite='',n=0;
+  let items=[],seite='',n=0,recht='';
   do{
     const u='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(calId)+'/events?singleEvents=true&orderBy=startTime&maxResults=250'+
       '&timeMin='+encodeURIComponent(von.toISOString())+'&timeMax='+encodeURIComponent(bis.toISOString())+(seite?'&pageToken='+encodeURIComponent(seite):'');
     const r=await fetch(u,{headers:{Authorization:'Bearer '+tok}});
     if(!r.ok)return {ok:false,items:[],voll:false,status:r.status};
-    const j=await r.json();items=items.concat(j.items||[]);seite=j.nextPageToken||'';n++;
+    const j=await r.json();items=items.concat(j.items||[]);seite=j.nextPageToken||'';n++;if(j.accessRole)recht=j.accessRole;
   }while(seite&&n<4);
-  return {ok:true,items,voll:!!seite};
+  return {ok:true,items,voll:!!seite,recht};
+}
+const __kalPushNein=new Set();
+async function kalZurueckschreiben(tok,calId,P,person){ // Termin im CRM geändert, der Kalender-Eintrag steht noch am alten Platz → Eintrag in Google auf den CRM-Termin setzen
+  const fertig=[],iso=x=>x.getFullYear()+'-'+calPad(x.getMonth()+1)+'-'+calPad(x.getDate())+'T'+calPad(x.getHours())+':'+calPad(x.getMinutes())+':00';
+  for(const x of (P||[]).slice(0,12)){
+    const m=x.m,feld=x.art==='BG'?'datumBG':'datumAG',cur=(m[feld]||'').trim(),p=parseTermin(cur);
+    if(!p||m.status!=='open'||p.getTime()<=Date.now()||!terminNorm(cur)||!terminNorm(cur).zeit)continue; // nur künftige Termine mit Uhrzeit
+    const s0=new Date(x.ev.start.dateTime),e0=new Date((x.ev.end&&x.ev.end.dateTime)||x.ev.start.dateTime);
+    if(isNaN(s0.getTime())||s0.getTime()<=Date.now())continue; // Kalender-Einträge in der Vergangenheit bleiben, wie sie sind
+    const key=x.ev.id+'|'+cur;if(__kalPushNein.has(key))continue;
+    let dauer=e0.getTime()-s0.getTime();if(!(dauer>=15*60000&&dauer<=8*3600000))dauer=3600000;
+    const body={start:{dateTime:iso(p),timeZone:'Europe/Vienna'},end:{dateTime:iso(new Date(p.getTime()+dauer)),timeZone:'Europe/Vienna'}};
+    let r=null;
+    try{r=await fetch('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(calId)+'/events/'+encodeURIComponent(x.ev.id)+'?sendUpdates='+(x.inv?'all':'none'),
+      {method:'PATCH',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(body)});}catch(e){continue;}
+    if(!r||!r.ok){__kalPushNein.add(key);continue;} // z. B. nicht der eigene Eintrag → nicht bei jedem Abgleich neu versuchen
+    if(x.inv){const k=m.kal&&m.kal[x.role];if(k){k.termin=cur;k.kalTs=cur;}}
+    else{m.kalEv=m.kalEv||{};m.kalEv[x.art]={id:x.ev.id,ts:cur,von:person};}
+    histAdd(m,'📅 Google-Kalender von '+person+' nachgezogen: '+x.art+' '+cur+' (stand dort noch auf '+x.ts+')');
+    fertig.push(m);
+  }
+  if(fertig.length)await dbPersistMany(fertig);
+  return fertig.length;
 }
 const __kalFremdT={};
 async function kalAbgleichFremd(tok,m,sofort){ // Führungskraft: im freigegebenen Kalender eines Teammitglieds verschobene Kundentermine nachziehen
@@ -5910,10 +5940,10 @@ async function kalAbgleichFremd(tok,m,sofort){ // Führungskraft: im freigegeben
   let h;try{h=await kalHolen(tok,adr,von,bis);}catch(e){return 0;}
   if(!h.ok)return 0;
   let R;try{R=kalAenderungen(h.items,m.name,von,bis,h.voll);}catch(e){return 0;}
-  if(!R.geaendert.length)return 0;
-  if(!(await dbPersistMany(R.geaendert)))return 0;
-  kalVerlegtMelden(R.verlegt,m.name);
-  return R.verlegt.length;
+  let n=0;
+  if(R.geaendert.length){if(!(await dbPersistMany(R.geaendert)))return 0;kalVerlegtMelden(R.verlegt,m.name);n=R.verlegt.length;}
+  if(R.push.length&&(h.recht==='writer'||h.recht==='owner')){try{n+=await kalZurueckschreiben(tok,adr,R.push,m.name);}catch(e){}} // nur wenn der Kalender mit Schreibrecht freigegeben ist
+  return n;
 }
 let __gcalLeadLast=0;
 async function gcalLeadImport(tok,person){
@@ -5924,7 +5954,7 @@ async function gcalLeadImport(tok,person){
   const geholt=await kalHolen(tok,'primary',von,bis);
   if(!geholt.ok)return 0;
   const items=geholt.items;
-  let kalAe={geaendert:[],verlegt:[]};
+  let kalAe={geaendert:[],verlegt:[],push:[]};
   try{kalAe=kalAenderungen(items,person,von,bis,geholt.voll);}catch(e){} // v19.12-BF: im Kalender verschobene Termine zuerst nachziehen
   const privat=/\b(privat|urlaub|frei|arzt|zahnarzt|friseur|geburtstag|feiertag|essen|mittag|training|schule|kinder|team|meeting|büro|buero|jour)\b/i;
   const norm=s=>(s||'').toLowerCase().replace(/gesmbh|gmbh|ges\.m\.b\.h\.?|& ?co ?kg|e\.u\./g,'').replace(/[^a-z0-9äöüß]/g,'').slice(0,30);
@@ -6024,6 +6054,7 @@ async function gcalLeadImport(tok,person){
   if(upd.length){
     if(await dbPersistMany(upd)){kalVerlegtMelden(kalAe.verlegt,person);verknuepft.forEach(v=>chatSys('📅 Termin aus dem Google-Kalender von '+person+' beim bestehenden Kunden eingetragen: '+(v.d.name||v.d.org||'—')+' – '+v.txt+' (kein neuer Lead angelegt)',v.d));}
   }
+  if(kalAe.push.length){try{await kalZurueckschreiben(tok,'primary',kalAe.push,person);}catch(e){}} // v19.12-BG
   if(gpNeu.length){
     if(await dbPersistMany(gpNeu))gpNeu.forEach(d=>{try{chatSys('👥 Neu in der GP-Liste: '+(d.name||'—')+' – '+(GP_ART[d.gpArt]||'')+' ('+person+')'+(d.gpArt==='EG'?' · GP-Karte ausfüllen':''),d,'__admin__');}catch(e){}});
   }
@@ -6048,7 +6079,7 @@ const KAL_REGELN=[
   ['EG, KG, TG und SP sind keine Kunden.','EG = Einstellungsgespräch, KG = Kooperation, TG = Tippgeber, SP = Sponsoring. Diese Kontakte kommen in die GP-Liste der Führungskraft, nicht in die Kundenliste. Wird später ein AG daraus, wird derselbe Eintrag zum Kunden.'],
   ['Immer mit Uhrzeit, nie ganztägig – und mit Ort.','Ins Feld „Ort" kommt, wo der Termin stattfindet: die Adresse des Kunden, „Büro", „Online" oder zum Beispiel das Café. Das CRM übernimmt den Ort zum Termin; im Kunden tippst du ihn mit einem Tipp an (🏢 Firma, 🏠 Privat, 🏛 Büro, 💻 Online, ✎ anderer Ort). Telefonnummer oder E-Mail gehören in die Beschreibung, daran erkennt das CRM den Kunden sicher.'],
   ['Erinnerung statt Termin? „follow up" dazuschreiben.','Zum Beispiel „BG follow up Balint", „Info Huber" oder „Rückruf Maier". Das gilt als Notiz zum Kunden: kein neuer Lead, kein zweiter Termin.'],
-  ['Verschoben? Im Kalender verschieben genügt.','Ziehst du den Termin im Google-Kalender auf eine andere Zeit, trägt das CRM den neuen Termin beim Kunden nach. Genauso gilt weiter: im Wochenplan ↗ tippen und den neuen Termin eintragen. Abgesagt ohne neuen Termin: im Wochenplan ✖ tippen – den Eintrag im Kalender nur zu löschen, sagt im CRM nichts ab.'],
+  ['Verschoben? Einmal ändern genügt – egal wo.','Änderst du den Termin im Google-Kalender, trägt das CRM ihn beim Kunden nach. Änderst du ihn im CRM (Kunde, Liste, Wochenplan ↗, Aufgaben), zieht dein Kalender-Eintrag nach. Jede Änderung steht in den Notizen des Kunden. Abgesagt ohne neuen Termin: im Wochenplan ✖ tippen – den Eintrag im Kalender nur zu löschen, sagt im CRM nichts ab.'],
   ['Einträge „Analyse: …" und „Beratung: …" kommen vom CRM.','Nicht umbenennen und nicht löschen. Das sind die Einladungen zu deinen zugeteilten Terminen.'],
   ['Privates und Gespräche klar kennzeichnen.','Ohne „AG" oder „BG" zählt ein Eintrag nie als Kundentermin. Privates braucht also kein Kürzel. Wochen- und Monatsgespräche als „Wochengespräch Name" eintragen: Sie zählen als Gespräch (WG), nie als Kundentermin. MGT, EG, KG und TG ebenfalls mit dem Kürzel am Anfang.'],
   ['Kalender verbunden halten.','Auf jedem Gerät einmal „Google auf diesem Gerät verbinden" tippen. Im Reiter „Woche" holt „📅 Google-Sync" deine Einträge, „🔎 Kalender-Check" zeigt dir, was nicht passt.']
@@ -9156,6 +9187,24 @@ function terminWegMerken(d,art,ts){
   d.terminWeg=(d.terminWeg||[]).filter(x=>x!==k);d.terminWeg.push(k);
   if(d.terminWeg.length>12)d.terminWeg=d.terminWeg.slice(-12);
 }
+/* v19.12-BG (Melanies Ansage 19.12.: „egal wo der Termin geändert wird: die Änderung wird überall übernommen und in den Notizen notiert")
+   EINE Notiz-Form für jede Terminänderung – Kunden-Fenster, Liste, Wochenplan, Aufgaben, nach der Analyse, Google-Kalender. */
+function terminNotiz(d,art,alt,neu,wo){
+  alt=String(alt||'').trim();neu=String(neu||'').trim();
+  if(!d||!alt||alt===neu||(neu&&kalGleich(alt,neu)))return false;
+  const A=art==='BG'?'BG':'AG',heute=todayStr().split('-').reverse().join('.');
+  d.notizen=A+'-Termin '+(neu?'geändert':'entfernt')+' (war '+alt+') am '+heute+(neu?' → neu '+neu:'')+(wo?' · '+wo:'')+' | '+(d.notizen||'');
+  return true;
+}
+function terminKalNach(d,art){ // Termin im CRM geändert → die Einladung im Google-Kalender gleich mitziehen (wenn es eine gibt und dieses Gerät mit Google verbunden ist)
+  try{
+    const rolle=art==='BG'?'berater':'analyst',wer=(d[rolle]||'').trim(),k=(d.kal||{})[rolle];
+    if(!wer||!k||!k.evId||isExternName(wer)||!GCAL_CLIENT_ID||!gcalVerbunden())return false;
+    if(!parseTermin(art==='BG'?d.datumBG:d.datumAG))return false;
+    kalBuchen(d,rolle,__gcalTok).then(r=>{if(r&&r.ok)toast('📅 Kalender-Einladung auf den neuen Termin aktualisiert');},()=>{});
+    return true;
+  }catch(e){return false;}
+}
 function terminWar(d,art,ts){ // wurde genau dieser Termin (Art + Zeitpunkt) im CRM schon verschoben oder abgesagt?
   const p=parseTermin(ts);if(!d||!p)return false;
   art=art==='BG'?'BG':'AG';
@@ -9212,6 +9261,7 @@ function terminSetzen(d,art,txt,quelle){ // neuen Termin eintragen (einheitliche
   if(alt&&alt!==n.txt)terminWegMerken(d,an?'AG':'BG',alt); // der alte Termin darf aus dem Kalender nicht wiederkommen
   if(d.terminWeg)d.terminWeg=d.terminWeg.filter(x=>x!==(an?'AG ':'BG ')+n.txt);
   d[feld]=n.txt;d.status='open';
+  terminNotiz(d,an?'AG':'BG',alt||((d.terminOffen&&d.terminOffen.art===(an?'AG':'BG')&&d.terminOffen.alt)||''),n.txt,(quelle?quelle+' · ':'')+(chatName()||'')); // v19.12-BG
   if(d.terminOffen&&d.terminOffen.art===(an?'AG':'BG'))delete d.terminOffen;
   if(!an)delete d.bgOffen;
   terminStage(d);
@@ -9285,8 +9335,7 @@ async function wTerminNachfrage(ent,wk,next){ // direkt nach dem Klick im Wochen
       const i=WOCHE.findIndex(x=>x._id===ent._ovId);if(i>=0)WOCHE[i].status='';
     }catch(e){}
     if(neu){
-      d.notizen=((an?'AG ':'BG ')+grund.toUpperCase()+' (war '+(alt||'—')+') am '+todayStr().split('-').reverse().join('.')+' → neu '+neu+' | '+(d.notizen||''));
-      if(antw&&!antw.senden)window.__kalOhneKunde=d.id; // Haken entfernt → Kunde wird diesmal nicht eingeladen
+      if(antw&&!antw.senden)window.__kalOhneKunde=d.id; // (die Notiz schreibt seit v19.12-BG terminSetzen – für jeden Weg gleich) // Haken entfernt → Kunde wird diesmal nicht eingeladen
       terminSetzen(d,ent.art,neu,'Wochenplan, '+grund);window.__kalOhneKunde=null;
       toast('📅 Neuer Termin eingetragen: '+neu);
     }else{
@@ -10347,6 +10396,9 @@ function openModal(id,ganz){
       const alt=(before[x[2]]||'').trim(),neu=(d[x[1]]||'').trim();if(alt===neu)return;
       if(alt)terminWegMerken(d,x[0],alt);
       if(neu&&d.terminWeg)d.terminWeg=d.terminWeg.filter(y=>!(y.slice(0,2)===x[0]&&kalGleich(y.slice(3),neu)));
+      terminNotiz(d,x[0],alt,neu,'im Kunden-Fenster · '+(chatName()||'')); // v19.12-BG
+      const rl=x[0]==='BG'?'berater':'analyst';
+      if(neu&&(d[rl]||'').trim()===before[x[0]==='BG'?'be':'an'])terminKalNach(d,x[0]); // Person unverändert → Einladung mitziehen (bei neuer Person macht das die Zuordnung)
     });
     if((d.datumAG||'')!==before.ag&&d.datumAG)chatSys('📅 Analysetermin '+(before.ag?'GEÄNDERT (war '+before.ag+')':'gesetzt')+': '+nm+' – '+d.datumAG+((d.analyst||'').trim()?'':' · Zuordnung über die Tages-Dispo'),d,before.ag?(d.analyst||d.telefonist||null):null);
     if((d.datumBG||'')!==before.bg&&d.datumBG)chatSys('📅 Beratungstermin '+(before.bg?'GEÄNDERT (war '+before.bg+')':'gesetzt')+': '+nm+' – '+d.datumBG+((d.berater||'').trim()?'':' · Zuordnung über die Tages-Dispo'),d,before.bg?(d.berater||d.analyst||null):null);
