@@ -637,7 +637,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BD";
+const APP_VERSION="19.12-BE";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -2997,8 +2997,8 @@ function steuerungSecs(host){ // CEO-Seite als Reiter statt Scrollen (Melanies A
 }
 /* v19.11-V (Melanies Ansage 25.11.): CEO-Startseite zeigt ALLE Termine des Teams für einen Tag – zum abendlichen
    Durchgehen mit jedem Geschäftspartner. Quellen: (1) AG/BG aus den Kunden (auch nicht zugeteilte und verlorene),
-   (2) Wochenplan-Einträge (EG, MGT, KG, TG, festgehaltene Verschiebungen), (3) Verlauf: Termine, die für diesen Tag
-   geplant waren und im Kunden geändert wurden. Je Termin: Status + Kontrolle, ob die Folge sauber nachgetragen ist. */
+   (2) Wochenplan-Einträge (EG, MGT, KG, TG und Termine, bei denen jemand selbst ↗ oder ✖ eingetragen hat).
+   Je Termin: Status + Kontrolle, ob die Folge sauber nachgetragen ist. (Bis v19.12-BD zusätzlich: aus dem Verlauf abgeleitete Verlegungen.) */
 let __ttOff=0;const __ttGeladen={};
 function ttTag(off){const h=new Date();const tag=new Date(h.getFullYear(),h.getMonth(),h.getDate()+off);
   const start=new Date(tag.getFullYear(),tag.getMonth(),tag.getDate()-((tag.getDay()+6)%7));
@@ -3008,7 +3008,7 @@ function tagesTermine(off){
   const amTag=s2=>{const dt=parseTermin(s2);return dt&&dt>=T.tag&&dt<T.ende?dt:null;};
   const hm=dt=>calPad(dt.getHours())+':'+calPad(dt.getMinutes());
   const ovs={};WQ.filter(e=>e.type==='ov').forEach(e=>{ovs[e._id]=e;});
-  const out=[],recDa={};
+  const out=[];
   const kalNein=(d,zeit)=>{ // v19.12-AV: Termin stammt aus einem Kalender-Eintrag, der ein EG/KG/TG/SP oder eine Feier ist
     const g=d.gcalId?String(d.gcalId).replace(/[^0-9A-Za-z_-]/g,''):'';if(!g)return false;
     return WQ.some(e=>{if(e.type==='ov'||!e.gcal||(+e.tag||0)!==T.ti||(e.zeit||'')!==zeit||(e._id||'').indexOf(g)<0)return false;
@@ -3040,28 +3040,18 @@ function tagesTermine(off){
     if(e.gcal&&kalInfo(kunde))return; // reine Notiz im Kalender („BG follow up Balint") – kein Termin, der stattfindet
     if(e.gcal&&(art==='AG'||art==='BG')&&out.some(o=>o.q==='deal'&&o.art===art&&(kundeGleich(o.kunde,kunde)||kundeGleich(o.kunde,kalName(kunde)))))return; // Kalender-Doppel eines Kunden-Termins
     const d=e.dealRef?state.deals.find(x=>x.id===e.dealRef):null;
-    if(d)recDa[d.id+'|'+art]=1;
+    // v19.12-BE: Der Termin wurde verlegt und steht im Kunden schon mit neuem Datum → er wird nur dort gezeigt, wo er jetzt steht (der Vermerk bleibt im Wochenplan und im Kunden)
+    if(d&&(art==='AG'||art==='BG')&&(e.status==='moved'||e.status==='cancelled')&&parseTermin(((art==='AG'?d.datumAG:d.datumBG)||'').trim()))return;
     out.push({q:'plan',d,art,role:art==='BG'?'berater':'analyst',zeit:e.zeit||'',kunde:d?(d.name||d.org||kunde):kunde,wer:(e.name||'').trim(),mgt:'',status:e.status||'',rec:!!e.dealRef,
       ent:{auto:false,_id:e._id,art,tag:T.ti,zeit:e.zeit||'',kunde,status:e.status||'',name:e.name}});
   });
-  state.deals.forEach(d=>{ // (3) im Kunden geändert, ohne dass es im Wochenplan festgehalten wurde
-    (d.hist||[]).forEach(h=>{
-      const t=(h&&h.txt)||'';let art='',alt='',grund='moved';
-      let m=t.match(/^(Analysetermin|Beratungstermin) (\S+) \(war ([^)]+)\)/);
-      if(m){art=m[1]==='Analysetermin'?'AG':'BG';alt=m[3];if(/abgesagt/.test(m[2]))grund='cancelled';}
-      else{m=t.match(/^(AG-Termin|BG-Termin|Analysetermin|Beratungstermin): (.+?) → /);if(m){art=/^(AG|Analyse)/.test(m[1])?'AG':'BG';alt=m[2];}}
-      if(!art)return;
-      const dt=amTag(alt);if(!dt)return;
-      if(amTag(art==='AG'?d.datumAG:d.datumBG))return; // steht (wieder) am selben Tag → schon in der Liste
-      if(recDa[d.id+'|'+art])return;
-      recDa[d.id+'|'+art]=1;
-      out.push({q:'verlauf',d,art,role:art==='BG'?'berater':'analyst',zeit:hm(dt),kunde:d.name||d.org||'—',wer:((art==='AG'?d.analyst:d.berater)||'').trim(),mgt:'',status:grund,rec:true,ent:null});
-    });
-  });
+  /* v19.12-BE (Melanies Ansage 19.12.: „Termine will ich nur so sehen, wie sie stehen – was verschoben oder geändert wurde, brauche ich
+     nur in den Notizen"): Die Liste leitet nichts mehr aus dem Verlauf ab. Ein Termin steht an dem Tag, an dem er im Kunden eingetragen
+     ist. Wurde er im Kunden verlegt, steht das im Verlauf des Kunden – nicht mehr als „verschoben" am alten Tag. */
   { // v19.12-AZ: einfache Regel – je Person steht derselbe Name zu ähnlicher Uhrzeit nur einmal in der Liste
     const mn=z=>{const p=String(z||'').split(':').map(Number);return isNaN(p[0])?null:p[0]*60+(p[1]||0);};
     const nm=o=>o.d?[o.d.name,o.d.org].filter(x=>(x||'').trim()):[String(o.kunde||'').split(' → ')[0].split(' · ')[0]].filter(x=>(x||'').trim());
-    const rg=o=>(o.q==='plan'&&!o.rec&&GP_ART[o.art])?5:(o.q==='deal'?4:(o.rec||o.q==='verlauf'?3:2));
+    const rg=o=>(o.q==='plan'&&!o.rec&&GP_ART[o.art])?5:(o.q==='deal'?4:(o.rec?3:2));
     const fin=[];
     out.forEach(o=>{
       const i=fin.findIndex(k=>{
@@ -3095,6 +3085,7 @@ function ttFolge(o,T){ // → {txt, lvl: 'ok' | 'warn' | 'bad' | ''}: Ist nach d
     if(d.status==='lost')return {txt:'Kunde als verloren eingetragen',lvl:''};
     const cur=((o.art==='AG'?d.datumAG:d.datumBG)||'').trim(),dt=parseTermin(cur);
     if(dt&&dt>=T.ende)return {txt:'✓ neuer Termin: '+cur,lvl:'ok'};
+    if(dt&&dt.getTime()!==dtHeute.getTime())return {txt:'✓ neuer Termin: '+cur,lvl:'ok'}; // v19.12-BE: vorgezogen (oder am selben Tag zu anderer Uhrzeit) ist auch ein neuer Termin
     if(wvZukunft(d))return {txt:'✓ Wiedervorlage am '+String(d.wiedervorlage||'').split('-').reverse().join('.'),lvl:'ok'};
     return {txt:'⚠ neuer Termin fehlt – '+(zustaendig(d).name||'niemand')+' muss nachfassen',lvl:'bad'};
   }
