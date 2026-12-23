@@ -72,6 +72,9 @@
   .btn svg{width:15px;height:15px}
 
   main{padding:16px 18px 60px}
+  #jzBar{background:var(--brand-bg);border:1.5px solid var(--brand);border-radius:12px;padding:8px 12px;margin:0 0 12px;font-size:13px;line-height:1.5}
+  #jzBar .jzb{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:5px}
+  #jzBar .jzb i{display:block;height:100%;background:var(--good)}
   .board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
   .col{flex:0 0 250px;background:var(--surface-2);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column}
   .col-h{padding:11px 13px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;gap:8px;position:sticky;top:0}
@@ -437,7 +440,7 @@
   .tplan .tick{letter-spacing:1.5px;color:var(--brand-ink);font-weight:700}
   .tplan .tpg{background:var(--surface-3);font-weight:800}
   @media print{
-    header,#migBanner,.wnav,.wnew,.toast,.tabs{display:none!important}
+    header,#migBanner,.wnav,.wnew,.toast,.tabs,#jzBar{display:none!important}
     body{background:#fff}
     main{padding:0}
     .wgrid{overflow:visible}
@@ -598,6 +601,7 @@
 <div id="subbar"></div>
 <div id="migBanner" class="hide" style="background:var(--warn-bg);color:var(--warn);padding:10px 18px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="migText"></span><button class="btn" id="migBtn" style="padding:6px 12px;font-size:12.5px">Jetzt übertragen</button><button class="btn" id="migSkip" style="padding:6px 12px;font-size:12.5px">Später</button></div>
 <main>
+  <div id="jzBar" class="hide"></div>
   <div id="view-steuerung"></div>
   <div id="view-gp" class="hide"></div>
   <div id="view-koop" class="hide"></div>
@@ -637,7 +641,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BG";
+const APP_VERSION="19.12-BH";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -1259,6 +1263,7 @@ function render(){
   Object.keys(RENDERERS).forEach(k=>__dirty[k]=true);
   renderTab(activeTab());
   try{updateTodoBadge();}catch(e){}
+  try{jzZeigen();}catch(e){}
   save();
   try{if((window.__lzR=(window.__lzR||0)+1)<=3)lz('Seite gezeichnet ('+(activeTab()||'–')+')','das Zeichnen selbst: '+Math.round(performance.now()-__t0)+' ms');}catch(e){}
 }
@@ -6931,7 +6936,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='jgVision')
 const JG_WOCHEN=[4,4,4,5,4,5,4,4,4,5,4,5];
 const JG_VB=[['zeit','2 Stunden Zeit nehmen'],['ort','Schöne Location aussuchen'],['handy','Handy auf lautlos'],['la','Leistungsabrechnungen 1–11 ausdrucken – die 1. Seite vom GP'],['plan','Jahresplan vorrechnen, bevor ich den GP treffe']];
 const JG_RUECK=[['ehE0','Eigeneinheiten'],['ehT0','Teameinheiten'],['exp0','Expansion'],['storno','Stornoquote']];
-const JG_CALC=[['planEH','Geplante EH im Jahr','z. B. 12000'],['ehKunde','EH pro Kunde','30'],['rKGT','KGT zu Kunde – 1 :','3'],['tGP','Termine je GP pro Woche','3'],['rBS','BS-Teilnehmer zu GP – 1 :','3'],['rEGT','EGT zu BS-Anmeldung – 1 :','3']];
+const JG_CALC=[['planEH','Geplante EH im Jahr','z. B. 12000'],['ehKunde','EH pro Kunde','30'],['rKGT','KGT zu Kunde – 1 :','3'],['tGP','Termine je GP pro Woche','3'],['rBS','BS-Teilnehmer zu GP – 1 :','3'],['rEGT','EGT zu BS-Anmeldung – 1 :','3'],['euroEH','€ Provision pro EH – für den Countdown','']];
 const JG_ALT=[['ehE','EH eigen im Jahr'],['ehT','EH Team im Jahr'],['agW','AG pro Woche'],['gpNeu','Neue Geschäftspartner'],['karriere','Karriereziel'],['brauch','Was brauchst du von mir?'],['verein','Das vereinbaren wir']];
 function jgZ(v){return v==null||isNaN(v)?'–':String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,'.');}
 function jgRechnen(J){
@@ -6974,17 +6979,23 @@ function jgTabHtml(J,Y){
   const th='padding:5px 6px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);text-align:right;white-space:nowrap';
   const td='padding:3px 6px;text-align:right;font-size:13.5px;border-top:1px solid var(--line);white-space:nowrap';
   const inp=(m,k,x)=>`<input data-gsjp="${m}:${k}" inputmode="decimal" value="${esc(x['_'+k]!==''?x['_'+k]:(x.r?x.r[k]:''))}" style="width:70px;font-size:14px;text-align:right;padding:4px 6px${x['_'+k]!==''?';border-color:var(--brand);font-weight:700':''}">`;
+  const jzY=jzJahr();let I=null;try{if(GSM&&GSM.mm&&Y<=jzY){const x=jzIst(GSM.mm,Y);I=x.e.map((v,i)=>v+x.t[i]);}}catch(e){}
+  const bisM=I?(Y===jzY?jzPM(new Date()).m:11):-1; // bis zu welchem Monat schon gezählt wird
+  const istZ=(v,ziel)=>`<b${ziel&&v>=ziel?' style="color:var(--good)"':''}>${jzE(v)}</b>`;
+  const istM=(m,ziel)=>m<=bisM?istZ(I[m],ziel):'<span style="color:var(--ink-3)">–</span>';
+  const istS=(a,b,ziel)=>a<=bisM?istZ(I.slice(a,b).reduce((x,y)=>x+y,0),ziel):'<span style="color:var(--ink-3)">–</span>';
   let h=`<div style="font-size:12.5px;color:var(--ink-2);margin:10px 0 6px">${R?`Die Rechnung steigert jede Woche um <b>${jgZ(R.schritt)} EH</b> und kommt so auf <b>${jgZ(R.sum)} EH</b> im Jahr. Jede Zahl in den Feldern lässt sich überschreiben.`:'Trag oben die geplanten EH ein – dann rechnet das CRM den Plan vor. Du kannst die Tabelle auch von Hand ausfüllen.'}</div>
-    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:560px"><tr><th style="${th};text-align:left">Monat</th><th style="${th}">EH im Monat</th><th style="${th}">Kunden / Wo.</th><th style="${th}">AGT / Wo.</th><th style="${th}">GP aktiv im Team</th><th style="${th}">BS neu</th><th style="${th}">EGT</th></tr>`;
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:620px"><tr><th style="${th};text-align:left">Monat</th><th style="${th}">EH im Monat</th><th style="${th}" title="Abschlüsse aus dem EH-Rechner im Kunden – eigene EH und Team, Monat vom 9. bis zum 8.">Ist EH</th><th style="${th}">Kunden / Wo.</th><th style="${th}">AGT / Wo.</th><th style="${th}">GP aktiv im Team</th><th style="${th}">BS neu</th><th style="${th}">EGT</th></tr>`;
   P.M.forEach((x,m)=>{
-    h+=`<tr><td style="${td};text-align:left"><b>${GS_MON[m]}</b> <span style="color:var(--ink-3);font-size:11px">${JG_WOCHEN[m]} Wo.</span></td><td style="${td}">${inp(m,'eh',x)}</td><td style="${td}">${jgZ(x.kd)}</td><td style="${td}">${inp(m,'agt',x)}</td><td style="${td}">${inp(m,'gp',x)}</td><td style="${td}">${jgZ(x.bs)}</td><td style="${td}">${inp(m,'egt',x)}</td></tr>`;
-    if(m%3===2){const q=(m-2)/3;h+=`<tr style="background:var(--surface-2)"><td style="${td};text-align:left;font-weight:800">${q+1}. Quartal</td><td style="${td};font-weight:800"><span id="jgQ${q}">${P.q[q]?jgZ(P.q[q]):'–'}</span> EH</td><td style="${td}" colspan="5"></td></tr>`;}
+    h+=`<tr><td style="${td};text-align:left"><b>${GS_MON[m]}</b> <span style="color:var(--ink-3);font-size:11px">${JG_WOCHEN[m]} Wo.</span></td><td style="${td}">${inp(m,'eh',x)}</td><td style="${td}" data-jzist="${m}">${istM(m,x.eh)}</td><td style="${td}">${jgZ(x.kd)}</td><td style="${td}">${inp(m,'agt',x)}</td><td style="${td}">${inp(m,'gp',x)}</td><td style="${td}">${jgZ(x.bs)}</td><td style="${td}">${inp(m,'egt',x)}</td></tr>`;
+    if(m%3===2){const q=(m-2)/3;h+=`<tr style="background:var(--surface-2)"><td style="${td};text-align:left;font-weight:800">${q+1}. Quartal</td><td style="${td};font-weight:800"><span id="jgQ${q}">${P.q[q]?jgZ(P.q[q]):'–'}</span> EH</td><td style="${td}" data-jzq="${q}">${istS(q*3,q*3+3,P.q[q])}</td><td style="${td}" colspan="5"></td></tr>`;}
   });
-  return h+`<tr><td style="${td};text-align:left;font-weight:800;border-top:2px solid var(--ink-3)">Jahr ${Y}</td><td style="${td};font-weight:800;border-top:2px solid var(--ink-3)"><span id="jgSum">${P.sum?jgZ(P.sum):'–'}</span> EH</td><td style="${td};border-top:2px solid var(--ink-3)" colspan="5"></td></tr></table></div>`;
+  return h+`<tr><td style="${td};text-align:left;font-weight:800;border-top:2px solid var(--ink-3)">Jahr ${Y}</td><td style="${td};font-weight:800;border-top:2px solid var(--ink-3)"><span id="jgSum">${P.sum?jgZ(P.sum):'–'}</span> EH</td><td style="${td};border-top:2px solid var(--ink-3)" data-jzsum="1">${istS(0,12,P.sum)}</td><td style="${td};border-top:2px solid var(--ink-3);text-align:left;color:var(--ink-2)" colspan="5">${(I&&P.sum)?(()=>{const r=P.sum-I.reduce((x,y)=>x+y,0);return r>0?'noch <b>'+jzE(r)+' EH</b> bis zum Jahresziel':'🏆 Jahresziel erreicht';})():''}</td></tr></table></div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.45">Die Spalte „Ist" füllt sich von selbst: Sie zählt jeden Abschluss, der im Kunden im EH-Rechner eingetragen wird – eigene EH und die vom Team darunter. ${Y>jzY?'Gezählt wird ab 9.1.'+Y+', bei 0 angefangen.':'Das Jahr läuft von 9.1.'+Y+' bis 8.1.'+(Y+1)+', jeder Monat vom 9. bis zum 8.'}</div>`;
 }
 function jgSummen(J){const P=jgPlan(J);P.q.forEach((v,i)=>{const el=document.getElementById('jgQ'+i);if(el)el.textContent=v?jgZ(v):'–';});const s=document.getElementById('jgSum');if(s)s.textContent=P.sum?jgZ(P.sum):'–';}
 function gsJahrHtml(){
-  const G=GSM.G,mm=GSM.mm,vor=(mm.name||'').split(' ')[0],j=GSM.jahr||(GSM.jahr=jgJahr()),Y=j+1,J=(G.jahr||{})[j]||{},F=jgFenster(j),vb=J.vb||{};
+  const G=GSM.G,mm=GSM.mm,vor=(mm.name||'').split(' ')[0],j=GSM.jahr||(GSM.jahr=(jgSaison()?jgJahr():jzJahr()-1)),Y=j+1,J=(G.jahr||{})[j]||{},F=jgFenster(j),vb=J.vb||{};
   const dmy=x=>String(x||'').split('-').reverse().join('.');
   const lab='font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)';
   const hin=t=>`<div style="font-size:12.5px;color:var(--ink-2);line-height:1.45;margin-bottom:6px">${t}</div>`;
@@ -7012,7 +7023,7 @@ function gsJahrHtml(){
       <div style="${lab};margin-top:14px">Jahresplan ${Y} vorrechnen</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;align-items:flex-end">${JG_CALC.map(x=>inp(x,true)).join('')}</div>
       <div id="jgTab">${jgTabHtml(J,Y)}</div>
-      <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.45">📌 Der Plan kommt zu jedem Wochengespräch mit: Der Monatswert steht ab Jänner von selbst oben in der Vorbereitung und im Monatsplan. Schafft ${esc(vor)} das 1. Quartal, geht es Quartal für Quartal weiter.</div></div>
+      <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.45">📌 Der Plan kommt zu jedem Wochengespräch mit: Der Monatswert steht ab Jänner von selbst oben in der Vorbereitung und im Monatsplan. Schafft ${esc(vor)} das 1. Quartal, geht es Quartal für Quartal weiter.<br>🏁 ${esc(vor)} sieht das Jahresziel als Countdown ganz oben im CRM – mit den bisherigen EH und, wenn „€ Provision pro EH" ausgefüllt ist, mit der Provision dazu.</div></div>
     <div style="${GS_BOX}"><div style="${GS_H}">3 · Erwartungen an die Führungskraft – 5 Punkte von ${esc(vor)}</div>
       ${hin(esc(vor)+' schreibt selbst, ausführlich und nicht oberflächlich – das darf 20 Minuten dauern und muss nicht nur geschäftlich sein. Danach jeden Punkt durchgehen: Ist das schon einmal passiert? Warum genau das?')}
       ${punkte('efk',5,2)}
@@ -7120,7 +7131,7 @@ function wgPanel(){ // CEO-Seite
     const bald=x.M&&(x.M.getTime()-Date.now()<=36*3600000);
     return `<div class="gl" style="cursor:default;flex-wrap:wrap;gap:6px 10px${bald?';border-color:var(--brand)':''}"><span class="gn" style="flex:1 1 150px">${esc(x.mm.name)}${x.direkt?'':' <span style="color:var(--ink-3);font-weight:500">· indirekt</span>'}</span>
       <span style="font-size:12.5px;${bald?'font-weight:800;color:var(--brand-ink)':'color:var(--ink-2)'}">${x.M?'🗓 '+esc(wgWann(x.M)):'<span style="color:var(--ink-3)">kein Gesprächstermin hinterlegt</span>'}</span>
-      ${off?`<span class="kpi">${off} To-do${off===1?'':'s'} offen</span>`:''}${zielChip(x.mm)}${jgChip(x.mm)}${lz?`<span style="font-size:11.5px;color:var(--ink-3)">letztes Gespräch ${esc(fmtDM(new Date(lz.ts)))}</span>`:''}
+      ${off?`<span class="kpi">${off} To-do${off===1?'':'s'} offen</span>`:''}${zielChip(x.mm)}${jzChip(x.mm)}${jgChip(x.mm)}${lz?`<span style="font-size:11.5px;color:var(--ink-3)">letztes Gespräch ${esc(fmtDM(new Date(lz.ts)))}</span>`:''}
       <button class="mini-btn" data-gsm="${esc(x.mm.id)}" style="margin-left:auto;border-color:var(--brand);color:var(--brand-ink);font-weight:800">📂 Mappe</button></div>`;};
   return `<div class="panel" id="wgPanel"><h3>🗣 Wochengespräche <span style="color:var(--ink-3);font-weight:600;text-transform:none;letter-spacing:0">— je Geschäftspartner: Vorbereitung, To-dos, Monatsplan mit Zielvereinbarung und Blätter zum Zeichnen</span></h3>
     ${jgKopf(L.map(x=>x.mm))}
@@ -7133,6 +7144,7 @@ function wgPanel(){ // CEO-Seite
 async function gsVorladen(){ // To-do-Zähler für die Liste (einmal je Sitzung)
   if(window.__gsVor||!isAdmin())return;window.__gsVor=1;
   for(const mm of TEAM){if(!GS_CACHE[mm.id]){try{await gpLaden(mm);}catch(e){}}}
+  try{TEAM.forEach(mm=>{if(GS_CACHE[mm.id])jzPlanSync(mm,GS_CACHE[mm.id],false);});}catch(e){}
   const p=document.getElementById('wgPanel');if(p&&document.getElementById('view-steuerung'))try{renderSteuerung();}catch(e){}
 }
 
@@ -7144,6 +7156,7 @@ async function gsOeffnen(mmId,tab){
   const W=gpWochen(mm);
   try{await wocheHolen(W.wkAlt);await wocheHolen(W.wkNeu);}catch(e){}
   const G=await gpLaden(mm);
+  try{jzPlanSync(mm,G,false);}catch(e){}
   const jetzt=new Date();
   GSM={mm,G,V:gpVorb(mm,G),tab:tab||'vorb',monat:jetzt.getFullYear()+'-'+calPad(jetzt.getMonth()+1)};
   let w=document.getElementById('gsm');if(!w){w=document.createElement('div');w.id='gsm';document.body.appendChild(w);}
@@ -7405,14 +7418,15 @@ document.addEventListener('input',e=>{
   else if(t.dataset.gsin){(G.akt.items[t.dataset.gsin]=G.akt.items[t.dataset.gsin]||{}).n=t.value;gpSpeichern(G);}
   else if(t.dataset.gsp){const P=(G.plan[GSM.monat]=G.plan[GSM.monat]||{});P[t.dataset.gsp]=t.value;P.upd=new Date().toISOString();gpSpeichern(G);if(/^(agW|eh|ehT)$/.test(t.dataset.gsp))zielSync();}
   else if(t.dataset.gsj){const j=GSM.jahr||jgJahr(),J=jgHol(G,j),k=t.dataset.gsj;J[k]=t.value;J.upd=new Date().toISOString();gpSpeichern(G);
-    if(/^(planEH|ehKunde|rBS|rEGT|rKGT|tGP)$/.test(k)){const el=document.getElementById('jgTab');if(el)el.innerHTML=jgTabHtml(J,j+1);}}
+    if(/^(planEH|ehKunde|rBS|rEGT|rKGT|tGP)$/.test(k)){const el=document.getElementById('jgTab');if(el)el.innerHTML=jgTabHtml(J,j+1);}
+    if(/^(planEH|ehKunde|rBS|rEGT|rKGT|tGP|euroEH)$/.test(k))jzPlanSync(GSM.mm,G,true);}
   else if(t.dataset.gsjp){ // Jahresplan-Tabelle: nur was von der Rechnung abweicht, wird gemerkt
     const J=jgHol(G,GSM.jahr||jgJahr()),p=t.dataset.gsjp.split(':'),m=+p[0],k=p[1],R=jgRechnen(J),v=t.value.trim();
     J.plan=J.plan||{};const o=(J.plan[m]=J.plan[m]||{});
     if(v===''||(R&&/^\d+$/.test(v)&&+v===R.M[m][k]))delete o[k];else o[k]=v;
     if(!Object.keys(o).length)delete J.plan[m];
     t.style.borderColor=o[k]!=null?'var(--brand)':'';t.style.fontWeight=o[k]!=null?'700':'';
-    J.upd=new Date().toISOString();gpSpeichern(G);jgSummen(J);
+    J.upd=new Date().toISOString();gpSpeichern(G);jgSummen(J);jzPlanSync(GSM.mm,G,true);
   }
 });
 document.addEventListener('change',e=>{
@@ -8446,6 +8460,157 @@ function ehMonat(monKey){ // EH-Ist je Teammitglied im Monat – nur Abschluss-P
     });
   });
   return out;
+}
+/* ---------- v19.12-BH (Melanie 23.12.2026): Jahres-Countdown je GP ----------
+   Das Produktionsjahr beginnt am 9.1. bei 0 EH und läuft bis 8.1.; jeder Monat zählt vom 9. bis zum 8. des Folgemonats.
+   Ziel = Jahresplan aus dem Jahresgespräch. Die Mappe liest nur die Führungskraft, darum liegt das Ziel zusätzlich beim Zugang (m.jz).
+   Ist  = Abschluss-Posten aus dem EH-Rechner im Kunden (mit Datum), aufgeteilt wie in ehMonat().
+          Die eigenen EH rechnet jedes Gerät selbst. GPs laden nur ihre eigenen Kunden – die Zahlen der Linie darunter
+          legt deshalb das Admin-Gerät beim Zugang ab (m.ji). */
+const JZ_TAG=9;
+function jzPM(ts){ // Zeitpunkt → Produktionsmonat {y,m}
+  const d=ts instanceof Date?ts:new Date(ts);if(isNaN(d))return null;
+  let y=d.getFullYear(),m=d.getMonth();if(d.getDate()<JZ_TAG){m--;if(m<0){m=11;y--;}}
+  return {y:y,m:m};
+}
+function jzJahr(){return jzPM(new Date()).y;} // laufendes Produktionsjahr
+function jzStart(Y,m){return new Date(Y,m,JZ_TAG);} // m = 12 → 9.1. des Folgejahres
+let __jzC=null;
+function jzIstAlle(Y){ // Abschluss-EH je Teammitglied und Produktionsmonat
+  if(__jzC&&__jzC.Y===Y)return __jzC.A;
+  const out={};TEAM.forEach(m=>{out[m.name]=new Array(12).fill(0);});
+  state.deals.forEach(d=>{
+    const L=d.ehA;if(!L||!L.length)return;
+    let be,an,bt,bn,da=false;
+    L.forEach(it=>{
+      if(!it||!it.ts)return;const p=jzPM(it.ts);if(!p||p.y!==Y)return;
+      if(!da){da=true;be=canonName(d.berater||'');an=canonName(d.analyst||'');bt=beteiligung(d);bn=bt.p?canonName(bt.name):'';}
+      const eh=calcEH(it);
+      if(be&&out[be])out[be][p.m]+=eh*bt.be/100;
+      if(an&&out[an])out[an][p.m]+=eh*bt.an/100;
+      if(bn&&out[bn])out[bn][p.m]+=eh*bt.p/100;
+    });
+  });
+  __jzC={Y:Y,A:out};setTimeout(()=>{__jzC=null;},0);
+  return out;
+}
+function jzLinie(m){ // alle GPs unter der Person (ohne sie selbst)
+  const kids={};TEAM.forEach(x=>{const f=canonName(x.fk||'');if(f)(kids[f]=kids[f]||[]).push(x);});
+  const seen=new Set([m.id]),out=[];
+  const geh=x=>(kids[x.name]||[]).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);out.push(c);geh(c);});
+  geh(m);return out;
+}
+function jzAlles(){return MODE!=='db'||(isAdmin()&&!window.__aclModus);} // hat dieses Gerät alle Kunden geladen?
+function jzRund(a){return a.map(v=>Math.round((+v||0)*10)/10);}
+function jzIst(m,Y){ // {e: eigene EH je Monat, t: EH der Linie darunter je Monat}
+  const A=jzIstAlle(Y),L=jzLinie(m),voll=jzAlles();
+  const e=(A[m.name]||new Array(12).fill(0)).slice(),t=new Array(12).fill(0);
+  L.forEach(x=>{const src=voll?A[x.name]:((x.ji&&+x.ji.y===Y&&Array.isArray(x.ji.e))?x.ji.e:null);
+    if(src)for(let i=0;i<12;i++)t[i]+=(+src[i]||0);});
+  return {e:e,t:t,hatTeam:L.length>0};
+}
+function jzPlan(m,Y){ // Jahresziel einer Person: {eh:[12],sum,r} – oder null
+  let P=null;
+  const G=GS_CACHE[m.id],J=G&&G.jahr&&G.jahr[Y-1];
+  if(J){const p=jgPlan(J);if(p.hat&&p.M.some(x=>x.eh>0))P={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH)};}
+  if(!P){const z=m.jz&&m.jz[Y];if(z&&Array.isArray(z.eh)&&z.eh.some(v=>+v>0))P={eh:z.eh.slice(0,12).map(v=>+v||0),r:+z.r||0};}
+  if(!P)return null;
+  while(P.eh.length<12)P.eh.push(0);
+  P.sum=P.eh.reduce((a,b)=>a+b,0);return P;
+}
+function jzPlanObj(G){ // was beim Zugang liegen soll: Plan des laufenden und des nächsten Jahres
+  const Y0=jzJahr(),o={};
+  [Y0,Y0+1].forEach(Y=>{const J=G&&G.jahr&&G.jahr[Y-1];if(!J)return;const p=jgPlan(J);if(!p.hat||!p.M.some(x=>x.eh>0))return;
+    o[Y]={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH)};});
+  return o;
+}
+const __jzPT={};
+function jzPlanSync(mm,G,auchLeer){ // Admin-Gerät: Jahresziel aus der Mappe beim Zugang ablegen
+  if(!mm||!G||MODE!=='db'||!teamCol||!hasRole(ME,'admin')||!gsDb())return;
+  clearTimeout(__jzPT[mm.id]);
+  __jzPT[mm.id]=setTimeout(()=>{
+    const sig=o=>JSON.stringify(Object.keys(o||{}).sort().map(k=>[k,((o[k]||{}).eh||[]).map(Number),+((o[k]||{}).r)||0]));
+    const neu=jzPlanObj(G),alt=mm.jz||{};
+    if(!Object.keys(neu).length&&(!auchLeer||!Object.keys(alt).length))return;
+    if(sig(neu)===sig(alt))return;
+    mm.jz=neu;try{teamCol.doc(mm.id).update({jz:neu}).catch(()=>{});}catch(e){}
+    try{jzZeigen();}catch(e){}
+  },auchLeer?1200:50);
+}
+let __jzT=null,__jzBusy=false,__jzFehler=0;
+function jzSyncBald(){if(__jzT||__jzFehler>=2)return;__jzT=setTimeout(()=>{__jzT=null;jzSync();},5000);}
+async function jzSync(){ // EH-Stand beim Zugang ablegen – geschrieben wird nur, wenn sich etwas geändert hat
+  if(__jzBusy||__jzFehler>=2||MODE!=='db'||!teamCol||!ME||!window.__dealsInit||!window.__lzSrv)return;
+  __jzC=null;
+  const Y=jzJahr(),A=jzIstAlle(Y),todo=[];
+  const stand=m=>(m.ji&&+m.ji.y===Y&&Array.isArray(m.ji.e))?m.ji.e:null;
+  if(hasRole(ME,'admin')&&!window.__aclModus){ // hat alle Kunden → genaue Zahlen für jeden
+    TEAM.forEach(m=>{const e=jzRund(A[m.name]||[]);if(e.length!==12)return;const alt=stand(m);
+      if(!alt&&!e.some(v=>v>0))return;
+      if(alt&&JSON.stringify(jzRund(alt))===JSON.stringify(e))return;
+      todo.push([m,{y:Y,e:e}]);});
+  }else{ // GP: nur die eigene Zeile und nur nach oben – das Admin-Gerät gleicht genau ab
+    const e=jzRund(A[ME.name]||[]),alt=stand(ME);
+    if(e.length===12&&e.some((v,i)=>v>((alt&&+alt[i])||0)+0.04))todo.push([ME,{y:Y,e:e.map((v,i)=>Math.max(v,(alt&&+alt[i])||0))}]);
+  }
+  if(!todo.length)return;
+  __jzBusy=true;
+  try{
+    const fdb=firebase.firestore();
+    for(let i=0;i<todo.length;i+=400){const teil=todo.slice(i,i+400),b=fdb.batch();teil.forEach(x=>b.update(teamCol.doc(x[0].id),{ji:x[1]}));
+      await b.commit();teil.forEach(x=>{x[0].ji=x[1];});}
+  }catch(e){__jzFehler++;}
+  __jzBusy=false;
+}
+function jzE(v){v=+v||0;return (Math.abs(v)<1000&&Math.round(v*10)%10!==0)?fmtEH(v):jgZ(v);}
+function jzTage(a,b){return Math.round((new Date(b.getFullYear(),b.getMonth(),b.getDate())-new Date(a.getFullYear(),a.getMonth(),a.getDate()))/86400000);}
+function jzStand(m){ // alles für die Anzeige – oder null, wenn die Person keinen Jahresplan hat
+  const Y0=jzJahr(),now=new Date();
+  let Y=Y0,P=jzPlan(m,Y0);
+  if(!P){P=jzPlan(m,Y0+1);Y=Y0+1;}
+  if(!P)return null;
+  const laeuft=(Y===Y0),sum=a=>a.reduce((x,y)=>x+y,0);
+  const I=laeuft?jzIst(m,Y):{e:new Array(12).fill(0),t:new Array(12).fill(0),hatTeam:jzLinie(m).length>0};
+  const ges=I.e.map((v,i)=>v+I.t[i]);
+  return {Y:Y,P:P,laeuft:laeuft,I:I,ges:ges,eig:sum(I.e),team:sum(I.t),ist:sum(ges),mi:laeuft?jzPM(now).m:0,
+    rest:Math.max(0,P.sum-sum(ges)),tage:jzTage(now,jzStart(Y,laeuft?12:0))};
+}
+function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
+  const S=jzStand(m);if(!S)return '';
+  let zu=false;try{zu=localStorage.getItem('censa_jz_zu')==='1';}catch(e){}
+  const P=S.P,pct=P.sum>0?Math.max(0,Math.min(100,Math.round(S.ist/P.sum*100))):0,mi=S.mi;
+  const grau='color:var(--ink-2)',klein='font-size:12px;color:var(--ink-3)';
+  const knopf=`<button type="button" class="mini-btn" data-jzzu="1" title="${zu?'Mehr zeigen':'Kleiner machen'}" style="padding:1px 8px;margin-left:auto;flex:none">${zu?'＋':'–'}</button>`;
+  const monat=GS_MON[mi]+' <span style="'+klein+'">(9.'+(mi+1)+'.–8.'+((mi+1)%12+1)+'.)</span>';
+  const euro=v=>'€ '+jgZ(v);
+  let z1,z2='',z3='';
+  if(S.laeuft){
+    z1=S.rest>0?`🏁 <b>Dein Jahr ${S.Y}</b>: <b>${jzE(S.ist)}</b> von ${jgZ(P.sum)} EH · noch <b>${jzE(S.rest)} EH</b> <span style="${grau}">· noch ${S.tage} ${S.tage===1?'Tag':'Tage'}</span>`
+      :`🏆 <b>Dein Jahr ${S.Y}</b>: Jahresziel erreicht – <b>${jzE(S.ist)}</b> von ${jgZ(P.sum)} EH`;
+    const mz=P.eh[mi]||0,mr=Math.max(0,mz-S.ges[mi]);
+    z2=`${monat}: <b>${jzE(S.ges[mi])}</b>${mz?' von '+jgZ(mz)+' EH'+(mr>0?' · noch <b>'+jzE(mr)+'</b>':' ✔'):' EH'}${S.I.hatTeam?` <span style="${grau}">· im Jahr: eigene ${jzE(S.eig)} · Team ${jzE(S.team)}</span>`:''}`;
+    if(P.r>0)z3=S.I.hatTeam?`💶 Provision aus deinen eigenen EH bisher ≈ <b>${euro(S.eig*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)} · Team nicht eingerechnet</span>`
+      :`💶 Provision bisher ≈ <b>${euro(S.ist*P.r)}</b> · am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
+  }else{
+    z1=`🏁 <b>Dein Jahr ${S.Y}</b> startet am 9.1. bei 0 EH <span style="${grau}">· in ${S.tage} ${S.tage===1?'Tag':'Tagen'}</span> · Jahresziel <b>${jgZ(P.sum)} EH</b>`;
+    z2=`${monat}: Ziel <b>${jgZ(P.eh[0]||0)} EH</b> <span style="${grau}">· 1. Quartal ${jgZ((P.eh[0]||0)+(P.eh[1]||0)+(P.eh[2]||0))} EH</span>`;
+    if(P.r>0&&!S.I.hatTeam)z3=`💶 Provision am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
+  }
+  return `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${z1}</div>${knopf}</div><div class="jzb"><i style="width:${pct}%"></i></div>${zu?'':`<div style="margin-top:5px">${z2}</div>${z3?`<div>${z3}</div>`:''}`}`;
+}
+function jzZeigen(){
+  const el=document.getElementById('jzBar');if(!el)return;
+  let h='';try{if(ME&&AUTH_USER&&MODE==='db')h=jzBarHtml(ME);}catch(e){h='';}
+  if(el.__h!==h){el.__h=h;el.innerHTML=h;}
+  el.classList.toggle('hide',!h);
+  try{jzSyncBald();}catch(e){}
+}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-jzzu]');if(!b)return;
+  try{localStorage.setItem('censa_jz_zu',localStorage.getItem('censa_jz_zu')==='1'?'0':'1');}catch(x){}jzZeigen();});
+function jzChip(m){ // CEO-Liste der Wochengespräche: Countdown je GP auf einen Blick
+  if(hasRole(m,'admin'))return '';let S=null;try{S=jzStand(m);}catch(e){}if(!S)return '';
+  return S.laeuft?`<span class="tg" title="Jahres-Countdown ${S.Y}: eigene ${jzE(S.eig)} EH${S.I.hatTeam?' · Team '+jzE(S.team)+' EH':''} · Ziel ${jgZ(S.P.sum)} EH"${S.rest<=0?' style="background:var(--good);color:#fff"':''}>🏁 ${jzE(S.ist)} / ${jgZ(S.P.sum)} EH${S.rest>0?' · noch '+jzE(S.rest):' ✔'}</span>`
+    :`<span class="tg" title="Jahresplan ${S.Y} – der Countdown startet am 9.1. bei 0">🏁 ${S.Y}: Ziel ${jgZ(S.P.sum)} EH</span>`;
 }
 function baumPanel(){ // 🌳 Team-Linien: Hierarchie aus „direkte Führungskraft" + Monats-Ist je Person und Linie
   if(!isAdmin()||MODE!=='db'||!TEAM.length)return '';
@@ -10849,7 +11014,15 @@ function openModal(id,ganz){
   m.querySelector('#m-won').addEventListener('click',()=>{collect();d.status='won';chatSys('🏆 Gewonnen: '+(d.name||d.org||'—'),d);
     const sd=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
     d.wiedervorlage=sd;d.notizen=('SERVICETERMIN (Pflicht) bis '+sd.split('-').reverse().join('.')+' | '+(d.notizen||'')).trim(' |');
-    persist();closeModal();toast('Gewonnen – Servicetermin-Erinnerung in 14 Tagen gesetzt');});
+    const ohneEH=!(d.ehA||[]).some(it=>it&&it.ts);
+    persist();closeModal();
+    if(!ohneEH){toast('Gewonnen – Servicetermin-Erinnerung in 14 Tagen gesetzt');return;}
+    toast('🏆 Gewonnen – bitte gleich den Abschluss im EH-Rechner eintragen, dann zählt er im Jahres-Countdown');
+    setTimeout(()=>{try{openModal(d.id);setTimeout(()=>{try{
+      const tb=document.querySelector('#m-ltabs [data-lt="be"]');if(tb&&!tb.classList.contains('on'))tb.click();
+      const x=document.querySelector('#modal #eh-add-a'),g=x&&x.closest('.ehsec');
+      if(g){g.scrollIntoView({block:'center'});g.style.outline='3px solid var(--brand)';g.style.borderRadius='10px';setTimeout(()=>{g.style.outline='';},5000);}
+    }catch(e){}},200);}catch(e){}},80);});
   m.querySelector('#m-lost').addEventListener('click',()=>{collect();d.status='lost';if(!d.lostReason)d.lostReason='Kein Abschluss';
     d.lostDate=todayStr();d.lostBy=lostByFromStage(d.stage);
     if(d.lostReason==='Kein Interesse'&&!d.wiedervorlage)d.wiedervorlage=new Date(Date.now()+61*86400000).toISOString().slice(0,10);
@@ -11170,6 +11343,7 @@ function paintEH(m,d){
   const bt=beteiligung(d),anP=bt.an;
   const tS=m.querySelector('#eh-tot-s');
   if(tS)tS.innerHTML=sS>0?`🎯 Potenzial ≈ ${fmtEH(sS)} EH <span style="font-weight:600;color:var(--ink-2)">· Analyst ${anP} % ≈ ${fmtEH(sS*anP/100)}${bt.p?` · ${esc(bt.name)} ${bt.p} % ≈ ${fmtEH(sS*bt.p/100)}`:''} · Berater ${bt.be} % ≈ ${fmtEH(sS*bt.be/100)}</span>`:'';
+  try{__jzC=null;jzZeigen();}catch(e){}
   tot.innerHTML=`<span>Schätzung: <b>${fmtEH(sS)} EH</b></span><span>Abschluss: <b>${fmtEH(sA)} EH</b></span>`+(sA?`<span>Analyst (${anP} %): <b>${fmtEH(sA*anP/100)} EH</b></span>${bt.p?`<span>${esc(bt.name)} (${bt.p} %): <b>${fmtEH(sA*bt.p/100)} EH</b></span>`:''}<span>Berater (${bt.be} %): <b>${fmtEH(sA*bt.be/100)} EH</b></span>`:'');
 }
 
