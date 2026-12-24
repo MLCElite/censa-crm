@@ -654,7 +654,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BK";
+const APP_VERSION="19.12-BL";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -6998,13 +6998,13 @@ function jgTabHtml(J,Y){
   const istM=(m,ziel)=>m<=bisM?istZ(I[m],ziel):'<span style="color:var(--ink-3)">–</span>';
   const istS=(a,b,ziel)=>a<=bisM?istZ(I.slice(a,b).reduce((x,y)=>x+y,0),ziel):'<span style="color:var(--ink-3)">–</span>';
   let h=`<div style="font-size:12.5px;color:var(--ink-2);margin:10px 0 6px">${R?`Die Rechnung steigert jede Woche um <b>${jgZ(R.schritt)} EH</b> und kommt so auf <b>${jgZ(R.sum)} EH</b> im Jahr. Jede Zahl in den Feldern lässt sich überschreiben.`:'Trag oben die geplanten EH ein – dann rechnet das CRM den Plan vor. Du kannst die Tabelle auch von Hand ausfüllen.'}</div>
-    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:620px"><tr><th style="${th};text-align:left">Monat</th><th style="${th}">EH im Monat</th><th style="${th}" title="Abschlüsse aus dem EH-Rechner im Kunden – eigene EH und Team, Monat vom 9. bis zum 8.">Ist EH</th><th style="${th}">Kunden / Wo.</th><th style="${th}">AGT / Wo.</th><th style="${th}">GP aktiv im Team</th><th style="${th}">BS neu</th><th style="${th}">EGT</th></tr>`;
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:620px"><tr><th style="${th};text-align:left">Monat</th><th style="${th}">EH im Monat</th><th style="${th}" title="Abschlüsse aus dem EH-Rechner im Kunden – eigene EH und Team, Monat vom ${JZ_TAG}. bis zum ${JZ_TAG-1}.">Ist EH</th><th style="${th}">Kunden / Wo.</th><th style="${th}">AGT / Wo.</th><th style="${th}">GP aktiv im Team</th><th style="${th}">BS neu</th><th style="${th}">EGT</th></tr>`;
   P.M.forEach((x,m)=>{
     h+=`<tr><td style="${td};text-align:left"><b>${GS_MON[m]}</b> <span style="color:var(--ink-3);font-size:11px">${JG_WOCHEN[m]} Wo.</span></td><td style="${td}">${inp(m,'eh',x)}</td><td style="${td}" data-jzist="${m}">${istM(m,x.eh)}</td><td style="${td}">${jgZ(x.kd)}</td><td style="${td}">${inp(m,'agt',x)}</td><td style="${td}">${inp(m,'gp',x)}</td><td style="${td}">${jgZ(x.bs)}</td><td style="${td}">${inp(m,'egt',x)}</td></tr>`;
     if(m%3===2){const q=(m-2)/3;h+=`<tr style="background:var(--surface-2)"><td style="${td};text-align:left;font-weight:800">${q+1}. Quartal</td><td style="${td};font-weight:800"><span id="jgQ${q}">${P.q[q]?jgZ(P.q[q]):'–'}</span> EH</td><td style="${td}" data-jzq="${q}">${istS(q*3,q*3+3,P.q[q])}</td><td style="${td}" colspan="5"></td></tr>`;}
   });
   return h+`<tr><td style="${td};text-align:left;font-weight:800;border-top:2px solid var(--ink-3)">Jahr ${Y}</td><td style="${td};font-weight:800;border-top:2px solid var(--ink-3)"><span id="jgSum">${P.sum?jgZ(P.sum):'–'}</span> EH</td><td style="${td};border-top:2px solid var(--ink-3)" data-jzsum="1">${istS(0,12,P.sum)}</td><td style="${td};border-top:2px solid var(--ink-3);text-align:left;color:var(--ink-2)" colspan="5">${(I&&P.sum)?(()=>{const r=P.sum-I.reduce((x,y)=>x+y,0);return r>0?'noch <b>'+jzE(r)+' EH</b> bis zum Jahresziel':'🏆 Jahresziel erreicht';})():''}</td></tr></table></div>
-    <div style="font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.45">Die Spalte „Ist" füllt sich von selbst: Sie zählt jeden Abschluss, der im Kunden im EH-Rechner eingetragen wird – eigene EH und die vom Team darunter. ${Y>jzY?'Gezählt wird ab 9.1.'+Y+', bei 0 angefangen.':'Das Jahr läuft von 9.1.'+Y+' bis 8.1.'+(Y+1)+', jeder Monat vom 9. bis zum 8.'}</div>`;
+    <div style="font-size:12px;color:var(--ink-3);margin-top:6px;line-height:1.45">Die Spalte „Ist" füllt sich von selbst: Sie zählt jeden Abschluss, der im Kunden im EH-Rechner eingetragen wird – eigene EH und die vom Team darunter. ${Y>jzY?'Gezählt wird ab '+JZ_TAG+'.1.'+Y+', bei 0 angefangen – bis einschließlich '+(JZ_TAG-1)+'.1. zählt alles noch ins alte Jahr.':'Das Jahr läuft von '+JZ_TAG+'.1.'+Y+' bis einschließlich '+(JZ_TAG-1)+'.1.'+(Y+1)+', jeder Monat vom '+JZ_TAG+'. bis zum '+(JZ_TAG-1)+'.'}</div>`;
 }
 function jgSummen(J){const P=jgPlan(J);P.q.forEach((v,i)=>{const el=document.getElementById('jgQ'+i);if(el)el.textContent=v?jgZ(v):'–';});const s=document.getElementById('jgSum');if(s)s.textContent=P.sum?jgZ(P.sum):'–';}
 function gsJahrHtml(){
@@ -8475,19 +8475,19 @@ function ehMonat(monKey){ // EH-Ist je Teammitglied im Monat – nur Abschluss-P
   return out;
 }
 /* ---------- v19.12-BH (Melanie 23.12.2026): Jahres-Countdown je GP ----------
-   Das Produktionsjahr beginnt am 9.1. bei 0 EH und läuft bis 8.1.; jeder Monat zählt vom 9. bis zum 8. des Folgemonats.
+   Das Produktionsjahr beginnt am 10.1. bei 0 EH und läuft bis einschließlich 9.1. (Produktionsschluss); jeder Monat zählt vom 10. bis zum 9. des Folgemonats.
    Ziel = Jahresplan aus dem Jahresgespräch. Die Mappe liest nur die Führungskraft, darum liegt das Ziel zusätzlich beim Zugang (m.jz).
    Ist  = Abschluss-Posten aus dem EH-Rechner im Kunden (mit Datum), aufgeteilt wie in ehMonat().
           Die eigenen EH rechnet jedes Gerät selbst. GPs laden nur ihre eigenen Kunden – die Zahlen der Linie darunter
           legt deshalb das Admin-Gerät beim Zugang ab (m.ji). */
-const JZ_TAG=9;
+const JZ_TAG=10; // Melanie 24.12.: der 9. (Produktionsschluss) zählt noch zum alten Monat – der neue beginnt am 10.
 function jzPM(ts){ // Zeitpunkt → Produktionsmonat {y,m}
   const d=ts instanceof Date?ts:new Date(ts);if(isNaN(d))return null;
   let y=d.getFullYear(),m=d.getMonth();if(d.getDate()<JZ_TAG){m--;if(m<0){m=11;y--;}}
   return {y:y,m:m};
 }
 function jzJahr(){return jzPM(new Date()).y;} // laufendes Produktionsjahr
-function jzStart(Y,m){return new Date(Y,m,JZ_TAG);} // m = 12 → 9.1. des Folgejahres
+function jzStart(Y,m){return new Date(Y,m,JZ_TAG);} // m = 12 → 10.1. des Folgejahres
 let __jzC=null;
 function jzIstAlle(Y){ // Abschluss-EH je Teammitglied und Produktionsmonat
   if(__jzC&&__jzC.Y===Y)return __jzC.A;
@@ -8628,7 +8628,7 @@ function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
   const P=S.P,pct=P.sum>0?Math.max(0,Math.min(100,Math.round(S.ist/P.sum*1000)/10)):0,mi=S.mi,k=P.k||30;
   const grau='color:var(--ink-2)',klein='font-size:12px;color:var(--ink-3)';
   const knopf=`<button type="button" class="mini-btn" data-jzzu="1" title="${zu?'Mehr zeigen':'Kleiner machen'}" style="padding:1px 8px;margin-left:auto;flex:none">${zu?'＋':'–'}</button>`;
-  const monat='<b>'+GS_MON[mi]+'</b> <span style="'+klein+'">(9.'+(mi+1)+'.–8.'+((mi+1)%12+1)+'.)</span>';
+  const monat='<b>'+GS_MON[mi]+'</b> <span style="'+klein+'">('+JZ_TAG+'.'+(mi+1)+'.–'+(JZ_TAG-1)+'.'+((mi+1)%12+1)+'.)</span>';
   const euro=v=>'€ '+jgZ(v),kunden=eh=>{const n=Math.ceil(eh/k-1e-9);return 'rund '+n+(n===1?' Kunde':' Kunden')+' à '+jzE(k)+' EH';};
   const now=new Date(),motto=JZ_MOTTO[Math.floor((now-new Date(now.getFullYear(),0,0))/86400000)%JZ_MOTTO.length];
   let z1,z2='',z3='',z4='';
@@ -8659,7 +8659,7 @@ function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
       }
     }
   }else{
-    z1=`🏁 <b>Dein Jahr ${S.Y}</b> startet am 9.1. bei 0 EH <span style="${grau}">· in ${S.tage} ${S.tage===1?'Tag':'Tagen'}</span> · Jahresziel <b>${jgZ(P.sum)} EH</b>`;
+    z1=`🏁 <b>Dein Jahr ${S.Y}</b> startet am ${JZ_TAG}.1. bei 0 EH <span style="${grau}">· in ${S.tage} ${S.tage===1?'Tag':'Tagen'}</span> · Jahresziel <b>${jgZ(P.sum)} EH</b>`;
     z2=`${monat}: Ziel <b>${jgZ(P.eh[0]||0)} EH</b> <span style="${grau}">· ${kunden(P.eh[0]||0)} · 1. Quartal ${jgZ((P.eh[0]||0)+(P.eh[1]||0)+(P.eh[2]||0))} EH</span>`;
     z3='⏳ Alle starten bei 0 – wer jetzt schon Termine für Jänner fixiert, startet mit Vorsprung.';
     if(P.r>0&&!S.I.hatTeam)z4=`💶 Provision am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
@@ -8767,7 +8767,7 @@ function feierPruefen(S){ // läuft bei jedem Zeichnen: neue Abschlüsse der eig
 function jzChip(m){ // CEO-Liste der Wochengespräche: Countdown je GP auf einen Blick
   if(hasRole(m,'admin'))return '';let S=null;try{S=jzStand(m);}catch(e){}if(!S)return '';
   return S.laeuft?`<span class="tg" title="Jahres-Countdown ${S.Y}: eigene ${jzE(S.eig)} EH${S.I.hatTeam?' · Team '+jzE(S.team)+' EH':''} · Ziel ${jgZ(S.P.sum)} EH"${S.rest<=0?' style="background:var(--good);color:#fff"':''}>🏁 ${jzE(S.ist)} / ${jgZ(S.P.sum)} EH${S.rest>0?' · noch '+jzE(S.rest):' ✔'}</span>`
-    :`<span class="tg" title="Jahresplan ${S.Y} – der Countdown startet am 9.1. bei 0">🏁 ${S.Y}: Ziel ${jgZ(S.P.sum)} EH</span>`;
+    :`<span class="tg" title="Jahresplan ${S.Y} – der Countdown startet am ${JZ_TAG}.1. bei 0">🏁 ${S.Y}: Ziel ${jgZ(S.P.sum)} EH</span>`;
 }
 function baumPanel(){ // 🌳 Team-Linien: Hierarchie aus „direkte Führungskraft" + Monats-Ist je Person und Linie
   if(!isAdmin()||MODE!=='db'||!TEAM.length)return '';
