@@ -654,7 +654,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BI";
+const APP_VERSION="19.12-BJ";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -6949,7 +6949,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='jgVision')
 const JG_WOCHEN=[4,4,4,5,4,5,4,4,4,5,4,5];
 const JG_VB=[['zeit','2 Stunden Zeit nehmen'],['ort','Schöne Location aussuchen'],['handy','Handy auf lautlos'],['la','Leistungsabrechnungen 1–11 ausdrucken – die 1. Seite vom GP'],['plan','Jahresplan vorrechnen, bevor ich den GP treffe']];
 const JG_RUECK=[['ehE0','Eigeneinheiten'],['ehT0','Teameinheiten'],['exp0','Expansion'],['storno','Stornoquote']];
-const JG_CALC=[['planEH','Geplante EH im Jahr','z. B. 12000'],['ehKunde','EH pro Kunde','30'],['rKGT','KGT zu Kunde – 1 :','3'],['tGP','Termine je GP pro Woche','3'],['rBS','BS-Teilnehmer zu GP – 1 :','3'],['rEGT','EGT zu BS-Anmeldung – 1 :','3'],['euroEH','€ Provision pro EH – für den Countdown','']];
+const JG_CALC=[['planEH','Geplante EH im Jahr','z. B. 12000'],['ehKunde','EH pro Kunde','30'],['rKGT','KGT zu Kunde – 1 :','3'],['tGP','Termine je GP pro Woche','3'],['rBS','BS-Teilnehmer zu GP – 1 :','3'],['rEGT','EGT zu BS-Anmeldung – 1 :','3'],['euroEH','€ pro EH laut Stufe – für die Provision im Countdown','']];
 const JG_ALT=[['ehE','EH eigen im Jahr'],['ehT','EH Team im Jahr'],['agW','AG pro Woche'],['gpNeu','Neue Geschäftspartner'],['karriere','Karriereziel'],['brauch','Was brauchst du von mir?'],['verein','Das vereinbaren wir']];
 function jgZ(v){return v==null||isNaN(v)?'–':String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,'.');}
 function jgRechnen(J){
@@ -7036,7 +7036,7 @@ function gsJahrHtml(){
       <div style="${lab};margin-top:14px">Jahresplan ${Y} vorrechnen</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;align-items:flex-end">${JG_CALC.map(x=>inp(x,true)).join('')}</div>
       <div id="jgTab">${jgTabHtml(J,Y)}</div>
-      <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.45">📌 Der Plan kommt zu jedem Wochengespräch mit: Der Monatswert steht ab Jänner von selbst oben in der Vorbereitung und im Monatsplan. Schafft ${esc(vor)} das 1. Quartal, geht es Quartal für Quartal weiter.<br>🏁 ${esc(vor)} sieht das Jahresziel als Countdown ganz oben im CRM – mit den bisherigen EH und, wenn „€ Provision pro EH" ausgefüllt ist, mit der Provision dazu.</div></div>
+      <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.45">📌 Der Plan kommt zu jedem Wochengespräch mit: Der Monatswert steht ab Jänner von selbst oben in der Vorbereitung und im Monatsplan. Schafft ${esc(vor)} das 1. Quartal, geht es Quartal für Quartal weiter.<br>🏁 ${esc(vor)} sieht das Jahresziel als Countdown ganz oben im CRM – mit den bisherigen EH und, wenn „€ pro EH laut Stufe" ausgefüllt ist, mit der Provision dazu: eigene EH mal den eigenen €-Wert, Team-EH mal die Differenz zum €-Wert des GP darunter (z. B. 10 € − 6 € = 4 €). Dafür braucht jeder GP im Team seinen €-Wert in seinem Jahresplan.</div></div>
     <div style="${GS_BOX}"><div style="${GS_H}">3 · Erwartungen an die Führungskraft – 5 Punkte von ${esc(vor)}</div>
       ${hin(esc(vor)+' schreibt selbst, ausführlich und nicht oberflächlich – das darf 20 Minuten dauern und muss nicht nur geschäftlich sein. Danach jeden Punkt durchgehen: Ist das schon einmal passiert? Warum genau das?')}
       ${punkte('efk',5,2)}
@@ -8533,8 +8533,8 @@ function jzPlan(m,Y){ // Jahresziel einer Person: {eh:[12],sum,r} – oder null
 }
 function jzPlanObj(G){ // was beim Zugang liegen soll: Plan des laufenden und des nächsten Jahres
   const Y0=jzJahr(),o={};
-  [Y0,Y0+1].forEach(Y=>{const J=G&&G.jahr&&G.jahr[Y-1];if(!J)return;const p=jgPlan(J);if(!p.hat||!p.M.some(x=>x.eh>0))return;
-    o[Y]={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH),k:zielZahl(J.ehKunde)||30};});
+  [Y0,Y0+1].forEach(Y=>{const J=G&&G.jahr&&G.jahr[Y-1];if(!J)return;const p=jgPlan(J),hatEH=p.hat&&p.M.some(x=>x.eh>0),r=zielZahl(J.euroEH);if(!hatEH&&!(r>0))return;
+    o[Y]={eh:hatEH?p.M.map(x=>Math.round(x.eh||0)):[],r:r,k:zielZahl(J.ehKunde)||30};});
   return o;
 }
 const __jzPT={};
@@ -8577,6 +8577,26 @@ async function jzSync(){ // EH-Stand beim Zugang ablegen – geschrieben wird nu
 }
 function jzE(v){v=+v||0;return (Math.abs(v)<1000&&Math.round(v*10)%10!==0)?fmtEH(v):jgZ(v);}
 function jzTage(a,b){return Math.round((new Date(b.getFullYear(),b.getMonth(),b.getDate())-new Date(a.getFullYear(),a.getMonth(),a.getDate()))/86400000);}
+function jzRate(m,Y){ // € je EH einer Person laut Stufe (aus ihrem Jahresplan) – 0 = nicht eingetragen
+  const G=GS_CACHE[m.id],J=G&&G.jahr&&G.jahr[Y-1];
+  if(J&&zielZahl(J.euroEH)>0)return zielZahl(J.euroEH);
+  const z=m.jz&&m.jz[Y];return (z&&+z.r>0)?+z.r:0;
+}
+function jzProv(m,Y){ // Provision bisher (Melanie 24.12.): eigene EH × eigener €-Wert; Team-EH × Differenz zum höchsten €-Wert zwischen mir und dem, der die EH gemacht hat
+  const r=jzRate(m,Y);if(!(r>0))return null;
+  const A=jzIstAlle(Y),voll=jzAlles(),sum=a=>(a||[]).reduce((x,y)=>x+(+y||0),0);
+  const eh=x=>sum(x===m||voll?A[x.name]:((x.ji&&+x.ji.y===Y&&Array.isArray(x.ji.e))?x.ji.e:null));
+  const kids={};TEAM.forEach(x=>{const f=canonName(x.fk||'');if(f)(kids[f]=kids[f]||[]).push(x);});
+  const seen=new Set([m.id]),ohne=[];let team=0,offen=0;
+  const geh=(x,maxR)=>(kids[x.name]||[]).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);
+    const rc=jzRate(c,Y),mr=(maxR<0||!(rc>0))?-1:Math.max(maxR,rc),e=eh(c);
+    if(!(rc>0)&&maxR>=0)ohne.push(c); // ab hier ist die Differenz nicht bekannt
+    if(e>0){if(mr<0)offen+=e;else team+=e*Math.max(0,r-mr);}
+    geh(c,mr);});
+  geh(m,0);
+  const eig=eh(m)*r;
+  return {r:r,eig:eig,team:team,ges:eig+team,offen:offen,ohne:offen>0?ohne.map(x=>(x.name||'').split(' ')[0]):[]};
+}
 function jzStand(m){ // alles für die Anzeige – oder null, wenn die Person keinen Jahresplan hat
   const Y0=jzJahr(),now=new Date();
   let Y=Y0,P=jzPlan(m,Y0);
@@ -8586,7 +8606,7 @@ function jzStand(m){ // alles für die Anzeige – oder null, wenn die Person ke
   const I=laeuft?jzIst(m,Y):{e:new Array(12).fill(0),t:new Array(12).fill(0),hatTeam:jzLinie(m).length>0};
   const ges=I.e.map((v,i)=>v+I.t[i]);
   return {Y:Y,P:P,laeuft:laeuft,I:I,ges:ges,eig:sum(I.e),team:sum(I.t),ist:sum(ges),mi:laeuft?jzPM(now).m:0,
-    rest:Math.max(0,P.sum-sum(ges)),tage:jzTage(now,jzStart(Y,laeuft?12:0))};
+    rest:Math.max(0,P.sum-sum(ges)),tage:jzTage(now,jzStart(Y,laeuft?12:0)),prov:laeuft?jzProv(m,Y):null};
 }
 const JZ_MED=[['🥉','25 % geschafft!','Das erste Viertel ist im Kasten{n}. Wer so startet, kommt an.'],['🥈','Halbzeit!','Die Hälfte vom Jahresziel ist geschafft{n}. Ab jetzt geht es bergab ins Ziel.'],['🥇','75 % – Zielgerade!','Drei Viertel sind geschafft{n}. Jetzt nicht nachlassen – das Ziel ist in Sichtweite.'],['🏆','Jahresziel erreicht!','Du hast geschafft, was du dir vorgenommen hast{n}. Das ist ganz großes Kino – alles ab jetzt ist Zugabe.']];
 const JZ_SPRUCH=['Stark{n}! Wieder ein Kunde, der jetzt besser aufgestellt ist – genau dafür machst du das.','Das war kein Glück{n} – das war deine Vorbereitung.','So sieht Dranbleiben aus{n}. Der nächste Termin wartet schon auf dich.','Volltreffer{n}! Jeder Abschluss beginnt mit einem Anruf, den jemand gemacht hat.','Gewonnen wird im Termin – und du warst da. Weiter so{n}!','Erfolg ist die Summe vieler kleiner Schritte{n} – das war ein großer.','Bravo{n}! Dein Kunde hat dir vertraut. Das ist die schönste Auszeichnung im Vertrieb.','Genau so{n}! Wer konsequent terminiert, feiert konsequent.','Heute hast du für deinen Kunden einen echten Unterschied gemacht{n}.','Das Team ist stolz auf dich{n}. Nimm den Schwung gleich mit ins nächste Gespräch!','Gefeiert wird jetzt{n} – und danach gleich nach einer Empfehlung fragen. Der beste Zeitpunkt ist heute.','Fleiß schlägt Talent{n} – und du hast heute beides gezeigt.','Wieder ein Ja{n}! Jedes Nein davor hat dich genau hierher gebracht.','Schritt für Schritt Richtung Ziel{n}. Du bist auf Kurs!','So geht Vertrieb{n}: zuhören, verstehen, lösen. Großartig!','Applaus{n}! Heute Abend darfst du richtig stolz auf dich sein.','Einer mehr auf deiner Liste{n} – und ein Stück weniger bis zum Ziel.','Champion-Moment{n}! Merk dir dieses Gefühl für den nächsten Termin.'];
@@ -8630,8 +8650,14 @@ function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
     else if(et===0&&S.ist>0)chips.push(`🥉 Erste Medaille bei ${jzE(P.sum/4)} EH`);
     if(S.I.hatTeam)chips.push(`<span style="${grau}">im Jahr: eigene ${jzE(S.eig)} · Team ${jzE(S.team)}</span>`);
     z3=chips.join(' · ');
-    if(P.r>0)z4=S.I.hatTeam?`💶 Provision aus deinen eigenen EH bisher ≈ <b>${euro(S.eig*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)} · Team nicht eingerechnet</span>`
-      :`💶 Provision bisher ≈ <b>${euro(S.ist*P.r)}</b> · am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
+    const V=S.prov;
+    if(V){
+      if(!S.I.hatTeam)z4=`💶 Provision bisher ≈ <b>${euro(V.eig)}</b> · am Jahresziel ≈ <b>${euro(P.sum*V.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(V.r)}</span>`;
+      else{
+        const hoch=(S.ist>0&&S.rest>0&&V.ges>0&&!(V.offen>0))?V.ges/S.ist*P.sum:0; // nur hochrechnen, wenn nichts fehlt
+        z4=`💶 Provision bisher ≈ <b>${euro(V.ges)}</b> <span style="${grau}">(eigene ${euro(V.eig)} + Team ${euro(V.team)})</span>${hoch?` · am Jahresziel ≈ <b>${euro(hoch)}</b>`:''} <span style="${klein}">Richtwert: eigene EH × € ${jzE(V.r)}, Team-EH × Differenz zum €-Wert darunter${hoch?' · Jahresziel hochgerechnet mit der bisherigen Aufteilung':''}${V.ohne.length?' · noch nicht eingerechnet: '+jzE(V.offen)+' Team-EH, es fehlt der €-Wert bei '+esc(V.ohne.slice(0,3).join(', '))+(V.ohne.length>3?' …':''):''}</span>`;
+      }
+    }
   }else{
     z1=`🏁 <b>Dein Jahr ${S.Y}</b> startet am 9.1. bei 0 EH <span style="${grau}">· in ${S.tage} ${S.tage===1?'Tag':'Tagen'}</span> · Jahresziel <b>${jgZ(P.sum)} EH</b>`;
     z2=`${monat}: Ziel <b>${jgZ(P.eh[0]||0)} EH</b> <span style="${grau}">· ${kunden(P.eh[0]||0)} · 1. Quartal ${jgZ((P.eh[0]||0)+(P.eh[1]||0)+(P.eh[2]||0))} EH</span>`;
