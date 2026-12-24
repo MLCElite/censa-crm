@@ -654,7 +654,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BM";
+const APP_VERSION="19.12-BN";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -8757,10 +8757,19 @@ function feierZeigen(o){ // o: {emoji,titel,unter,plus,spruch,hinweis}
     ${o.hinweis?`<div style="font-size:12.5px;color:var(--warn);font-weight:700;margin-top:10px;line-height:1.4">${esc(o.hinweis)}</div>`:''}
     <button type="button" class="btn pri" data-feierzu="1" style="margin-top:16px;width:100%;justify-content:center;font-size:16px;padding:12px 14px">Weiter geht's 🚀</button></div>`;
   document.body.appendChild(w);
-  w.addEventListener('click',e=>{if(e.target===w||e.target.closest('[data-feierzu]'))feierZu();});
+  // v19.12-BN: Auf einem langsamen Gerät landeten ungeduldige Tipps aus der Wartezeit auf der Feier und schlossen sie,
+  // bevor sie zu sehen war. Tipps zählen deshalb erst, wenn die Feier gemalt ist und kurz gestanden hat.
+  const jetzt=()=>(window.performance&&performance.now)?performance.now():Date.now();
+  w.__gemalt=false;w.__bis=jetzt()+450;
+  const gemalt=()=>{if(w.__gemalt)return;w.__gemalt=true;w.__bis=Math.max(w.__bis,jetzt()+450);};
+  try{requestAnimationFrame(()=>requestAnimationFrame(gemalt));}catch(e){}setTimeout(gemalt,3000);
+  w.addEventListener('click',e=>{const t=jetzt();
+    if(!w.__gemalt||t<w.__bis||(e.timeStamp>0&&e.timeStamp<w.__bis&&e.timeStamp<t+1))return; // Tipp stammt noch aus der Wartezeit
+    if(e.target===w||e.target.closest('[data-feierzu]'))feierZu();});
   try{feierKonfetti(w.querySelector('canvas'));}catch(e){}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('feier'))feierZu();});
+function feierSperre(ms){const w=document.getElementById('feier');if(!w)return;const t=((window.performance&&performance.now)?performance.now():Date.now())+ms;if(!(w.__bis>t))w.__bis=t;} // nach einer Rechenpause: Tipps von vorher verfallen
 function feierKey(){return 'censa_feier_gesehen_'+((ME&&ME.id)||'x');} // je Person gemerkt – auch wenn sich zwei ein Gerät teilen
 function feierGesehen(){try{const a=JSON.parse(localStorage.getItem(feierKey())||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function feierMerken(keys){try{const a=feierGesehen();keys.forEach(k=>{if(!a.includes(k))a.push(k);});localStorage.setItem(feierKey(),JSON.stringify(a.slice(-300)));}catch(e){}}
@@ -11206,30 +11215,34 @@ function openModal(id,ganz){
     let fehler='';const merk=e=>{if(!fehler)fehler=String((e&&e.message)||e).slice(0,110);};
     const feiern=()=>{try{feierGewonnen([d],true);}catch(e){merk(e);}
       if(!document.getElementById('feier'))toast('🏆 Gewonnen: '+(d.name||d.org||'Kunde')+(fehler?' · Anzeige-Fehler: '+fehler:''));};
+    // v19.12-BN: gespeichert wird sofort, die Feier steht sofort – das Neuzeichnen aller Listen (bei vielen Kunden langsam) läuft erst danach
+    const sofort=()=>{try{dbPersist(d);}catch(e){merk(e);}try{closeModal();}catch(e){}};
+    const danach=f=>{let lief=false;const g=()=>{if(lief)return;lief=true;try{persist();}catch(e){try{dbPersist(d);}catch(x){}}try{feierSperre(400);}catch(e){}if(f)f();};
+      try{requestAnimationFrame(()=>setTimeout(g,300));}catch(e){}setTimeout(g,1200);};
     if(R.items){const potS=(d.ehS||[]).reduce((x,it)=>x+calcEH(it),0);d.ehA=R.items;
       d.abschluss={ts:new Date().toISOString(),von:chatName(),pot:Math.round(potS*10)/10,eh:Math.round(R.items.reduce((x,it)=>x+calcEH(it),0)*10)/10,nicht:R.nicht};
       histAdd(d,abschlussText(R));}
     if(warSchon){ // war schon gewonnen: Zahlen richtigstellen – gefeiert wird nur, wenn der Abschluss jetzt zum ersten Mal eingetragen wurde
+      if(R.items&&!hatteEH){sofort();feiern();danach(()=>{try{__jzC=null;jzZeigen();}catch(e){}});return;}
       try{persist();}catch(e){merk(e);try{dbPersist(d);}catch(x){}}
       try{closeModal();}catch(e){}try{__jzC=null;jzZeigen();}catch(e){}
-      if(R.items&&!hatteEH)feiern();else toast(R.items?'Abschluss gespeichert – der Kunde war schon gewonnen, deshalb keine zweite Feier':'Der Kunde war schon gewonnen');
+      toast(R.items?'Abschluss gespeichert – der Kunde war schon gewonnen, deshalb keine zweite Feier':'Der Kunde war schon gewonnen');
       return;}
     d.status='won';try{chatSys('🏆 Gewonnen: '+(d.name||d.org||'—'),d);}catch(e){}
     const sd=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
     d.wiedervorlage=sd;d.notizen=('SERVICETERMIN (Pflicht) bis '+sd.split('-').reverse().join('.')+' | '+(d.notizen||'')).trim(' |');
     const ohneEH=!(d.ehA||[]).some(it=>it&&it.ts);
     d.wonAt=new Date().toISOString();d.wonVon=chatName();
-    try{persist();}catch(e){merk(e);try{dbPersist(d);}catch(x){}} // gespeichert wird auf jeden Fall
-    try{closeModal();}catch(e){}
+    sofort(); // gespeichert wird auf jeden Fall – und zwar gleich
     try{feierMerken([d.id+'|'+d.wonAt]);}catch(e){}
     feiern();
-    if(!ohneEH){toast('Gewonnen – Servicetermin-Erinnerung in 14 Tagen gesetzt');return;}
+    if(!ohneEH){toast('Gewonnen – Servicetermin-Erinnerung in 14 Tagen gesetzt');danach();return;}
     toast('🏆 Gewonnen – bitte gleich den Abschluss im EH-Rechner eintragen, dann zählt er im Jahres-Countdown');
-    setTimeout(()=>{try{openModal(d.id);setTimeout(()=>{try{
+    danach(()=>{try{openModal(d.id);setTimeout(()=>{try{
       const tb=document.querySelector('#m-ltabs [data-lt="be"]');if(tb&&!tb.classList.contains('on'))tb.click();
       const x=document.querySelector('#modal #eh-add-a'),g=x&&x.closest('.ehsec');
       if(g){g.scrollIntoView({block:'center'});g.style.outline='3px solid var(--brand)';g.style.borderRadius='10px';setTimeout(()=>{g.style.outline='';},5000);}
-    }catch(e){}},200);}catch(e){}},80);});
+    }catch(e){}},200);}catch(e){}});});
   m.querySelector('#m-lost').addEventListener('click',()=>{collect();d.status='lost';if(!d.lostReason)d.lostReason='Kein Abschluss';
     d.lostDate=todayStr();d.lostBy=lostByFromStage(d.stage);
     if(d.lostReason==='Kein Interesse'&&!d.wiedervorlage)d.wiedervorlage=new Date(Date.now()+61*86400000).toISOString().slice(0,10);
