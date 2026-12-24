@@ -654,7 +654,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BJ";
+const APP_VERSION="19.12-BK";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -11168,7 +11168,14 @@ function openModal(id,ganz){
     terminEvents();zuordEvents();persist();closeModal();toast('Gespeichert');});
   const mst=m.querySelector('#m-save-top');if(mst)mst.addEventListener('click',()=>m.querySelector('#m-save').click());
   const umB=m.querySelector('#m-undoMerge');if(umB)umB.addEventListener('click',async()=>{umB.disabled=true;const ok=await undoMerge(d.id);if(ok)closeModal();else umB.disabled=false;});
-  m.querySelector('#m-won').addEventListener('click',()=>{collect();d.status='won';chatSys('🏆 Gewonnen: '+(d.name||d.org||'—'),d);
+  m.querySelector('#m-won').addEventListener('click',async()=>{collect();
+    const warSchon=d.status==='won',R=await abschlussDialog(d,warSchon);
+    if(!R)return; // abgebrochen → der Kunde bleibt, wie er war
+    if(R.items){const potS=(d.ehS||[]).reduce((x,it)=>x+calcEH(it),0);d.ehA=R.items;
+      d.abschluss={ts:new Date().toISOString(),von:chatName(),pot:Math.round(potS*10)/10,eh:Math.round(R.items.reduce((x,it)=>x+calcEH(it),0)*10)/10,nicht:R.nicht};
+      histAdd(d,abschlussText(R));}
+    if(warSchon){persist();closeModal();try{__jzC=null;jzZeigen();}catch(e){}toast('Abschluss gespeichert');return;} // war schon gewonnen: nur die Zahlen richtigstellen, keine zweite Feier
+    d.status='won';chatSys('🏆 Gewonnen: '+(d.name||d.org||'—'),d);
     const sd=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
     d.wiedervorlage=sd;d.notizen=('SERVICETERMIN (Pflicht) bis '+sd.split('-').reverse().join('.')+' | '+(d.notizen||'')).trim(' |');
     const ohneEH=!(d.ehA||[]).some(it=>it&&it.ts);
@@ -11435,6 +11442,89 @@ function openUebergabe(id){
 function closeModal(){try{const dd=window.__modalDeal;if(dd&&editId&&dd.id===editId&&notesOffene(dd,true))toast('Notiz gespeichert ✓');}catch(e){}document.getElementById('ov').classList.remove('show');document.getElementById('modal').classList.remove('wide');editId=null;if(window.__offenNeu){window.__offenNeu=false;try{markDirty('pipeline');}catch(e){}}}
 document.getElementById('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal();});
 
+/* ---------- v19.12-BK (Melanie 24.12.2026): „Gewonnen" fragt nach, was abgeschlossen wurde ----------
+   Die Schätzung aus der Analyse steht schon da: Haken weg = nicht abgeschlossen, Betrag antippen = ändern,
+   unten lässt sich etwas dazunehmen. Ein Tipp genügt, wenn alles wie geschätzt abgeschlossen wurde.
+   → Promise<{items,nicht}> | {spaeter:true} | null (abgebrochen) */
+function abschlussDialog(d,warSchon){
+  return new Promise(res=>{
+    const alt=document.getElementById('abdlg');if(alt)alt.remove();
+    const ausA=(d.ehA||[]).length>0,pot=(d.ehS||[]).reduce((x,it)=>x+calcEH(it),0);
+    const rows=(ausA?d.ehA:(d.ehS||[])).map(it=>({it:Object.assign({},it),an:true,neu:false,alt:ausA}));
+    const w=document.createElement('div');w.id='abdlg';
+    w.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(15,20,30,.55);display:flex;align-items:center;justify-content:center;padding:10px';
+    const nm=it=>{const p=PRODMAP[it.k];return p?p.n:String(it.k||'Produkt');};
+    const ehTxt=r=>r.an?fmtEH(calcEH(r.it))+' EH':'nicht abgeschlossen';
+    const ant=ME?ehAnteil(d,ME.name):0;
+    const fuss=()=>{const sA=rows.filter(r=>r.an).reduce((x,r)=>x+calcEH(r.it),0);
+      return `Abschluss: <b style="font-size:17px">${fmtEH(sA)} EH</b>${pot>0?` <span style="color:var(--ink-2)">· geschätzt waren ${fmtEH(pot)} EH</span>`:''}${(ant>0&&ant<100)?` <span style="color:var(--ink-2)">· dein Anteil ${fmtEH(sA*ant/100)} EH</span>`:''}`;};
+    const zeile=(r,i)=>{const p=PRODMAP[r.it.k]||{},it=r.it;
+      return `<div data-abr="${i}" style="border:1.5px solid ${r.an?'var(--brand)':'var(--line)'};border-radius:12px;padding:8px 10px;margin-top:7px;${r.an?'':'opacity:.6'}">
+        <label style="display:flex;gap:9px;align-items:center;cursor:pointer;font-size:13.5px"><input type="checkbox" data-abc="${i}"${r.an?' checked':''} style="width:20px;height:20px;flex:none"> <b style="flex:1;min-width:0">${esc(nm(it))}</b><span data-abeh="${i}" style="font-weight:800;white-space:nowrap;color:${r.an?'var(--good)':'var(--ink-3)'}">${ehTxt(r)}</span></label>
+        ${r.an?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 0 29px;font-size:13px">
+          <input type="number" inputmode="decimal" data-abb="${i}" value="${esc(it.betrag==null?'':it.betrag)}" placeholder="Betrag" style="width:88px;font-size:16px;padding:6px 8px">
+          ${p.mode?'<span>€ Summe</span>':`<select data-abz="${i}" style="width:auto;font-size:15px;padding:6px 8px"><option value="m"${it.zw==='j'?'':' selected'}>€ / Monat</option><option value="j"${it.zw==='j'?' selected':''}>€ / Jahr</option></select>`}
+          ${p.lz?`<input type="number" inputmode="numeric" data-abl="${i}" value="${esc(it.lz||p.lz)}" style="width:58px;font-size:16px;padding:6px 8px" title="Laufzeit in Jahren"><span>J.</span>`:''}
+          ${r.neu?`<button type="button" class="mini-btn" data-abx="${i}" title="Zeile entfernen" style="margin-left:auto">✕</button>`:''}</div>`:''}</div>`;};
+    const schnell=[['lv','+ Veranlagung'],['bav','+ BAV §3']].concat(Object.keys(POT_STD).map(k=>[k,'+ '+POT_STD[k].n])).concat([['gg','+ Golden Gates']]);
+    const zeichne=()=>{
+      const sc=(w.querySelector('#abdlg-rows')||{}).scrollTop||0;setTimeout(()=>{const el=w.querySelector('#abdlg-rows');if(el&&sc)el.scrollTop=sc;},0);
+      w.innerHTML=`<div style="background:var(--surface);color:var(--ink);border-radius:18px;max-width:500px;width:100%;max-height:94vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+        <div style="padding:16px 16px 6px">
+          <div style="font-size:18px;font-weight:900">🏆 Was wurde abgeschlossen?</div>
+          <div style="font-size:13px;color:var(--ink-2);margin-top:3px;line-height:1.45"><b>${esc(d.name||d.org||'Kunde')}</b> – ${ausA?'das ist schon als Abschluss eingetragen. Stimmt es so?':(rows.some(r=>!r.neu)?'die Schätzung aus der Analyse steht schon da. <b>Haken weg</b> = nicht abgeschlossen · <b>Betrag antippen</b> = ändern.':'es gibt noch keine Schätzung. Tippe unten an, was abgeschlossen wurde.')}</div>
+        </div>
+        <div style="padding:0 16px;overflow:auto;flex:1;min-height:0" id="abdlg-rows">
+          ${rows.map(zeile).join('')}
+          <div style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin:12px 0 5px">${rows.length?'Noch etwas dazugekommen?':'Was wurde abgeschlossen?'}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;padding-bottom:6px">${schnell.map(x=>`<button type="button" class="mini-btn" data-abq="${x[0]}">${esc(x[1])}</button>`).join('')}
+            <select id="abdlg-prod" style="width:auto;max-width:100%;font-size:13px;padding:5px 8px"><option value="">anderes Produkt …</option>${PROD.map(q=>`<option value="${q.k}">${esc(q.n)}</option>`).join('')}</select></div>
+        </div>
+        <div style="padding:10px 16px 14px;border-top:1px solid var(--line)">
+          <div id="abdlg-sum" style="font-size:13.5px;margin-bottom:4px">${fuss()}</div>
+          <div id="abdlg-err" style="font-size:12.5px;color:var(--bad);font-weight:700;min-height:16px"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            <button type="button" class="btn pri" id="abdlg-ok" style="flex:1 1 200px;justify-content:center;font-size:15px;padding:11px 12px">${warSchon?'Abschluss speichern':'🏆 Speichern – gewonnen!'}</button>
+            ${warSchon?'':'<button type="button" class="btn" id="abdlg-spaeter" title="Der Kunde wird gewonnen, die Zahlen trägst du danach im EH-Rechner ein">Zahlen später</button>'}
+            <button type="button" class="btn" id="abdlg-no">Abbrechen</button>
+          </div></div></div>`;
+    };
+    const frisch=i=>{const r=rows[i],e=w.querySelector('[data-abeh="'+i+'"]');if(e)e.textContent=ehTxt(r);w.querySelector('#abdlg-sum').innerHTML=fuss();w.querySelector('#abdlg-err').textContent='';};
+    const dazu=it=>{rows.push({it:it,an:true,neu:true,alt:false});zeichne();const i=rows.length-1,b=w.querySelector('[data-abb="'+i+'"]');
+      if(b){try{b.scrollIntoView({block:'center'});}catch(e){}if(it.betrag===''||it.betrag==null)try{b.focus();}catch(e){}}};
+    const zu=v=>{w.remove();res(v);};
+    w.addEventListener('input',e=>{const t=e.target,D=t.dataset||{};
+      if(D.abb!=null){rows[+D.abb].it.betrag=t.value===''?'':parseFloat(t.value);t.style.borderColor='';frisch(+D.abb);}
+      else if(D.abl!=null){rows[+D.abl].it.lz=parseFloat(t.value)||0;frisch(+D.abl);}});
+    w.addEventListener('change',e=>{const t=e.target,D=t.dataset||{};
+      if(D.abc!=null){rows[+D.abc].an=t.checked;zeichne();}
+      else if(D.abz!=null){rows[+D.abz].it.zw=t.value;frisch(+D.abz);}
+      else if(t.id==='abdlg-prod'&&t.value){const q=PRODMAP[t.value];dazu(Object.assign({k:t.value,betrag:''},q.mode?{}:{zw:'m'},q.lz?{lz:q.lz}:{}));}});
+    w.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset||{};
+      if(D.abq){const q=D.abq;
+        if(POT_STD[q]){const st=POT_STD[q];dazu(Object.assign({k:st.k,betrag:st.b,zw:'m'},st.lz?{lz:st.lz}:{}));}
+        else if(q==='gg')dazu({k:'gg',betrag:''});
+        else dazu({k:q==='bav'?'bav_zukunft':'lv_oebv',betrag:'',zw:'m',lz:30});
+      }
+      else if(D.abx!=null){rows.splice(+D.abx,1);zeichne();}
+      else if(t.id==='abdlg-no')zu(null);
+      else if(t.id==='abdlg-spaeter')zu({spaeter:true});
+      else if(t.id==='abdlg-ok'){
+        const err=w.querySelector('#abdlg-err'),an=rows.filter(r=>r.an);
+        if(!an.length){err.textContent=warSchon?'Bitte anhaken oder unten antippen, was abgeschlossen wurde.':'Bitte anhaken oder unten antippen, was abgeschlossen wurde – oder „Zahlen später".';return;}
+        const leer=rows.findIndex(r=>r.an&&!(parseFloat(r.it.betrag)>0));
+        if(leer>=0){err.textContent='Bitte den Betrag eintragen.';const b=w.querySelector('[data-abb="'+leer+'"]');if(b){b.style.borderColor='var(--bad)';try{b.focus();}catch(x){}}return;}
+        const jetzt=new Date().toISOString();
+        zu({items:an.map(r=>{const it=Object.assign({},r.it);it.betrag=parseFloat(it.betrag);it.ts=(r.alt&&it.ts)?it.ts:jetzt;return it;}), // ts = Tag des Abschlusses (zählt für Monat und Jahr)
+          nicht:rows.filter(r=>!r.an&&!r.neu).map(r=>nm(r.it))});
+      }});
+    zeichne();document.body.appendChild(w);
+  });
+}
+function abschlussText(R){ // für den Verlauf des Kunden
+  const teil=it=>{const p=PRODMAP[it.k]||{};return (p.n||it.k)+' '+it.betrag+' €'+(p.mode?'':(it.zw==='j'?'/J':'/M'))+' ('+fmtEH(calcEH(it))+' EH)';};
+  return 'Abschluss: '+R.items.map(teil).join(', ')+' = '+fmtEH(R.items.reduce((x,it)=>x+calcEH(it),0))+' EH'+(R.nicht.length?' · nicht abgeschlossen: '+R.nicht.join(', '):'');
+}
 /* ---------- EH UI ---------- */
 function wireEH(m,d){
   d.ehS=d.ehS||[];d.ehA=d.ehA||[];
