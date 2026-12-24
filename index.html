@@ -654,7 +654,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BL";
+const APP_VERSION="19.12-BM";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -8526,7 +8526,7 @@ function jzPlan(m,Y){ // Jahresziel einer Person: {eh:[12],sum,r} – oder null
   let P=null;
   const G=GS_CACHE[m.id],J=G&&G.jahr&&G.jahr[Y-1];
   if(J){const p=jgPlan(J);if(p.hat&&p.M.some(x=>x.eh>0))P={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH),k:zielZahl(J.ehKunde)||30};}
-  if(!P){const z=m.jz&&m.jz[Y];if(z&&Array.isArray(z.eh)&&z.eh.some(v=>+v>0))P={eh:z.eh.slice(0,12).map(v=>+v||0),r:+z.r||0,k:+z.k||30};}
+  if(!P){const z=m.jz&&m.jz[Y];if(z&&Array.isArray(z.eh)&&z.eh.some(v=>+v>0))P={eh:z.eh.slice(0,12).map(v=>+v||0),r:+z.r||0,k:+z.k||30,selbst:!!z.selbst};}
   if(!P)return null;
   while(P.eh.length<12)P.eh.push(0);
   P.sum=P.eh.reduce((a,b)=>a+b,0);return P;
@@ -8544,6 +8544,7 @@ function jzPlanSync(mm,G,auchLeer){ // Admin-Gerät: Jahresziel aus der Mappe be
   __jzPT[mm.id]=setTimeout(()=>{
     const sig=o=>JSON.stringify(Object.keys(o||{}).sort().map(k=>[k,((o[k]||{}).eh||[]).map(Number),+((o[k]||{}).r)||0,+((o[k]||{}).k)||0]));
     const neu=jzPlanObj(G),alt=mm.jz||{};
+    Object.keys(alt).forEach(k=>{if(alt[k]&&alt[k].selbst&&!neu[k])neu[k]=alt[k];}); // selbst eingetragenes Jahresziel bleibt liegen
     if(!Object.keys(neu).length&&(!auchLeer||!Object.keys(alt).length))return;
     if(sig(neu)===sig(alt))return;
     mm.jz=neu;try{teamCol.doc(mm.id).update({jz:neu}).catch(()=>{});}catch(e){}
@@ -8622,14 +8623,44 @@ function jzAbschl(m,Y,mi){ // Zahl der eigenen Abschlüsse (Kunden) im Produktio
     if(L.some(it=>{if(!it||!it.ts)return false;const p=jzPM(it.ts);return !!p&&p.y===Y&&p.m===mi;})&&ehAnteil(d,m.name)>0)n++;});
   return n;
 }
+/* v19.12-BM (Melanie 24.12.2026): die Führungskraft hat keine Mappe für sich selbst – sie trägt ihr Jahresziel
+   (eigene EH + Team laut Teambaum) direkt in der Leiste ein. Es liegt wie bei den GPs am eigenen Zugang (jz[Jahr], selbst:1). */
+function jzEigenJahr(){const Y0=jzJahr(),n=new Date();return (n.getFullYear()===Y0&&n.getMonth()>=10||n.getFullYear()>Y0)?Y0+1:Y0;} // ab November geht es ums nächste Jahr
+function jzEigenDarf(m){return !!(m&&ME&&m.id===ME.id&&hasRole(ME,'admin')&&MODE==='db');}
+function jzEigenForm(Y,wert,zu,neu){
+  const knopf=`<button type="button" class="mini-btn" data-jzzu="1" title="${zu?'Mehr zeigen':'Kleiner machen'}" style="padding:1px 8px;margin-left:auto;flex:none">${zu?'＋':'–'}</button>`;
+  if(zu&&neu)return `<div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0">🏁 Dein Jahresziel ${Y} ist noch nicht eingetragen</div>${knopf}</div>`;
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>🏁 <b>Dein Jahresziel ${Y}</b></span>
+      <input id="jzEigenIn" type="number" inputmode="numeric" min="1" step="1" value="${wert?esc(wert):''}" placeholder="z. B. 40000" style="width:120px;font-size:16px;padding:6px 9px"><span>EH</span>
+      <button type="button" class="btn pri" data-jzeigen="${Y}" style="padding:7px 14px">Speichern</button>${neu?'':'<button type="button" class="mini-btn" data-jzedit="0">Abbrechen</button>'}${neu?knopf:''}</div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:3px">Deine eigenen EH plus dein Team laut Teambaum. Gezählt wird ab ${JZ_TAG}.1.${Y} bei 0, das Ziel wird gleichmäßig auf die 12 Monate verteilt.</div>`;
+}
+function jzEigenSpeichern(Y,roh){
+  const n=Math.round(parseFloat(String(roh==null?'':roh).replace(/\./g,'').replace(',','.')));
+  if(!(n>0)){toast('Bitte das Jahresziel in EH eintragen');return false;}
+  if(!ME||!teamCol){toast('Speichern nicht möglich – bitte neu anmelden');return false;}
+  const b=Math.floor(n/12),rest=n-b*12,eh=[];for(let i=0;i<12;i++)eh.push(b+(i<rest?1:0));
+  const alt=(ME.jz&&ME.jz[Y])||{},jz=Object.assign({},ME.jz||{});jz[Y]={eh:eh,r:+alt.r||0,k:+alt.k||30,selbst:1};
+  ME.jz=jz;window.__jzEdit=false;__jzC=null;
+  try{teamCol.doc(ME.id).update({jz:jz}).then(()=>toast('Jahresziel '+Y+' gespeichert: '+jgZ(n)+' EH'),e=>toast('Jahresziel konnte nicht gespeichert werden'+(e&&e.code?' ('+e.code+')':'')));}catch(e){toast('Jahresziel konnte nicht gespeichert werden');}
+  try{jzZeigen();}catch(e){}
+  return true;
+}
+document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.target.closest('[data-jzeigen],[data-jzedit]');if(!t)return;
+  if(t.dataset.jzedit!=null){window.__jzEdit=t.dataset.jzedit==='1';jzZeigen();if(window.__jzEdit)try{document.getElementById('jzEigenIn').focus();}catch(x){}return;}
+  jzEigenSpeichern(+t.dataset.jzeigen,(document.getElementById('jzEigenIn')||{}).value);});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='jzEigenIn'){const b=document.querySelector('#jzBar [data-jzeigen]');if(b){e.preventDefault();b.click();}}});
 function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
-  const S=jzStand(m);if(!S)return '';
+  const S=jzStand(m);
   let zu=false;try{zu=localStorage.getItem('censa_jz_zu')==='1';}catch(e){}
+  if(!S)return jzEigenDarf(m)?jzEigenForm(jzEigenJahr(),'',zu,true):'';
+  if(window.__jzEdit&&S.P.selbst&&jzEigenDarf(m))return jzEigenForm(S.Y,S.P.sum,false,false);
   const P=S.P,pct=P.sum>0?Math.max(0,Math.min(100,Math.round(S.ist/P.sum*1000)/10)):0,mi=S.mi,k=P.k||30;
   const grau='color:var(--ink-2)',klein='font-size:12px;color:var(--ink-3)';
   const knopf=`<button type="button" class="mini-btn" data-jzzu="1" title="${zu?'Mehr zeigen':'Kleiner machen'}" style="padding:1px 8px;margin-left:auto;flex:none">${zu?'＋':'–'}</button>`;
   const monat='<b>'+GS_MON[mi]+'</b> <span style="'+klein+'">('+JZ_TAG+'.'+(mi+1)+'.–'+(JZ_TAG-1)+'.'+((mi+1)%12+1)+'.)</span>';
   const euro=v=>'€ '+jgZ(v),kunden=eh=>{const n=Math.ceil(eh/k-1e-9);return 'rund '+n+(n===1?' Kunde':' Kunden')+' à '+jzE(k)+' EH';};
+  const stift=(P.selbst&&jzEigenDarf(m))?' <button type="button" class="mini-btn" data-jzedit="1" title="Jahresziel ändern" style="padding:0 7px">✎</button>':'';
   const now=new Date(),motto=JZ_MOTTO[Math.floor((now-new Date(now.getFullYear(),0,0))/86400000)%JZ_MOTTO.length];
   let z1,z2='',z3='',z4='';
   if(S.laeuft){
@@ -8641,7 +8672,7 @@ function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
     const a=jzStart(S.Y,mi),b2=jzStart(S.Y,mi+1),soll=P.eh.slice(0,mi).reduce((x,y)=>x+y,0)+mz*Math.max(0,Math.min(1,(now-a)/(b2-a)));
     const vorn=S.ist>0&&S.rest>0&&S.ist>=soll;
     z2=(mz&&mr<=0)?`✅ ${monat}: <b>${jzE(mIst)}</b> von ${jgZ(mz)} EH – <b>Monatsziel geschafft!</b> Alles ab jetzt ist Vorsprung 🚀`
-      :(mz?`${monat}: <b>${jzE(mIst)}</b> von ${jgZ(mz)} EH · noch <b>${jzE(mr)}</b> <span style="${grau}">· ${mIst>0?kunden(mr)+' 💪':'der erste Abschluss bringt den Stein ins Rollen 🎯'}</span>`
+      :(mz?`${monat}: <b>${jzE(mIst)}</b> von ${jgZ(mz)} EH · noch <b>${jzE(mr)}</b> <span style="${grau}">· ${P.selbst?(mIst>0?'dranbleiben 💪':'der erste Abschluss bringt den Stein ins Rollen 🎯'):(mIst>0?kunden(mr)+' 💪':'der erste Abschluss bringt den Stein ins Rollen 🎯')}</span>`
       :`${monat}: <b>${jzE(mIst)}</b> EH`);
     const chips=[];
     if(n>0)chips.push(`🔥 <b>${n}</b> ${n===1?'Abschluss':'Abschlüsse'} im ${GS_MON[mi]}`);
@@ -8660,11 +8691,11 @@ function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
     }
   }else{
     z1=`🏁 <b>Dein Jahr ${S.Y}</b> startet am ${JZ_TAG}.1. bei 0 EH <span style="${grau}">· in ${S.tage} ${S.tage===1?'Tag':'Tagen'}</span> · Jahresziel <b>${jgZ(P.sum)} EH</b>`;
-    z2=`${monat}: Ziel <b>${jgZ(P.eh[0]||0)} EH</b> <span style="${grau}">· ${kunden(P.eh[0]||0)} · 1. Quartal ${jgZ((P.eh[0]||0)+(P.eh[1]||0)+(P.eh[2]||0))} EH</span>`;
+    z2=`${monat}: Ziel <b>${jgZ(P.eh[0]||0)} EH</b> <span style="${grau}">· ${P.selbst?'':kunden(P.eh[0]||0)+' · '}1. Quartal ${jgZ((P.eh[0]||0)+(P.eh[1]||0)+(P.eh[2]||0))} EH</span>`;
     z3='⏳ Alle starten bei 0 – wer jetzt schon Termine für Jänner fixiert, startet mit Vorsprung.';
     if(P.r>0&&!S.I.hatTeam)z4=`💶 Provision am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
   }
-  return `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${z1}</div>${knopf}</div>${jzSpur(S,pct)}${zu?'':`<div>${z2}</div>${z3?`<div>${z3}</div>`:''}${z4?`<div>${z4}</div>`:''}<div style="${klein};font-style:italic;margin-top:2px">„${esc(motto)}"</div>`}`;
+  return `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${z1}${stift}</div>${knopf}</div>${jzSpur(S,pct)}${zu?'':`<div>${z2}</div>${z3?`<div>${z3}</div>`:''}${z4?`<div>${z4}</div>`:''}<div style="${klein};font-style:italic;margin-top:2px">„${esc(motto)}"</div>`}`;
 }
 function jzZeigen(){
   const el=document.getElementById('jzBar');if(!el)return;
@@ -11169,19 +11200,29 @@ function openModal(id,ganz){
   const mst=m.querySelector('#m-save-top');if(mst)mst.addEventListener('click',()=>m.querySelector('#m-save').click());
   const umB=m.querySelector('#m-undoMerge');if(umB)umB.addEventListener('click',async()=>{umB.disabled=true;const ok=await undoMerge(d.id);if(ok)closeModal();else umB.disabled=false;});
   m.querySelector('#m-won').addEventListener('click',async()=>{collect();
-    const warSchon=d.status==='won',R=await abschlussDialog(d,warSchon);
+    const warSchon=d.status==='won',hatteEH=(d.ehA||[]).some(it=>it&&it.ts),R=await abschlussDialog(d,warSchon);
     if(!R)return; // abgebrochen → der Kunde bleibt, wie er war
+    try{const ix=state.deals.findIndex(x=>x.id===d.id);if(ix>=0&&state.deals[ix]!==d)state.deals[ix]=d;}catch(e){} // falls während der Abfrage neu geladen wurde
+    let fehler='';const merk=e=>{if(!fehler)fehler=String((e&&e.message)||e).slice(0,110);};
+    const feiern=()=>{try{feierGewonnen([d],true);}catch(e){merk(e);}
+      if(!document.getElementById('feier'))toast('🏆 Gewonnen: '+(d.name||d.org||'Kunde')+(fehler?' · Anzeige-Fehler: '+fehler:''));};
     if(R.items){const potS=(d.ehS||[]).reduce((x,it)=>x+calcEH(it),0);d.ehA=R.items;
       d.abschluss={ts:new Date().toISOString(),von:chatName(),pot:Math.round(potS*10)/10,eh:Math.round(R.items.reduce((x,it)=>x+calcEH(it),0)*10)/10,nicht:R.nicht};
       histAdd(d,abschlussText(R));}
-    if(warSchon){persist();closeModal();try{__jzC=null;jzZeigen();}catch(e){}toast('Abschluss gespeichert');return;} // war schon gewonnen: nur die Zahlen richtigstellen, keine zweite Feier
-    d.status='won';chatSys('🏆 Gewonnen: '+(d.name||d.org||'—'),d);
+    if(warSchon){ // war schon gewonnen: Zahlen richtigstellen – gefeiert wird nur, wenn der Abschluss jetzt zum ersten Mal eingetragen wurde
+      try{persist();}catch(e){merk(e);try{dbPersist(d);}catch(x){}}
+      try{closeModal();}catch(e){}try{__jzC=null;jzZeigen();}catch(e){}
+      if(R.items&&!hatteEH)feiern();else toast(R.items?'Abschluss gespeichert – der Kunde war schon gewonnen, deshalb keine zweite Feier':'Der Kunde war schon gewonnen');
+      return;}
+    d.status='won';try{chatSys('🏆 Gewonnen: '+(d.name||d.org||'—'),d);}catch(e){}
     const sd=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
     d.wiedervorlage=sd;d.notizen=('SERVICETERMIN (Pflicht) bis '+sd.split('-').reverse().join('.')+' | '+(d.notizen||'')).trim(' |');
     const ohneEH=!(d.ehA||[]).some(it=>it&&it.ts);
     d.wonAt=new Date().toISOString();d.wonVon=chatName();
-    persist();closeModal();
-    try{feierMerken([d.id+'|'+d.wonAt]);feierGewonnen([d],true);}catch(e){}
+    try{persist();}catch(e){merk(e);try{dbPersist(d);}catch(x){}} // gespeichert wird auf jeden Fall
+    try{closeModal();}catch(e){}
+    try{feierMerken([d.id+'|'+d.wonAt]);}catch(e){}
+    feiern();
     if(!ohneEH){toast('Gewonnen – Servicetermin-Erinnerung in 14 Tagen gesetzt');return;}
     toast('🏆 Gewonnen – bitte gleich den Abschluss im EH-Rechner eintragen, dann zählt er im Jahres-Countdown');
     setTimeout(()=>{try{openModal(d.id);setTimeout(()=>{try{
