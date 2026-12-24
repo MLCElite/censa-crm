@@ -73,8 +73,21 @@
 
   main{padding:16px 18px 60px}
   #jzBar{background:var(--brand-bg);border:1.5px solid var(--brand);border-radius:12px;padding:8px 12px;margin:0 0 12px;font-size:13px;line-height:1.5}
-  #jzBar .jzb{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:5px}
-  #jzBar .jzb i{display:block;height:100%;background:var(--good)}
+  .jzt{position:relative;height:10px;background:var(--line);border-radius:6px;margin:22px 16px 9px 4px}
+  .jzt .jzf{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--brand),var(--good));transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+  .jzt .jzm{position:absolute;top:-19px;transform:translateX(-50%);font-size:13px;line-height:1;filter:grayscale(1);opacity:.38}
+  .jzt .jzm.an{filter:none;opacity:1}
+  .jzt .jzr{position:absolute;top:-7px;transform:translateX(-50%);font-size:19px;line-height:1;transition:left 1.2s cubic-bezier(.2,.8,.2,1)}
+  #jzBar.jzPuls{animation:jzPuls 1.1s ease-out 2}
+  @keyframes jzPuls{0%{box-shadow:0 0 0 0 rgba(12,128,109,.55)}100%{box-shadow:0 0 0 16px rgba(12,128,109,0)}}
+  @keyframes feierPop{0%{transform:scale(.2) rotate(-25deg);opacity:0}55%{transform:scale(1.3) rotate(10deg);opacity:1}75%{transform:scale(.92) rotate(-4deg)}100%{transform:scale(1) rotate(0)}}
+  @keyframes feierRein{from{transform:translateY(34px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+  @keyframes feierWackel{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+  #feier .fk{background:var(--surface,#fff);color:var(--ink);border-radius:22px;padding:24px 20px 20px;max-width:430px;width:100%;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.35);animation:feierRein .45s cubic-bezier(.2,.8,.2,1) both;position:relative;cursor:default;max-height:92vh;overflow:auto}
+  #feier .fe{font-size:66px;line-height:1.05;display:inline-block;animation:feierPop .8s cubic-bezier(.2,.8,.2,1) both,feierWackel 1.6s ease-in-out 1s 2}
+  #feier .ft{font-size:26px;font-weight:900;letter-spacing:-.01em;margin-top:6px;line-height:1.15}
+  #feier .fp{display:inline-block;background:var(--good);color:#fff;font-weight:900;font-size:19px;border-radius:999px;padding:6px 16px;margin-top:12px}
+  #feier .fs{font-size:16px;font-weight:650;line-height:1.45;margin:14px 4px 4px}
   .board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
   .col{flex:0 0 250px;background:var(--surface-2);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column}
   .col-h{padding:11px 13px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;gap:8px;position:sticky;top:0}
@@ -440,7 +453,7 @@
   .tplan .tick{letter-spacing:1.5px;color:var(--brand-ink);font-weight:700}
   .tplan .tpg{background:var(--surface-3);font-weight:800}
   @media print{
-    header,#migBanner,.wnav,.wnew,.toast,.tabs,#jzBar{display:none!important}
+    header,#migBanner,.wnav,.wnew,.toast,.tabs,#jzBar,#feier{display:none!important}
     body{background:#fff}
     main{padding:0}
     .wgrid{overflow:visible}
@@ -641,7 +654,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BH";
+const APP_VERSION="19.12-BI";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -8512,8 +8525,8 @@ function jzIst(m,Y){ // {e: eigene EH je Monat, t: EH der Linie darunter je Mona
 function jzPlan(m,Y){ // Jahresziel einer Person: {eh:[12],sum,r} – oder null
   let P=null;
   const G=GS_CACHE[m.id],J=G&&G.jahr&&G.jahr[Y-1];
-  if(J){const p=jgPlan(J);if(p.hat&&p.M.some(x=>x.eh>0))P={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH)};}
-  if(!P){const z=m.jz&&m.jz[Y];if(z&&Array.isArray(z.eh)&&z.eh.some(v=>+v>0))P={eh:z.eh.slice(0,12).map(v=>+v||0),r:+z.r||0};}
+  if(J){const p=jgPlan(J);if(p.hat&&p.M.some(x=>x.eh>0))P={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH),k:zielZahl(J.ehKunde)||30};}
+  if(!P){const z=m.jz&&m.jz[Y];if(z&&Array.isArray(z.eh)&&z.eh.some(v=>+v>0))P={eh:z.eh.slice(0,12).map(v=>+v||0),r:+z.r||0,k:+z.k||30};}
   if(!P)return null;
   while(P.eh.length<12)P.eh.push(0);
   P.sum=P.eh.reduce((a,b)=>a+b,0);return P;
@@ -8521,7 +8534,7 @@ function jzPlan(m,Y){ // Jahresziel einer Person: {eh:[12],sum,r} – oder null
 function jzPlanObj(G){ // was beim Zugang liegen soll: Plan des laufenden und des nächsten Jahres
   const Y0=jzJahr(),o={};
   [Y0,Y0+1].forEach(Y=>{const J=G&&G.jahr&&G.jahr[Y-1];if(!J)return;const p=jgPlan(J);if(!p.hat||!p.M.some(x=>x.eh>0))return;
-    o[Y]={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH)};});
+    o[Y]={eh:p.M.map(x=>Math.round(x.eh||0)),r:zielZahl(J.euroEH),k:zielZahl(J.ehKunde)||30};});
   return o;
 }
 const __jzPT={};
@@ -8529,7 +8542,7 @@ function jzPlanSync(mm,G,auchLeer){ // Admin-Gerät: Jahresziel aus der Mappe be
   if(!mm||!G||MODE!=='db'||!teamCol||!hasRole(ME,'admin')||!gsDb())return;
   clearTimeout(__jzPT[mm.id]);
   __jzPT[mm.id]=setTimeout(()=>{
-    const sig=o=>JSON.stringify(Object.keys(o||{}).sort().map(k=>[k,((o[k]||{}).eh||[]).map(Number),+((o[k]||{}).r)||0]));
+    const sig=o=>JSON.stringify(Object.keys(o||{}).sort().map(k=>[k,((o[k]||{}).eh||[]).map(Number),+((o[k]||{}).r)||0,+((o[k]||{}).k)||0]));
     const neu=jzPlanObj(G),alt=mm.jz||{};
     if(!Object.keys(neu).length&&(!auchLeer||!Object.keys(alt).length))return;
     if(sig(neu)===sig(alt))return;
@@ -8575,38 +8588,156 @@ function jzStand(m){ // alles für die Anzeige – oder null, wenn die Person ke
   return {Y:Y,P:P,laeuft:laeuft,I:I,ges:ges,eig:sum(I.e),team:sum(I.t),ist:sum(ges),mi:laeuft?jzPM(now).m:0,
     rest:Math.max(0,P.sum-sum(ges)),tage:jzTage(now,jzStart(Y,laeuft?12:0))};
 }
+const JZ_MED=[['🥉','25 % geschafft!','Das erste Viertel ist im Kasten{n}. Wer so startet, kommt an.'],['🥈','Halbzeit!','Die Hälfte vom Jahresziel ist geschafft{n}. Ab jetzt geht es bergab ins Ziel.'],['🥇','75 % – Zielgerade!','Drei Viertel sind geschafft{n}. Jetzt nicht nachlassen – das Ziel ist in Sichtweite.'],['🏆','Jahresziel erreicht!','Du hast geschafft, was du dir vorgenommen hast{n}. Das ist ganz großes Kino – alles ab jetzt ist Zugabe.']];
+const JZ_SPRUCH=['Stark{n}! Wieder ein Kunde, der jetzt besser aufgestellt ist – genau dafür machst du das.','Das war kein Glück{n} – das war deine Vorbereitung.','So sieht Dranbleiben aus{n}. Der nächste Termin wartet schon auf dich.','Volltreffer{n}! Jeder Abschluss beginnt mit einem Anruf, den jemand gemacht hat.','Gewonnen wird im Termin – und du warst da. Weiter so{n}!','Erfolg ist die Summe vieler kleiner Schritte{n} – das war ein großer.','Bravo{n}! Dein Kunde hat dir vertraut. Das ist die schönste Auszeichnung im Vertrieb.','Genau so{n}! Wer konsequent terminiert, feiert konsequent.','Heute hast du für deinen Kunden einen echten Unterschied gemacht{n}.','Das Team ist stolz auf dich{n}. Nimm den Schwung gleich mit ins nächste Gespräch!','Gefeiert wird jetzt{n} – und danach gleich nach einer Empfehlung fragen. Der beste Zeitpunkt ist heute.','Fleiß schlägt Talent{n} – und du hast heute beides gezeigt.','Wieder ein Ja{n}! Jedes Nein davor hat dich genau hierher gebracht.','Schritt für Schritt Richtung Ziel{n}. Du bist auf Kurs!','So geht Vertrieb{n}: zuhören, verstehen, lösen. Großartig!','Applaus{n}! Heute Abend darfst du richtig stolz auf dich sein.','Einer mehr auf deiner Liste{n} – und ein Stück weniger bis zum Ziel.','Champion-Moment{n}! Merk dir dieses Gefühl für den nächsten Termin.'];
+const JZ_MOTTO=['Heute ist ein guter Tag für einen Termin.','Ein Anruf mehr als gestern.','Wer fragt, gewinnt – hol dir heute eine Empfehlung.','Kleine Schritte, jeden Tag.','Dein Kalender von heute ist dein Ergebnis von morgen.','Erst der Termin, dann der Erfolg.','Nach dem Abschluss ist vor der Empfehlung.','Dranbleiben schlägt Talent.','Jedes Gespräch bringt dich näher ans Ziel.','Heute säen, nächsten Monat ernten.','Das nächste Ja ist nur ein Gespräch entfernt.','Vorbereitung ist der halbe Abschluss.','Wer heute terminiert, feiert bald.','Ein gutes Gespräch kann den ganzen Monat drehen.'];
+function jzMitName(t){const v=((ME&&ME.name)||'').trim().split(' ')[0];return String(t).replace('{n}',v?', '+v:'');}
+function jzEtappe(S){return (S&&S.laeuft&&S.P.sum>0)?Math.min(4,Math.floor(S.ist/S.P.sum*4+1e-9)):0;} // erreichte Viertel
+function jzSpur(S,pct){ // Rennstrecke mit Medaillen bei 25/50/75/100 %
+  const et=jzEtappe(S);
+  return `<div class="jzt"><div class="jzf" style="width:${pct}%"></div>${JZ_MED.map((x,i)=>`<span class="jzm${et>i?' an':''}" style="left:${(i+1)*25}%" title="${(i+1)*25} %">${x[0]}</span>`).join('')}<span class="jzr" style="left:${pct}%">🚀</span></div>`;
+}
+function jzAbschl(m,Y,mi){ // Zahl der eigenen Abschlüsse (Kunden) im Produktionsmonat
+  let n=0;state.deals.forEach(d=>{const L=d.ehA;if(!L||!L.length)return;
+    if(L.some(it=>{if(!it||!it.ts)return false;const p=jzPM(it.ts);return !!p&&p.y===Y&&p.m===mi;})&&ehAnteil(d,m.name)>0)n++;});
+  return n;
+}
 function jzBarHtml(m){ // Leiste ganz oben: Countdown zum Jahresziel
   const S=jzStand(m);if(!S)return '';
   let zu=false;try{zu=localStorage.getItem('censa_jz_zu')==='1';}catch(e){}
-  const P=S.P,pct=P.sum>0?Math.max(0,Math.min(100,Math.round(S.ist/P.sum*100))):0,mi=S.mi;
+  const P=S.P,pct=P.sum>0?Math.max(0,Math.min(100,Math.round(S.ist/P.sum*1000)/10)):0,mi=S.mi,k=P.k||30;
   const grau='color:var(--ink-2)',klein='font-size:12px;color:var(--ink-3)';
   const knopf=`<button type="button" class="mini-btn" data-jzzu="1" title="${zu?'Mehr zeigen':'Kleiner machen'}" style="padding:1px 8px;margin-left:auto;flex:none">${zu?'＋':'–'}</button>`;
-  const monat=GS_MON[mi]+' <span style="'+klein+'">(9.'+(mi+1)+'.–8.'+((mi+1)%12+1)+'.)</span>';
-  const euro=v=>'€ '+jgZ(v);
-  let z1,z2='',z3='';
+  const monat='<b>'+GS_MON[mi]+'</b> <span style="'+klein+'">(9.'+(mi+1)+'.–8.'+((mi+1)%12+1)+'.)</span>';
+  const euro=v=>'€ '+jgZ(v),kunden=eh=>{const n=Math.ceil(eh/k-1e-9);return 'rund '+n+(n===1?' Kunde':' Kunden')+' à '+jzE(k)+' EH';};
+  const now=new Date(),motto=JZ_MOTTO[Math.floor((now-new Date(now.getFullYear(),0,0))/86400000)%JZ_MOTTO.length];
+  let z1,z2='',z3='',z4='';
   if(S.laeuft){
+    const et=jzEtappe(S);
     z1=S.rest>0?`🏁 <b>Dein Jahr ${S.Y}</b>: <b>${jzE(S.ist)}</b> von ${jgZ(P.sum)} EH · noch <b>${jzE(S.rest)} EH</b> <span style="${grau}">· noch ${S.tage} ${S.tage===1?'Tag':'Tage'}</span>`
       :`🏆 <b>Dein Jahr ${S.Y}</b>: Jahresziel erreicht – <b>${jzE(S.ist)}</b> von ${jgZ(P.sum)} EH`;
-    const mz=P.eh[mi]||0,mr=Math.max(0,mz-S.ges[mi]);
-    z2=`${monat}: <b>${jzE(S.ges[mi])}</b>${mz?' von '+jgZ(mz)+' EH'+(mr>0?' · noch <b>'+jzE(mr)+'</b>':' ✔'):' EH'}${S.I.hatTeam?` <span style="${grau}">· im Jahr: eigene ${jzE(S.eig)} · Team ${jzE(S.team)}</span>`:''}`;
-    if(P.r>0)z3=S.I.hatTeam?`💶 Provision aus deinen eigenen EH bisher ≈ <b>${euro(S.eig*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)} · Team nicht eingerechnet</span>`
+    const mz=P.eh[mi]||0,mIst=S.ges[mi],mr=Math.max(0,mz-mIst),n=jzAbschl(m,S.Y,mi);
+    // liegt die Person vor dem Plan? (bisherige Monate ganz, der laufende anteilig) – gezeigt wird nur das Positive
+    const a=jzStart(S.Y,mi),b2=jzStart(S.Y,mi+1),soll=P.eh.slice(0,mi).reduce((x,y)=>x+y,0)+mz*Math.max(0,Math.min(1,(now-a)/(b2-a)));
+    const vorn=S.ist>0&&S.rest>0&&S.ist>=soll;
+    z2=(mz&&mr<=0)?`✅ ${monat}: <b>${jzE(mIst)}</b> von ${jgZ(mz)} EH – <b>Monatsziel geschafft!</b> Alles ab jetzt ist Vorsprung 🚀`
+      :(mz?`${monat}: <b>${jzE(mIst)}</b> von ${jgZ(mz)} EH · noch <b>${jzE(mr)}</b> <span style="${grau}">· ${mIst>0?kunden(mr)+' 💪':'der erste Abschluss bringt den Stein ins Rollen 🎯'}</span>`
+      :`${monat}: <b>${jzE(mIst)}</b> EH`);
+    const chips=[];
+    if(n>0)chips.push(`🔥 <b>${n}</b> ${n===1?'Abschluss':'Abschlüsse'} im ${GS_MON[mi]}`);
+    if(vorn)chips.push('⚡ <b>Du liegst vor dem Plan</b>');
+    if(et>0&&et<4)chips.push(`${JZ_MED[et-1][0]} ${et*25} % geschafft – nächste Medaille bei ${jzE(P.sum*(et+1)/4)} EH`);
+    else if(et===0&&S.ist>0)chips.push(`🥉 Erste Medaille bei ${jzE(P.sum/4)} EH`);
+    if(S.I.hatTeam)chips.push(`<span style="${grau}">im Jahr: eigene ${jzE(S.eig)} · Team ${jzE(S.team)}</span>`);
+    z3=chips.join(' · ');
+    if(P.r>0)z4=S.I.hatTeam?`💶 Provision aus deinen eigenen EH bisher ≈ <b>${euro(S.eig*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)} · Team nicht eingerechnet</span>`
       :`💶 Provision bisher ≈ <b>${euro(S.ist*P.r)}</b> · am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
   }else{
     z1=`🏁 <b>Dein Jahr ${S.Y}</b> startet am 9.1. bei 0 EH <span style="${grau}">· in ${S.tage} ${S.tage===1?'Tag':'Tagen'}</span> · Jahresziel <b>${jgZ(P.sum)} EH</b>`;
-    z2=`${monat}: Ziel <b>${jgZ(P.eh[0]||0)} EH</b> <span style="${grau}">· 1. Quartal ${jgZ((P.eh[0]||0)+(P.eh[1]||0)+(P.eh[2]||0))} EH</span>`;
-    if(P.r>0&&!S.I.hatTeam)z3=`💶 Provision am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
+    z2=`${monat}: Ziel <b>${jgZ(P.eh[0]||0)} EH</b> <span style="${grau}">· ${kunden(P.eh[0]||0)} · 1. Quartal ${jgZ((P.eh[0]||0)+(P.eh[1]||0)+(P.eh[2]||0))} EH</span>`;
+    z3='⏳ Alle starten bei 0 – wer jetzt schon Termine für Jänner fixiert, startet mit Vorsprung.';
+    if(P.r>0&&!S.I.hatTeam)z4=`💶 Provision am Jahresziel ≈ <b>${euro(P.sum*P.r)}</b> <span style="${klein}">Richtwert: EH × € ${jzE(P.r)}</span>`;
   }
-  return `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${z1}</div>${knopf}</div><div class="jzb"><i style="width:${pct}%"></i></div>${zu?'':`<div style="margin-top:5px">${z2}</div>${z3?`<div>${z3}</div>`:''}`}`;
+  return `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${z1}</div>${knopf}</div>${jzSpur(S,pct)}${zu?'':`<div>${z2}</div>${z3?`<div>${z3}</div>`:''}${z4?`<div>${z4}</div>`:''}<div style="${klein};font-style:italic;margin-top:2px">„${esc(motto)}"</div>`}`;
 }
 function jzZeigen(){
   const el=document.getElementById('jzBar');if(!el)return;
-  let h='';try{if(ME&&AUTH_USER&&MODE==='db')h=jzBarHtml(ME);}catch(e){h='';}
-  if(el.__h!==h){el.__h=h;el.innerHTML=h;}
+  let h='',S=null;try{if(ME&&AUTH_USER&&MODE==='db'){h=jzBarHtml(ME);if(h)S=jzStand(ME);}}catch(e){h='';S=null;}
+  if(el.__h!==h){
+    const altH=el.__h,altP=el.__pct,altI=el.__ist,neuP=(S&&S.P.sum>0)?Math.max(0,Math.min(100,Math.round(S.ist/S.P.sum*1000)/10)):0,neuI=S?S.ist:0;
+    el.__h=h;el.innerHTML=h;el.__pct=neuP;el.__ist=neuI;
+    try{ // Rakete fährt vom alten Stand zum neuen
+      const f=el.querySelector('.jzf'),r=el.querySelector('.jzr');
+      if(f&&r&&altP!=null&&altP!==neuP){f.style.width=altP+'%';r.style.left=altP+'%';void f.offsetWidth;f.style.width=neuP+'%';r.style.left=neuP+'%';}
+      if(h&&altH&&altI!=null&&neuI>altI+0.04){el.classList.remove('jzPuls');void el.offsetWidth;el.classList.add('jzPuls');setTimeout(()=>el.classList.remove('jzPuls'),2400);}
+    }catch(e){}
+  }
   el.classList.toggle('hide',!h);
+  try{feierPruefen(S);}catch(e){}
   try{jzSyncBald();}catch(e){}
 }
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-jzzu]');if(!b)return;
   try{localStorage.setItem('censa_jz_zu',localStorage.getItem('censa_jz_zu')==='1'?'0':'1');}catch(x){}jzZeigen();});
+function jzPlus(d,it){ // Abschluss im EH-Rechner eingetragen → kleine Meldung mit dem eigenen Anteil
+  if(!ME)return;const a=calcEH(it)*ehAnteil(d,ME.name)/100;if(!(a>0))return;
+  __jzC=null;let S=null;try{S=jzStand(ME);}catch(e){}
+  toast('🎉 +'+jzE(a)+' EH für dich'+((S&&S.laeuft)?(S.rest>0?' – noch '+jzE(S.rest)+' bis zum Jahresziel 🚀':' – Jahresziel erreicht 🏆'):''));
+}
+/* ---------- v19.12-BI (Melanie 24.12.2026): jeder Abschluss wird gefeiert ----------
+   „Gewonnen" → Konfetti und eine große Karte mit Vertriebsspruch, sofort beim Klick; die anderen Beteiligten
+   (Analyst, Berater, Telefonist, beteiligte Person) sehen sie, sobald sie das CRM öffnen. Dazu Medaillen bei
+   25/50/75/100 % vom Jahresziel und eine Feier, wenn das Monatsziel geschafft ist. Gemerkt wird je Gerät. */
+const __feierQ=[];
+function feierKonfetti(cv){
+  try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;}catch(e){}
+  const ctx=cv.getContext&&cv.getContext('2d');if(!ctx)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth||innerWidth,H=cv.clientHeight||innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+  const F=['#0C806D','#F2B705','#E4572E','#3A86FF','#8338EC','#FF70A6','#ffffff'],T=[];
+  const neu=(n,oben)=>{for(let i=0;i<n;i++)T.push({x:oben?Math.random()*W:W/2+(Math.random()-0.5)*60,y:oben?-20-Math.random()*H*0.6:H*0.42,vx:(Math.random()-0.5)*(oben?2.4:13),vy:oben?1.5+Math.random()*3:-(5+Math.random()*10),g:0.11+Math.random()*0.1,s:6+Math.random()*7,r:Math.random()*6.28,vr:(Math.random()-0.5)*0.32,f:F[i%F.length],k:Math.random()<0.3});};
+  neu(Math.min(170,Math.round(W/5)+70),true);neu(70,false);
+  let t0=0;
+  const tick=t=>{if(!cv.isConnected)return;if(!t0)t0=t;const dt=t-t0;ctx.clearRect(0,0,W,H);
+    T.forEach(p=>{p.vy+=p.g;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;p.vx*=0.99;
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.f;ctx.globalAlpha=dt>4300?Math.max(0,1-(dt-4300)/900):1;
+      if(p.k){ctx.beginPath();ctx.arc(0,0,p.s/2,0,6.28);ctx.fill();}else ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);ctx.restore();});
+    if(dt<5200)requestAnimationFrame(tick);else ctx.clearRect(0,0,W,H);};
+  requestAnimationFrame(tick);
+}
+function feierZu(){const w=document.getElementById('feier');if(w)w.remove();if(__feierQ.length)setTimeout(()=>{const o=__feierQ.shift();if(o)feierZeigen(o);},250);}
+function feierZeigen(o){ // o: {emoji,titel,unter,plus,spruch,hinweis}
+  if(document.getElementById('feier')){__feierQ.push(o);return;}
+  let S=null;try{__jzC=null;if(ME)S=jzStand(ME);}catch(e){}
+  let stand='';
+  if(S&&S.laeuft){const pct=S.P.sum>0?Math.max(0,Math.min(100,Math.round(S.ist/S.P.sum*1000)/10)):0;
+    stand=`<div style="text-align:left;background:var(--brand-bg);border-radius:14px;padding:10px 12px 8px;margin-top:14px;font-size:13px;line-height:1.45"><b>Dein Jahr ${S.Y}</b>: <b>${jzE(S.ist)}</b> von ${jgZ(S.P.sum)} EH${S.rest>0?' · noch <b>'+jzE(S.rest)+' EH</b>':' · <b>Ziel erreicht 🏆</b>'}${jzSpur(S,pct)}</div>`;}
+  const w=document.createElement('div');w.id='feier';
+  w.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(6,38,31,.74);display:flex;align-items:center;justify-content:center;padding:16px;cursor:pointer';
+  w.innerHTML=`<canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+    <div class="fk"><div class="fe">${o.emoji||'🏆'}</div><div class="ft">${esc(o.titel||'')}</div>
+    ${o.unter?`<div style="font-size:14px;color:var(--ink-2);margin-top:5px">${esc(o.unter)}</div>`:''}
+    ${o.plus?`<div class="fp">${esc(o.plus)}</div>`:''}
+    <div class="fs">${esc(o.spruch||'')}</div>${stand}
+    ${o.hinweis?`<div style="font-size:12.5px;color:var(--warn);font-weight:700;margin-top:10px;line-height:1.4">${esc(o.hinweis)}</div>`:''}
+    <button type="button" class="btn pri" data-feierzu="1" style="margin-top:16px;width:100%;justify-content:center;font-size:16px;padding:12px 14px">Weiter geht's 🚀</button></div>`;
+  document.body.appendChild(w);
+  w.addEventListener('click',e=>{if(e.target===w||e.target.closest('[data-feierzu]'))feierZu();});
+  try{feierKonfetti(w.querySelector('canvas'));}catch(e){}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('feier'))feierZu();});
+function feierKey(){return 'censa_feier_gesehen_'+((ME&&ME.id)||'x');} // je Person gemerkt – auch wenn sich zwei ein Gerät teilen
+function feierGesehen(){try{const a=JSON.parse(localStorage.getItem(feierKey())||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function feierMerken(keys){try{const a=feierGesehen();keys.forEach(k=>{if(!a.includes(k))a.push(k);});localStorage.setItem(feierKey(),JSON.stringify(a.slice(-300)));}catch(e){}}
+function feierSpruch(){let i=0;try{const n=JZ_SPRUCH.length,alt=parseInt(localStorage.getItem('censa_feier_i'),10);i=isNaN(alt)?Math.floor(Math.random()*n):(alt+1+Math.floor(Math.random()*(n-1)))%n;localStorage.setItem('censa_feier_i',String(i));}catch(e){}
+  return jzMitName(JZ_SPRUCH[i]||JZ_SPRUCH[0]);}
+function feierGewonnen(L,selbst){ // L = gewonnene Kunden (neuester zuerst)
+  if(!L||!L.length)return;const d=L[0],kd=x=>(x.name||x.org||'Kunde');
+  let mein=0;try{if(ME)L.forEach(x=>{mein+=ehAbschluss(x)*ehAnteil(x,ME.name)/100;});}catch(e){}
+  const fremd=!selbst&&d.wonVon&&!(ME&&nameEq(d.wonVon,ME.name));
+  feierZeigen({emoji:'🏆',titel:L.length>1?L.length+' Abschlüsse!':jzMitName('Abschluss{n}!'),
+    unter:(L.length>1?L.slice(0,3).map(kd).join(' · ')+(L.length>3?' …':''):kd(d))+(fremd?' – eingetragen von '+d.wonVon:''),
+    plus:mein>0?'+'+jzE(mein)+' EH für dich':'',spruch:feierSpruch(),
+    hinweis:(selbst&&!(d.ehA||[]).some(it=>it&&it.ts))?'Trag jetzt gleich den Abschluss im EH-Rechner ein – dann zählt er in deinem Countdown.':''});
+}
+function feierPruefen(S){ // läuft bei jedem Zeichnen: neue Abschlüsse der eigenen Kunden, Medaillen, Monatsziel
+  if(!ME||MODE!=='db'||!window.__dealsInit)return;
+  // 1) Abschlüsse, bei denen ich beteiligt bin und die jemand anderer (oder ich an einem anderen Gerät) eingetragen hat
+  const pn=personNames(ME.name),hit=x=>pn.includes((x||'').trim().toLowerCase()),grenze=Date.now()-14*86400000,ges=feierGesehen();
+  const neu=state.deals.filter(d=>{if(d.status!=='won'||!d.wonAt||ges.includes(d.id+'|'+d.wonAt))return false;
+    const t=new Date(d.wonAt).getTime();if(!(t>grenze))return false;
+    return hit(d.berater)||hit(d.analyst)||hit(d.telefonist)||hit(beteiligung(d).name);}).sort((a,b)=>String(b.wonAt).localeCompare(String(a.wonAt)));
+  if(neu.length){feierMerken(neu.map(d=>d.id+'|'+d.wonAt));
+    const fremde=neu.filter(d=>!hit(d.wonVon)); // was ich selbst eingetragen habe, wurde schon beim Klick gefeiert
+    if(fremde.length)feierGewonnen(fremde,false);}
+  // 2) Medaillen und Monatsziel
+  if(!S||!S.laeuft)return;
+  const lies=k=>{try{return localStorage.getItem(k);}catch(e){return null;}},setz=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+  const kE='censa_jz_et_'+ME.id+'_'+S.Y,kM='censa_jz_mz_'+ME.id+'_'+S.Y,et=jzEtappe(S),altE=parseInt(lies(kE),10)||0;
+  if(et>altE){setz(kE,String(et));const x=JZ_MED[et-1];
+    feierZeigen({emoji:x[0],titel:x[1],unter:jzE(S.ist)+' von '+jgZ(S.P.sum)+' EH im Jahr '+S.Y,spruch:jzMitName(x[2])});}
+  const mi=S.mi,mz=S.P.eh[mi]||0;
+  if(mz>0&&S.ges[mi]>=mz&&lies(kM)!==String(mi)){setz(kM,String(mi));
+    if(et<4||altE>=4)feierZeigen({emoji:'🎯',titel:GS_MON[mi]+'-Ziel geschafft!',unter:jzE(S.ges[mi])+' von '+jgZ(mz)+' EH',spruch:jzMitName('Monatsziel erreicht{n} – alles, was jetzt noch kommt, ist Vorsprung fürs Jahresziel.')});}
+}
 function jzChip(m){ // CEO-Liste der Wochengespräche: Countdown je GP auf einen Blick
   if(hasRole(m,'admin'))return '';let S=null;try{S=jzStand(m);}catch(e){}if(!S)return '';
   return S.laeuft?`<span class="tg" title="Jahres-Countdown ${S.Y}: eigene ${jzE(S.eig)} EH${S.I.hatTeam?' · Team '+jzE(S.team)+' EH':''} · Ziel ${jgZ(S.P.sum)} EH"${S.rest<=0?' style="background:var(--good);color:#fff"':''}>🏁 ${jzE(S.ist)} / ${jgZ(S.P.sum)} EH${S.rest>0?' · noch '+jzE(S.rest):' ✔'}</span>`
@@ -11015,7 +11146,9 @@ function openModal(id,ganz){
     const sd=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
     d.wiedervorlage=sd;d.notizen=('SERVICETERMIN (Pflicht) bis '+sd.split('-').reverse().join('.')+' | '+(d.notizen||'')).trim(' |');
     const ohneEH=!(d.ehA||[]).some(it=>it&&it.ts);
+    d.wonAt=new Date().toISOString();d.wonVon=chatName();
     persist();closeModal();
+    try{feierMerken([d.id+'|'+d.wonAt]);feierGewonnen([d],true);}catch(e){}
     if(!ohneEH){toast('Gewonnen – Servicetermin-Erinnerung in 14 Tagen gesetzt');return;}
     toast('🏆 Gewonnen – bitte gleich den Abschluss im EH-Rechner eintragen, dann zählt er im Jahres-Countdown');
     setTimeout(()=>{try{openModal(d.id);setTimeout(()=>{try{
@@ -11330,6 +11463,7 @@ function buildAdd(m,d,which){
     if(p.lz)it.lz=parseFloat(lz.value)||p.lz;
     if(p.mode==='fin')it.bag=parseFloat(bag.value)||0;
     (which==='s'?d.ehS:d.ehA).push(it);betrag.value='';if(state.deals.includes(d))dbPersist(d);paintEH(m,d);
+    if(which==='a')try{jzPlus(d,it);}catch(e){}
   });
   [sel,betrag,zw,lz,bag,btn].forEach(x=>host.appendChild(x));upd();
 }
