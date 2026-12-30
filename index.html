@@ -445,13 +445,45 @@
   .wst.on.cancelled{background:var(--bad-bg);color:var(--bad);border-color:transparent;font-weight:800}
   .wentry .wdel{border:0;background:transparent;cursor:pointer;color:var(--ink-3);font-size:13px;padding:0 3px;float:right}
   .wentry .wdel:hover{color:var(--bad)}
-  .tplan{border-collapse:collapse;width:100%;font-size:11.5px;min-width:820px}
-  .tplan th,.tplan td{border:1px solid var(--line);padding:3px 6px;text-align:center;white-space:nowrap}
-  .tplan th{background:var(--surface-3);font-size:10px;text-transform:uppercase;letter-spacing:.4px}
-  .tplan .tpn{text-align:left;font-weight:800;background:var(--surface-2)}
-  .tplan .tpa{font-size:9.5px;font-weight:700;color:var(--ink-3);text-align:left}
-  .tplan .tick{letter-spacing:1.5px;color:var(--brand-ink);font-weight:700}
-  .tplan .tpg{background:var(--surface-3);font-weight:800}
+  /* v19.12-BP: Teamwochenplan im Formular-Aussehen (Melanies Vorlage 30.12.) – eigene Farben, damit er in hell und dunkel gleich aussieht; .druck = Papier */
+  /*twp-anfang*/
+  .twp-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .twp{--b:#151A25;--b2:#1A2030;--l:#283043;--l2:#46506A;--i:#E9EDF5;--i2:#97A1B6;--a:#7FA8F5;--w:#E0B062;
+    min-width:940px;background:var(--b);color:var(--i);border:1px solid var(--l2);border-radius:4px;padding:22px 26px 18px;font-family:var(--f)}
+  .twp.druck{--b:#fff;--b2:#F2F4F8;--l:#B9C0CC;--l2:#59616F;--i:#111;--i2:#4B5360;--a:#1D4FB8;--w:#8A5A00;min-width:0;border:0;border-radius:0;padding:0}
+  .twp-h{display:flex;align-items:flex-end;gap:26px;margin-bottom:14px}
+  .twp-logo{display:flex;align-items:center;gap:10px;font-size:9px;line-height:1.35;letter-spacing:.14em;color:var(--i2);text-transform:uppercase}
+  .twp-logo b{font-size:38px;line-height:1;letter-spacing:-.02em;color:var(--i);font-weight:800}
+  .twp-logo i{width:11px;height:11px;border-radius:50%;background:var(--a);flex:none}
+  .twp-t{font-size:30px;font-weight:800;letter-spacing:-.01em;line-height:1.1;flex:1}
+  .twp-f{display:flex;border:1px solid var(--l2)}
+  .twp-f div{padding:7px 12px 8px;min-width:104px;border-left:1px solid var(--l2)}
+  .twp-f div:first-child{border-left:0}
+  .twp-f label{display:block;font-size:9px;letter-spacing:.14em;color:var(--i2);text-transform:uppercase;margin-bottom:5px}
+  .twp-f b{font:500 15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+  .twp table{border-collapse:collapse;width:100%;table-layout:fixed}
+  .twp th,.twp td{border:1px solid var(--l);padding:0 4px;height:20px;text-align:center;white-space:nowrap;overflow:hidden;font-size:12px}
+  .twp thead th{height:30px;font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;border-color:var(--l2)}
+  .twp thead th.r{color:var(--a)}
+  .twp tr.p1>td{border-top-color:var(--l2)}
+  .twp .nm{text-align:left;vertical-align:top;white-space:normal;padding:5px 8px;border-color:var(--l2)}
+  .twp .nm .n{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .twp .nm .z{font-size:10px;color:var(--i2);letter-spacing:.05em;margin-top:6px;white-space:nowrap}
+  .twp .nm .z b{font:500 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--i);margin:0 9px 0 3px}
+  .twp .a{font-size:9.5px;letter-spacing:.14em;color:var(--i2);border-color:var(--l2)}
+  .twp .tk{color:var(--a);font-style:italic;font-weight:700;font-size:14px;letter-spacing:2.5px;line-height:1}
+  .twp .gz{font:500 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .twp .pi{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--i2);background:var(--b2);border-color:var(--l2)}
+  .twp .pi.ist{color:var(--a);font-weight:800}
+  .twp .pv{background:var(--b2);font:400 15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--i2);white-space:normal;line-height:1.1}
+  .twp .pv.ist{color:var(--a);font-weight:700}
+  .twp .pv small{display:block;font:700 9px var(--f);color:var(--w);letter-spacing:.02em;margin-top:2px}
+  .twp .gr td{text-align:left;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--i2);background:var(--b2);height:24px;padding-left:8px;border-color:var(--l2)}
+  .twp .ges .nm .n{letter-spacing:.14em}
+  .twp-l{display:flex;flex-wrap:wrap;gap:4px 34px;font-size:10.5px;color:var(--i2);letter-spacing:.04em;margin-top:12px}
+  .twp-l b{color:var(--i)}
+  .twp-l .w{color:var(--w);font-weight:700}
+  /*twp-ende*/
   @media print{
     header,#migBanner,.wnav,.wnew,.toast,.tabs,#jzBar,#feier{display:none!important}
     body{background:#fff}
@@ -654,7 +686,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BO";
+const APP_VERSION="19.12-BP";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -7732,52 +7764,90 @@ function teamReihenfolge(){
   alle.filter(m=>!drin.has(m.name)).sort((a,b)=>a.name.localeCompare(b.name,'de')).forEach(m=>nimm(m,'berater',0));
   return out;
 }
-function teamplanHtml(start,wk){
-  const reihe=teamReihenfolge(),names=reihe.map(x=>x.name);
-  const GRP={team:'👥 Mein Team',weitere:'Weitere im Unternehmen',berater:'🤝 Berater'};
-  if(!names.length)return '<div class="empty-col">Noch keine Team-Mitglieder unter CEO → Team &amp; Zugänge angelegt.</div>';
-  const arts=['AG','BG','MGT','EG','KG','TG'];
-  const per={};
-  names.forEach(n=>{per[n]=wEntriesFor(n,start,wk);});
-  const cnt=(list,art,tag)=>list.filter(e=>wArtZ(e)===art&&(tag==null||e.tag===tag)).length; // v19.12-BA: MGT-Begleitung zählt als MGT, nicht als eigener AG/BG
+/* v19.12-BP (Melanies Vorlage 30.12. „So soll bitte der Teamwochenplan aussehen"): Formular-Aussehen – Kopf mit von/bis/Name/Team/Woche,
+   je Person vier Zeilen (AG, BG, MGT, EG) mit einem Strich je Termin, rechts Plan und Ist je Art, dazu EH und Empf, unten GESAMT.
+   Die Zahlen sind dieselben wie bisher: Plan = eingetragene Termine, Ist = davon als durchgeführt ✔ bestätigt, MGT-Begleitung zählt als MGT.
+   EH Plan = Potenzial-Schätzung der Beratungen der Woche (je Person ihr Anteil, GESAMT je Kunde voll),
+   EH Ist = in dieser Woche eingetragene Abschlüsse (je Person ihr Anteil, GESAMT je Kunde voll). Empf wird im CRM nicht erfasst → bleibt leer. */
+function twpDaten(start,wk){
+  const reihe=teamReihenfolge(),names=reihe.map(x=>x.name),arts=['AG','BG','MGT','EG'];
+  const per={};names.forEach(n=>{per[n]=wEntriesFor(n,start,wk);});
+  const cnt=(list,art,tag)=>list.filter(e=>wArtZ(e)===art&&(tag==null||e.tag===tag)).length; // MGT-Begleitung zählt als MGT, nicht als eigener AG/BG
   const ist=(list,art)=>list.filter(e=>wArtZ(e)===art&&e.status==='done').length;
-  const tick=n=>n?('<span class="tick">'+'|'.repeat(Math.min(n,10))+(n>10?'+'+(n-10):'')+'</span>'):'';
-  let rows='';
-  const ehZ=x=>x>0?fmtEH(x):'';
-  const gesTage=[0,0,0,0,0,0,0];const gesIds=new Set();let gesOffen=0;
-  let grpAlt='';
+  // Abschlüsse dieser Woche (Mo 0:00 bis So 24:00) – jede eingetragene Abschluss-Zeile mit ihrem Zeitpunkt
+  const t0=start.getTime(),e7=new Date(start);e7.setDate(e7.getDate()+7);const t1=e7.getTime();
+  const AB=[];
+  state.deals.forEach(d=>{const L=d.ehA;if(!L||!L.length)return;let eh=0;
+    L.forEach(it=>{if(!it||!it.ts)return;const t=new Date(it.ts).getTime();if(t>=t0&&t<t1)eh+=calcEH(it);});
+    if(eh>0)AB.push({d:d,eh:eh});});
+  // Monatsziel: der Monat, in dem der Donnerstag der Woche liegt
+  const don=new Date(start);don.setDate(don.getDate()+3);const mk=don.getFullYear()+'-'+calPad(don.getMonth()+1);
+  const P=[];const gesIds=new Set();let gesPot=0,gesOffen=0,gesIst=0;const extra={};
   reihe.forEach(R=>{
-    const n=R.name;
-    if(R.gruppe!==grpAlt){grpAlt=R.gruppe;rows+=`<tr><td colspan="11" style="text-align:left;font-weight:800;font-size:12.5px;letter-spacing:.03em;padding:8px 10px;background:var(--surface-3);color:var(--ink)">${GRP[R.gruppe]}</td></tr>`;}
-    arts.forEach((a,i)=>{
-      rows+='<tr>'+(i===0?`<td class="tpn" rowspan="${arts.length+1}">${R.gruppe==='team'&&R.tiefe>1?'<span style="color:var(--ink-3)">'+'↳ '.repeat(R.tiefe-1)+'</span>':''}${esc(n)}</td>`:'')+`<td class="tpa">${a}</td>`+
-        WDAYS.map((_,t)=>`<td>${tick(cnt(per[n],a,t))}</td>`).join('')+
-        `<td class="tnum">${cnt(per[n],a)||''}</td><td class="tnum" style="color:var(--good);font-weight:700">${ist(per[n],a)||''}</td></tr>`;
-    });
-    // 🎯 Potenzial-EH (Anteil der Person) aus den BG-Terminen dieser Woche
-    const ps=wPotTage(per[n],n);
-    rows+=`<tr><td class="tpa" title="Potenzial-EH aus den Beratungen dieser Woche – Anteil der Person" style="color:var(--brand-ink);font-weight:800;white-space:nowrap">🎯 EH</td>`+
-      ps.tage.map(x=>`<td class="tnum" style="color:var(--brand-ink);font-weight:700">${ehZ(x)}</td>`).join('')+
-      `<td class="tnum" style="color:var(--brand-ink);font-weight:800">${ehZ(ps.ant)}</td><td class="tnum" style="color:var(--warn)" title="Beratungen ohne Potenzial-Schätzung">${ps.offen?ps.offen+' offen':''}</td></tr>`;
-    // Team-Gesamt: jeder Kunde nur 1× mit dem VOLLEN Potenzial
-    per[n].forEach(e=>{
+    const n=R.name,L=per[n],ps=wPotTage(L,n),mm=TEAM.find(x=>nameEq(x.name,n));
+    let z=null;try{z=mm?zielVon(mm,mk):null;}catch(e){}
+    let ehIst=0;AB.forEach(x=>{const a=ehAnteil(x.d,n);if(a>0)ehIst+=x.eh*a/100;});
+    P.push({name:n,gruppe:R.gruppe,tiefe:R.tiefe,ziel:z,
+      tage:arts.map(a=>WDAYS.map((_,t)=>cnt(L,a,t))),plan:arts.map(a=>cnt(L,a)),ist:arts.map(a=>ist(L,a)),
+      ehPlan:ps.ant,ehOffen:ps.offen,ehIst:ehIst});
+    L.forEach(e=>{ // Team-Gesamt: jeder Kunde nur 1× mit dem VOLLEN Potenzial
+      const az=wArtZ(e);if(az==='KG'||az==='TG')extra[az]=(extra[az]||0)+1;
       if(!e.auto||e.art!=='BG'||e.status==='cancelled'||e.status==='moved'||gesIds.has(e.dealId))return;
       const d=state.deals.find(x=>x.id===e.dealId);if(!d)return;
-      gesIds.add(e.dealId);const p=ehPotenzial(d);
-      if(p.eh>0){if(e.tag>=0&&e.tag<7)gesTage[e.tag]+=p.eh;}else gesOffen++;
+      gesIds.add(e.dealId);const p=ehPotenzial(d);if(p.eh>0)gesPot+=p.eh;else gesOffen++;
     });
   });
-  let ges='';
-  arts.forEach((a,i)=>{
-    ges+='<tr>'+(i===0?`<td class="tpg" rowspan="${arts.length}">GESAMT</td>`:'')+`<td class="tpa">${a}</td>`+
-      WDAYS.map((_,t)=>{const s=names.reduce((x,n)=>x+cnt(per[n],a,t),0);return `<td class="tpg tnum">${s||''}</td>`;}).join('')+
-      `<td class="tpg tnum">${names.reduce((x,n)=>x+cnt(per[n],a),0)||''}</td><td class="tpg tnum">${names.reduce((x,n)=>x+ist(per[n],a),0)||''}</td></tr>`;
+  AB.forEach(x=>{if(names.some(n=>ehAnteil(x.d,n)>0))gesIst+=x.eh;});
+  const G={tage:arts.map((a,i)=>WDAYS.map((_,t)=>P.reduce((s2,p)=>s2+p.tage[i][t],0))),plan:arts.map((a,i)=>P.reduce((s2,p)=>s2+p.plan[i],0)),
+    ist:arts.map((a,i)=>P.reduce((s2,p)=>s2+p.ist[i],0)),ehPlan:gesPot,ehOffen:gesOffen,ehIst:gesIst};
+  return {arts:arts,P:P,G:G,extra:extra,monat:mk};
+}
+function teamplanHtml(start,wk,druck){
+  const D=twpDaten(start,wk);
+  if(!D.P.length)return '<div class="empty-col">Noch keine Team-Mitglieder unter CEO → Team &amp; Zugänge angelegt.</div>';
+  const GRP={team:'Mein Team',weitere:'Weitere im Unternehmen',berater:'Berater'};
+  const end=new Date(start);end.setDate(end.getDate()+6);
+  const kurz=d=>d.getDate()+'.'+(d.getMonth()+1)+'.';
+  const tick=n=>n?('<span class="tk">'+'/'.repeat(Math.min(n,10))+(n>10?'+'+(n-10):'')+'</span>'):'';
+  const zahl=n=>n?n:'',ehZ=x=>x>0?fmtEH(x):'';
+  const ich=chatName(),mich=TEAM.find(m=>nameEq(m.name,ich)),team=(mich&&(mich.fk||'').trim())||ich;
+  const rechts=(o,istZeile)=>{ // sechs Zellen rechts: AG BG MGT EG EH Empf
+    const v=istZeile?o.ist:o.plan,k=istZeile?' ist':'';
+    return v.map(x=>`<td class="pv${k}" rowspan="2">${zahl(x)}</td>`).join('')
+      +`<td class="pv${k}" rowspan="2">${ehZ(istZeile?o.ehIst:o.ehPlan)}${(!istZeile&&o.ehOffen)?`<small title="Beratungen dieser Woche ohne Potenzial-Schätzung">${o.ehOffen} offen</small>`:''}</td><td class="pv${k}" rowspan="2"></td>`;
+  };
+  const block=(o,kopf,zelle,kl)=>D.arts.map((a,i)=>'<tr'+(i===0?' class="p1'+(kl?' '+kl:'')+'"':(kl?' class="'+kl+'"':''))+'>'+(i===0?kopf:'')+`<td class="a">${a}</td>`
+    +o.tage[i].map(zelle).join('')
+    +(i===0?`<td class="pi" rowspan="2">Plan</td>`+rechts(o,false):i===2?`<td class="pi ist" rowspan="2">Ist</td>`+rechts(o,true):'')+'</tr>').join('');
+  const gruppen=new Set(D.P.map(p=>p.gruppe)).size>1;
+  let rows='',grpAlt='';
+  D.P.forEach(p=>{
+    if(gruppen&&p.gruppe!==grpAlt){grpAlt=p.gruppe;rows+=`<tr class="gr"><td colspan="16">${GRP[p.gruppe]}</td></tr>`;}
+    const z=p.ziel,kopf=`<td class="nm" rowspan="4"><div class="n" title="${esc(p.name)}">${p.gruppe==='team'&&p.tiefe>1?'<span style="color:var(--i2)">'+'↳ '.repeat(p.tiefe-1)+'</span>':''}${esc(p.name)}</div>`
+      +`<div class="z" title="Monatsziel aus dem Monatsplan (${esc(gpMonatName(D.monat))})">Monat<b>${z&&z.ehE?esc(z.ehE):'&nbsp;'}</b>AGT<b>${z&&z.agt?esc(z.agt):'&nbsp;'}</b></div></td>`;
+    rows+=block(p,kopf,x=>`<td>${tick(x)}</td>`,'');
   });
-  ges=ges.replace('rowspan="'+arts.length+'">GESAMT','rowspan="'+(arts.length+1)+'">GESAMT');
-  ges+=`<tr><td class="tpa" style="color:var(--brand-ink);font-weight:800;white-space:nowrap" title="Volles Potenzial aller Beratungen dieser Woche – jeder Kunde 1×">🎯 EH</td>`+gesTage.map(x=>`<td class="tpg tnum" style="color:var(--brand-ink);font-weight:800">${ehZ(x)}</td>`).join('')+
-    `<td class="tpg tnum" style="color:var(--brand-ink);font-weight:800">${ehZ(gesTage.reduce((x,y)=>x+y,0))}</td><td class="tpg tnum" style="color:var(--warn)">${gesOffen?gesOffen+' offen':''}</td></tr>`;
-  return `<div class="tablewrap"><table class="tplan"><thead><tr><th style="text-align:left">Name</th><th></th>${WDAYS.map((d2,t)=>{const dd=new Date(start.getTime()+t*86400000);return `<th>${d2} ${fmtDM(dd)}</th>`;}).join('')}<th>Plan</th><th>Ist</th></tr></thead><tbody>${rows}${ges}</tbody></table></div>
-  <div style="font-size:11px;color:var(--ink-3);margin-top:8px">Plan = eingetragene Termine der Woche · Ist = davon als durchgeführt ✔ bestätigt · Ein Strich je Termin am jeweiligen Tag · AG/BG automatisch aus dem CRM, MGT/EG/KG/TG aus den persönlichen Wochenplänen · 🎯 EH = Potenzial-Schätzung der Beratungen dieser Woche (je Person ihr Anteil, bei GESAMT das volle Potenzial je Kunde)</div>`;
+  rows+=block(D.G,'<td class="nm" rowspan="4"><div class="n">Gesamt</div></td>',x=>`<td class="gz">${zahl(x)}</td>`,'ges');
+  const mehr=[];
+  if(D.extra.KG||D.extra.TG)mehr.push('<span>Außerdem diese Woche: '+['KG','TG'].filter(k=>D.extra[k]).map(k=>'<b>'+D.extra[k]+'</b> '+k).join(' · ')+' (stehen in den persönlichen Wochenplänen)</span>');
+  if(D.G.ehOffen)mehr.push('<span class="w">'+D.G.ehOffen+' Beratung'+(D.G.ehOffen===1?'':'en')+' noch ohne Potenzial-Schätzung</span>');
+  return `<div class="twp-wrap"><div class="twp${druck?' druck':''}" id="twp">
+    <div class="twp-h"><div class="twp-logo"><b>IVP</b><i></i><span>Ihr<br>verlässlicher<br>Partner</span></div><div class="twp-t">Teamwochenplan</div>
+      <div class="twp-f"><div><label>von</label><b>${kurz(start)}</b></div><div><label>bis</label><b>${kurz(end)}</b></div><div><label>Name</label><b>${esc(ich)}</b></div><div><label>Team</label><b>${esc(team)}</b></div><div><label>Woche / Jahr</label><b>${isoWeek(start)}/${String(don4(start).getFullYear()).slice(2)}</b></div></div></div>
+    <table><colgroup><col style="width:16%"><col style="width:5%">${'<col>'.repeat(7)}<col style="width:5.2%">${'<col style="width:5.6%">'.repeat(6)}</colgroup>
+      <thead><tr><th>Tag</th><th></th>${WDAYS.map(d2=>`<th>${d2}</th>`).join('')}<th></th><th class="r">AG</th><th class="r">BG</th><th class="r">MGT</th><th class="r">EG</th><th class="r">EH</th><th class="r">Empf</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    <div class="twp-l"><span><b>Plan</b> = für die Woche vereinbarte Termine</span><span><b>Ist</b> = davon tatsächlich stattgefunden</span><span>Ein Strich je Termin am jeweiligen Tag</span>
+      <span><b>EH</b>: Plan = Potenzial-Schätzung der Beratungen · Ist = in dieser Woche abgeschlossen</span>${mehr.join('')}</div>
+  </div></div>`;
+}
+function don4(start){const d=new Date(start);d.setDate(d.getDate()+3);return d;} // Donnerstag der Woche – bestimmt das Jahr der Kalenderwoche
+function teamplanDruck(start,wk){ // derselbe Plan auf Papier: A4 quer, heller Druck
+  const w=window.open('','_blank');
+  if(!w){toast('Popup blockiert – bitte Popups für diese Seite erlauben');return;}
+  let css='';try{const all=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),a=all.indexOf('/*twp-anfang*/'),e=all.indexOf('/*twp-ende*/');if(a>=0&&e>a)css=all.slice(a,e);}catch(e){}
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Teamwochenplan KW '+isoWeek(start)+'</title><style>:root{--f:Arial,Helvetica,sans-serif}body{margin:0;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+css+'.twp-wrap{overflow:visible}@page{size:A4 landscape;margin:9mm}</style></head><body>'+teamplanHtml(start,wk,true)+'<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>');
+  w.document.close();
 }
 async function renderWoche(){
   const host=document.getElementById('view-woche');if(!host)return;
@@ -7798,9 +7868,10 @@ async function renderWoche(){
       ${(!__wTeam&&GCAL_CLIENT_ID&&nameEq(me,chatName()))?`<button class="btn" id="w-gcal" title="Holt deine Google-Kalender-Termine dieser Woche in den Wochenplan">📅 Google-Sync</button>`:''}
       ${(admin&&GCAL_CLIENT_ID)?`<button class="btn" data-gfrei="1" title="Zeigt, wessen Google-Kalender automatisch mitgelesen wird – und wie die Freigabe geht">📅 Kalender des Teams</button>`:''}
       ${!__wTeam?`<button class="btn" id="w-kchk" title="Prüft die Google-Kalender-Einträge von ${esc(me)}: fehlende Kürzel, unbekannte Kunden, abweichende Termine – mit Erklärung, wie es richtig geht">🔎 Kalender-Check</button>`:''}
-      <button class="btn" id="w-print" style="margin-left:auto">🖨 Drucken / PDF</button>
+      ${(__wTeam&&admin)?`<button class="btn pri" id="w-tprint" style="margin-left:auto" title="Druckt den Teamwochenplan so, wie er hier steht (A4 quer)">🖨 Teamplan drucken</button><button class="btn" id="w-print" title="Druckt für jede Person den eigenen Wochenplan (eine Seite je Person)">🖨 Einzelpläne</button>`
+        :`<button class="btn" id="w-print" style="margin-left:auto">🖨 Drucken / PDF</button>`}
     </div>
-    ${(__wTeam&&admin)?`<h2 style="font-size:16px;margin:4px 0 10px">Teamwochenplan · KW ${isoWeek(start)}/${String(start.getFullYear()).slice(2)} · ${fmtDM(start)}–${fmtDM(end)} · Team ${esc(chatName())}</h2>`+teamplanHtml(start,wk):
+    ${(__wTeam&&admin)?teamplanHtml(start,wk):
     `<h2 style="font-size:16px;margin:4px 0 10px">Wochenplan ${esc(me)} · KW ${isoWeek(start)}/${String(start.getFullYear()).slice(2)}</h2>
     ${(()=>{const ps=wPotTage(wEntriesFor(me,start,wk),me);if(!ps.n)return '';
       return `<div class="wpot">🎯 <b>EH-Potenzial diese Woche:</b> ${ps.n} Beratung${ps.n===1?'':'en'} · gesamt ≈ <b>${fmtEH(ps.ges)} EH</b>${ps.ant>0?` · Anteil ${esc(me)} ≈ <b>${fmtEH(ps.ant)} EH</b>`:''}${ps.offen?` · <span style="color:var(--warn);font-weight:700">${ps.offen} noch ohne Schätzung</span>`:''}</div>`;})()}
@@ -7823,6 +7894,8 @@ async function renderWoche(){
   host.querySelector('#w-prev').addEventListener('click',()=>{__wOff--;renderWoche();});
   host.querySelector('#w-next').addEventListener('click',()=>{__wOff++;renderWoche();});
   host.querySelector('#w-print').addEventListener('click',()=>{const names=(__wTeam&&admin)?teamReihenfolge().map(x=>x.name):[me];wpPrintDoc(names,start,wk);});
+  const wtp=host.querySelector('#w-tprint');
+  if(wtp)wtp.addEventListener('click',()=>teamplanDruck(start,wk));
   const wg=host.querySelector('#w-gcal');
   if(wg)wg.addEventListener('click',()=>gcalSync(start,wk,me));
   const wkc=host.querySelector('#w-kchk');
