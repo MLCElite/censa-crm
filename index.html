@@ -654,12 +654,55 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BN";
+const APP_VERSION="19.12-BO";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
 const __LZ=[];
-function lz(n,x){try{if(__LZ.length<70)__LZ.push({n:String(n),t:Math.round(performance.now()),x:x==null?'':String(x)});}catch(e){}}
+function lz(n,x){try{if(__LZ.length<70)__LZ.push({n:String(n),t:Math.round(performance.now()),x:x==null?'':String(x)});}catch(e){}try{lzMerkBald();}catch(e){}}
+/* v19.12-BO (Melanie 30.12.: einzelne Starts am Handy sind sehr langsam, die Messung im Moment danach zeigt aber einen schnellen):
+   Das CRM schreibt jeden Start von selbst mit – wann, kalt oder warm, wie lange bis zur Anzeige und bis alles aktuell war, wie oft
+   die Seite hing, wie lange die Seite selbst zum Laden brauchte. Die letzten 25 Starts stehen in der Ladezeit-Anzeige.
+   Liegt nur auf diesem Gerät (localStorage), enthält keine Kundendaten, ändert nichts am Ablauf. */
+const __LZ_START=Date.now()-Math.round(performance.now());
+let __lzMT=null;
+function lzMerkBald(){if(__lzMT)return;__lzMT=setTimeout(()=>{__lzMT=null;lzMerk();},800);}
+function lzMerk(){try{
+  const f=re=>__LZ.find(m=>!m.h&&re.test(m.n)),t=m=>m?m.t:null;
+  const kalt=f(/^Kunden geladen \(ohne Schnellstart\)/),blitz=f(/^Schnellstart gelesen/),anz=f(/^Erste Anzeige fertig/),srv=f(/^(Live-Daten vom Server|Abgleich mit dem Server fertig)/);
+  const H=__LZ.filter(m=>m.h);let seite=null,lang=null;
+  try{const nav=performance.getEntriesByType('navigation')[0];if(nav)seite=Math.round(nav.responseEnd-nav.startTime);
+    performance.getEntriesByType('resource').forEach(r=>{if(/gstatic|googleapis|accounts\.google|cdnjs|jsdelivr/.test(r.name)&&(lang==null||r.duration>lang))lang=Math.round(r.duration);});}catch(e){}
+  let app=false;try{app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(e){}
+  let von='';try{von=document.referrer?new URL(document.referrer).hostname:'';}catch(e){}
+  const E={s:__LZ_START,v:APP_VERSION,
+    art:kalt?'kalt':((blitz&&/vom letzten Mal/.test(blitz.x))?'warm':(f(/^Nicht angemeldet/)&&!anz?'anmeldung':'offen')),
+    woher:kalt?(/vom Gerät/.test(kalt.x)?'geraet':'server'):'',
+    auth:t(f(/^Anmeldung erkannt/)),login:f(/^Nicht angemeldet/)?1:0,anz:t(anz),srv:t(srv),
+    n:anz?(parseInt(anz.x,10)||0):0,hn:H.length,hs:H.reduce((a,m)=>a+m.h,0),hm:H.reduce((a,m)=>Math.max(a,m.h),0),
+    seite:seite,lang:lang,bis:Math.round(performance.now()),app:app?1:0,von:von.slice(0,40),w:innerWidth,off:navigator.onLine===false?1:0};
+  let L=[];try{L=JSON.parse(localStorage.getItem('censa_lz_hist')||'[]');if(!Array.isArray(L))L=[];}catch(e){L=[];}
+  const i=L.findIndex(x=>x&&x.s===E.s);if(i>=0)L[i]=E;else L.push(E);
+  localStorage.setItem('censa_lz_hist',JSON.stringify(L.slice(-25)));
+}catch(e){}}
+try{addEventListener('pagehide',()=>lzMerk());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lzMerk();});[20000,60000,185000].forEach(ms=>setTimeout(lzMerk,ms));}catch(e){}
+function lzVerlauf(){ // die gemerkten Starts als Zeilen, neuester zuerst
+  let L=[];try{L=JSON.parse(localStorage.getItem('censa_lz_hist')||'[]');if(!Array.isArray(L))L=[];}catch(e){L=[];}
+  const sek=ms=>(ms/1000).toFixed(1).replace('.',',')+' s',WT=['So','Mo','Di','Mi','Do','Fr','Sa'],z2=n=>String(n).padStart(2,'0');
+  return L.slice().reverse().map(e=>{const d=new Date(e.s),wann=WT[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'. '+z2(d.getHours())+':'+z2(d.getMinutes());
+    const art=e.art==='kalt'?('KALT – alle Kunden neu geholt'+(e.woher==='geraet'?' (aus dem Gerätespeicher)':' (vom Server)')):e.art==='warm'?'warm':e.art==='anmeldung'?'Anmelde-Seite':'nicht fertig geworden';
+    const T=[art];
+    if(e.anz!=null)T.push('sichtbar nach '+sek(e.anz));else if(e.art!=='anmeldung')T.push('nach '+sek(e.bis||0)+' noch nichts sichtbar');
+    if(e.srv!=null)T.push('aktuell nach '+sek(e.srv));else if(e.anz!=null)T.push('Abgleich nach '+sek(e.bis||0)+' noch nicht fertig');
+    if(e.auth!=null&&e.auth>3000)T.push('Anmeldung erst nach '+sek(e.auth));
+    if(e.seite!=null&&e.seite>1500)T.push('Seite selbst '+sek(e.seite));
+    if(e.lang!=null&&e.lang>1500)T.push('Baustein '+sek(e.lang));
+    if(e.hn)T.push(e.hn+'× gehangen (zusammen '+sek(e.hs)+')');
+    if(e.login&&e.art!=='anmeldung')T.push('neu angemeldet');
+    if(e.app)T.push('Startbildschirm-App');if(e.von)T.push('geöffnet aus '+e.von);if(e.off)T.push('OFFLINE');
+    const langsam=e.art==='kalt'||e.art==='offen'||(e.anz!=null&&e.anz>8000)||(e.srv!=null&&e.srv>30000)||e.hs>3000;
+    return {wann:wann,txt:T.join(' · '),langsam:langsam,v:e.v||''};});
+}
 lz('Seite und Bausteine geladen');
 /* v19.12-AD (Melanies erste Messung 7.12.: Start in 1,9 s – die Wartezeit liegt also woanders): Die Messung sieht jetzt auch,
    was NACH der ersten Anzeige passiert – wann der Abgleich mit dem Server fertig ist und ob die Seite zwischendurch hängt
@@ -757,6 +800,7 @@ function lzText(){
   if(o.B.length){L.push('Bausteine:');o.B.forEach(b=>L.push('  '+b.n+': '+o.sek(b.d)+(b.c?' (aus dem Gerätespeicher)':'')));}
   try{const c=navigator.connection;L.push('Gerät: '+innerWidth+'×'+innerHeight+(c&&c.effectiveType?' · Netz '+c.effectiveType:'')+(navigator.onLine===false?' · OFFLINE':''));}catch(e){}
   try{L.push(lzSpeicher());}catch(e){}
+  try{const V=lzVerlauf();if(V.length){L.push('Die letzten '+V.length+' Starts auf diesem Gerät (neuester zuerst):');V.forEach(v=>L.push('  '+(v.langsam?'⚠ ':'')+v.wann+' · '+v.txt+' · v'+v.v));}}catch(e){}
   return L.join('\n');
 }
 function lzZeigen(){
@@ -770,6 +814,10 @@ function lzZeigen(){
       ${o.Z.map(z=>`<div style="display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0"><b>${esc(z.n)}</b>${z.x?`<br><span style="color:var(--ink-2);font-size:12.5px">${esc(z.x)}</span>`:''}</span><span style="white-space:nowrap;color:var(--ink-2)">bei ${z.bei}</span><b style="white-space:nowrap;min-width:62px;text-align:right;color:${(z.dauer===max&&max>400)||z.h?'var(--bad)':'var(--ink)'}">${z.h?'':'+'}${o.sek(z.dauer)}</b></div>`).join('')}
       ${o.B.length?`<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:12px 0 4px">Bausteine aus dem Internet</div>`+o.B.map(b=>`<div style="display:flex;gap:10px;padding:3px 0"><span style="flex:1">${esc(b.n)}</span><span style="color:var(--ink-2)">${b.c?'aus dem Gerätespeicher':''}</span><b style="min-width:62px;text-align:right">${o.sek(b.d)}</b></div>`).join(''):''}
       <div style="font-size:12px;color:var(--ink-2);margin-top:10px">${esc((()=>{try{return lzSpeicher();}catch(e){return '';}})())}</div>
+      ${(()=>{try{lzMerk();const V=lzVerlauf();if(!V.length)return '';
+        return `<div style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin:14px 0 4px">Die letzten ${V.length} Starts auf diesem Gerät</div>`
+          +V.map(v=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px;line-height:1.4${v.langsam?';color:var(--bad);font-weight:700':''}"><b>${esc(v.wann)}</b> · ${esc(v.txt)}</div>`).join('')
+          +'<div style="font-size:11.5px;color:var(--ink-3);margin-top:6px">Rot = langsamer Start. Das CRM schreibt das von selbst mit, nur auf diesem Gerät.</div>';}catch(e){return '';}})()}
     </div>
     <div style="padding:10px 18px 14px;border-top:1px solid var(--line);display:flex;gap:8px"><button type="button" class="btn" id="lzKop">Text kopieren</button><button type="button" class="btn pri" id="lzZu" style="margin-left:auto">Schließen</button></div></div>`;
   document.body.appendChild(w);
