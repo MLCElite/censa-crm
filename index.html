@@ -470,6 +470,7 @@
   .twp .nm .n{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .twp .nm .z{font-size:10px;color:var(--i2);letter-spacing:.05em;margin-top:6px;white-space:nowrap}
   .twp .nm .z b{font:500 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--i);margin:0 9px 0 3px}
+  .twp .nm .ng{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--a);margin-top:5px;white-space:nowrap}
   .twp .a{font-size:9.5px;letter-spacing:.14em;color:var(--i2);border-color:var(--l2)}
   .twp .tk{color:var(--a);font-style:italic;font-weight:700;font-size:14px;letter-spacing:2.5px;line-height:1}
   .twp .gz{font:500 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
@@ -686,7 +687,7 @@ const FIREBASE_CONFIG={
 };
 /* Office-Postfach: wird bei jeder Kalender-Einladung automatisch als Gast eingeladen.
    Sobald die Adresse existiert, hier eintragen (z. B. "office.censa@gmail.com"). */
-const APP_VERSION="19.12-BP";
+const APP_VERSION="19.12-BQ";
 /* v19.12-AB (Melanie 6.12.: „das CRM ladet sehr langsam"): Ladezeit-Messung. Jeder Schritt des Starts bekommt einen Zeitstempel
    (ms seit dem Aufruf der Seite). Tippen auf die Versionsnummer oben links zeigt die Liste – so sieht man am echten Gerät,
    WO die Sekunden bleiben (Bausteine aus dem Internet, Anmeldung, Gerätespeicher, Schnellstart, Live-Daten). Misst nur, ändert nichts. */
@@ -7768,7 +7769,11 @@ function teamReihenfolge(){
    je Person vier Zeilen (AG, BG, MGT, EG) mit einem Strich je Termin, rechts Plan und Ist je Art, dazu EH und Empf, unten GESAMT.
    Die Zahlen sind dieselben wie bisher: Plan = eingetragene Termine, Ist = davon als durchgeführt ✔ bestätigt, MGT-Begleitung zählt als MGT.
    EH Plan = Potenzial-Schätzung der Beratungen der Woche (je Person ihr Anteil, GESAMT je Kunde voll),
-   EH Ist = in dieser Woche eingetragene Abschlüsse (je Person ihr Anteil, GESAMT je Kunde voll). Empf wird im CRM nicht erfasst → bleibt leer. */
+   EH Ist = in dieser Woche eingetragene Abschlüsse (je Person ihr Anteil, GESAMT je Kunde voll). Empf wird im CRM nicht erfasst → bleibt leer.
+   v19.12-BQ (Melanies Antwort 30.12.): Analyst und Telefonist bekommen bei der Beratung ihres Kunden immer einen BG-Strich (wie bisher).
+   Ins GESAMT zählt nur das eigene Team laut Teambaum (ich + alle, die über „Führungskraft" unter mir hängen). Alle anderen – z. B. Berater,
+   die nicht in meinem Team sind – stehen nur zur Information da, mit dem Vermerk „Nicht in Gesamt".
+   Ist noch kein Teambaum gepflegt (niemand hängt unter mir), zählen wie früher alle außer den reinen/externen Beratern. */
 function twpDaten(start,wk){
   const reihe=teamReihenfolge(),names=reihe.map(x=>x.name),arts=['AG','BG','MGT','EG'];
   const per={};names.forEach(n=>{per[n]=wEntriesFor(n,start,wk);});
@@ -7783,23 +7788,28 @@ function twpDaten(start,wk){
   // Monatsziel: der Monat, in dem der Donnerstag der Woche liegt
   const don=new Date(start);don.setDate(don.getDate()+3);const mk=don.getFullYear()+'-'+calPad(don.getMonth()+1);
   const P=[];const gesIds=new Set();let gesPot=0,gesOffen=0,gesIst=0;const extra={};
+  const ichM=TEAM.find(m=>nameEq(m.name,chatName()));
+  const linie=new Set(ichM?[ichM.name].concat(jzLinie(ichM).map(x=>x.name)):[]),baum=linie.size>1;
   reihe.forEach(R=>{
     const n=R.name,L=per[n],ps=wPotTage(L,n),mm=TEAM.find(x=>nameEq(x.name,n));
     let z=null;try{z=mm?zielVon(mm,mk):null;}catch(e){}
     let ehIst=0;AB.forEach(x=>{const a=ehAnteil(x.d,n);if(a>0)ehIst+=x.eh*a/100;});
-    P.push({name:n,gruppe:R.gruppe,tiefe:R.tiefe,ziel:z,
+    const ng=baum?!linie.has(n):(R.gruppe==='berater'||isExternName(n));
+    P.push({name:n,gruppe:R.gruppe,tiefe:R.tiefe,ziel:z,ng:ng,
       tage:arts.map(a=>WDAYS.map((_,t)=>cnt(L,a,t))),plan:arts.map(a=>cnt(L,a)),ist:arts.map(a=>ist(L,a)),
       ehPlan:ps.ant,ehOffen:ps.offen,ehIst:ehIst});
     L.forEach(e=>{ // Team-Gesamt: jeder Kunde nur 1× mit dem VOLLEN Potenzial
       const az=wArtZ(e);if(az==='KG'||az==='TG')extra[az]=(extra[az]||0)+1;
+      if(ng)return; // wer nicht im eigenen Team ist, zählt nicht ins GESAMT
       if(!e.auto||e.art!=='BG'||e.status==='cancelled'||e.status==='moved'||gesIds.has(e.dealId))return;
       const d=state.deals.find(x=>x.id===e.dealId);if(!d)return;
       gesIds.add(e.dealId);const p=ehPotenzial(d);if(p.eh>0)gesPot+=p.eh;else gesOffen++;
     });
   });
-  AB.forEach(x=>{if(names.some(n=>ehAnteil(x.d,n)>0))gesIst+=x.eh;});
-  const G={tage:arts.map((a,i)=>WDAYS.map((_,t)=>P.reduce((s2,p)=>s2+p.tage[i][t],0))),plan:arts.map((a,i)=>P.reduce((s2,p)=>s2+p.plan[i],0)),
-    ist:arts.map((a,i)=>P.reduce((s2,p)=>s2+p.ist[i],0)),ehPlan:gesPot,ehOffen:gesOffen,ehIst:gesIst};
+  const Z=P.filter(p=>!p.ng); // wer ins GESAMT zählt
+  AB.forEach(x=>{if(Z.some(p=>ehAnteil(x.d,p.name)>0))gesIst+=x.eh;});
+  const G={tage:arts.map((a,i)=>WDAYS.map((_,t)=>Z.reduce((s2,p)=>s2+p.tage[i][t],0))),plan:arts.map((a,i)=>Z.reduce((s2,p)=>s2+p.plan[i],0)),
+    ist:arts.map((a,i)=>Z.reduce((s2,p)=>s2+p.ist[i],0)),ehPlan:gesPot,ehOffen:gesOffen,ehIst:gesIst};
   return {arts:arts,P:P,G:G,extra:extra,monat:mk};
 }
 function teamplanHtml(start,wk,druck){
@@ -7824,7 +7834,7 @@ function teamplanHtml(start,wk,druck){
   D.P.forEach(p=>{
     if(gruppen&&p.gruppe!==grpAlt){grpAlt=p.gruppe;rows+=`<tr class="gr"><td colspan="16">${GRP[p.gruppe]}</td></tr>`;}
     const z=p.ziel,kopf=`<td class="nm" rowspan="4"><div class="n" title="${esc(p.name)}">${p.gruppe==='team'&&p.tiefe>1?'<span style="color:var(--i2)">'+'↳ '.repeat(p.tiefe-1)+'</span>':''}${esc(p.name)}</div>`
-      +`<div class="z" title="Monatsziel aus dem Monatsplan (${esc(gpMonatName(D.monat))})">Monat<b>${z&&z.ehE?esc(z.ehE):'&nbsp;'}</b>AGT<b>${z&&z.agt?esc(z.agt):'&nbsp;'}</b></div></td>`;
+      +`<div class="z" title="Monatsziel aus dem Monatsplan (${esc(gpMonatName(D.monat))})">Monat<b>${z&&z.ehE?esc(z.ehE):'&nbsp;'}</b>AGT<b>${z&&z.agt?esc(z.agt):'&nbsp;'}</b></div>${p.ng?'<div class="ng" title="Nicht in meinem Team laut Teambaum – steht nur zur Information hier und zählt nicht ins GESAMT">Nicht in Gesamt</div>':''}</td>`;
     rows+=block(p,kopf,x=>`<td>${tick(x)}</td>`,'');
   });
   rows+=block(D.G,'<td class="nm" rowspan="4"><div class="n">Gesamt</div></td>',x=>`<td class="gz">${zahl(x)}</td>`,'ges');
@@ -7837,7 +7847,7 @@ function teamplanHtml(start,wk,druck){
     <table><colgroup><col style="width:16%"><col style="width:5%">${'<col>'.repeat(7)}<col style="width:5.2%">${'<col style="width:5.6%">'.repeat(6)}</colgroup>
       <thead><tr><th>Tag</th><th></th>${WDAYS.map(d2=>`<th>${d2}</th>`).join('')}<th></th><th class="r">AG</th><th class="r">BG</th><th class="r">MGT</th><th class="r">EG</th><th class="r">EH</th><th class="r">Empf</th></tr></thead>
       <tbody>${rows}</tbody></table>
-    <div class="twp-l"><span><b>Plan</b> = für die Woche vereinbarte Termine</span><span><b>Ist</b> = davon tatsächlich stattgefunden</span><span>Ein Strich je Termin am jeweiligen Tag</span>
+    <div class="twp-l"><span><b>Gesamt</b> = mein Team laut Teambaum</span><span><b>Plan</b> = für die Woche vereinbarte Termine</span><span><b>Ist</b> = davon tatsächlich stattgefunden</span><span>Ein Strich je Termin am jeweiligen Tag</span>${D.P.some(p=>p.ng)?'<span><b>Nicht in Gesamt</b> = nicht in meinem Team laut Teambaum, nur zur Information</span>':''}
       <span><b>EH</b>: Plan = Potenzial-Schätzung der Beratungen · Ist = in dieser Woche abgeschlossen</span>${mehr.join('')}</div>
   </div></div>`;
 }
